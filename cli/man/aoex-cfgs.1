@@ -1,0 +1,42 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH aoex-cfgs 1  "aoex-cfgs 1.0.0" 
+.SH NAME
+aoex\-cfgs \- Every family\*(Aqs settings: what each one does, its value, and changing it
+.SH SYNOPSIS
+\fBaoex cfgs\fR [\fB\-\-catalogue\-root\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
+.SH DESCRIPTION
+Every family\*(Aqs settings: what each one does, its value, and changing it.
+.PP
+A setting is named `<family>.<section>.<name>` (fgui.tables.max\-length, wfen.engine.service\-account). `aoex cfgs help` explains every one; `aoex cfgs help <family|section|key>` one part in full.
+.SH OPTIONS
+.TP
+\fB\-\-catalogue\-root\fR \fI<DIR>\fR
+Read the catalogues of a fleet of checkouts (`<dir>/ao\-*/specs/ configs/settings.yaml`) instead of the installed families (a development host)
+.RS
+May also be specified with the \fBAO_CFGS_CATALOGUE_ROOT\fR environment variable. 
+.RE
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.SH SUBCOMMANDS
+.TP
+aoex\-cfgs\-help(1)
+Explain the settings: with no topic the command, the scopes, the stores, the permissions and every family\*(Aqs settings; with a family, a section (`<family>.<section>`) or a key, that part in full — values with their meanings, default, where it is stored, who may change it, when a change counts, examples and the current value
+.TP
+aoex\-cfgs\-list(1)
+The settings with their values in force and where each comes from
+.TP
+aoex\-cfgs\-get(1)
+One setting\*(Aqs value in force and where it comes from
+.TP
+aoex\-cfgs\-set(1)
+Change one setting where it lives
+.TP
+aoex\-cfgs\-reset(1)
+Back to the default: the stored value is removed
+.SH VERSION
+v1.0.0

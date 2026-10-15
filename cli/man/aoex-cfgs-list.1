@@ -1,0 +1,28 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH aoex-cfgs-list 1  "aoex-cfgs-list " 
+.SH NAME
+aoex\-cfgs\-list \- The settings with their values in force and where each comes from
+.SH SYNOPSIS
+\fBaoex\-cfgs\-list\fR [\fB\-\-scope\fR] [\fB\-\-section\fR] [\fB\-\-family\fR] [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIFAMILY\fR] 
+.SH DESCRIPTION
+The settings with their values in force and where each comes from
+.SH OPTIONS
+.TP
+\fB\-\-scope\fR \fI<SCOPE>\fR
+Only one scope: user | instance | estate
+.TP
+\fB\-\-section\fR \fI<SECTION>\fR
+Only one section (its id, e.g. `tables`)
+.TP
+\fB\-\-family\fR \fI<F>\fR
+The value of a family\*(Aqs own GUI settings (instance scope) for this family\*(Aqs daemon; without it every family\*(Aqs value is shown
+.TP
+\fB\-\-json\fR
+JSON instead of text
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+[\fIFAMILY\fR]
+Only this family\*(Aqs settings

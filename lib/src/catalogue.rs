@@ -1,0 +1,384 @@
+//! THE CATALOGUE — one per family, `specs/configs/settings.yaml` (user-ruled
+//! 2026-10-15: "i want to change the configs not only in the browser but
+//! also on the command line (with an extensive help)"; "configs do not only
+//! control the gui" → the family cfgs owns the format).
+//!
+//! Lifted from the fgui daemon's `settings` module with its behaviour kept:
+//! the same fields, the same check, the same validation of a value from a
+//! browser (typed JSON) or a command line (a string). Widened for every
+//! family: the `estate` scope, the `env-file` store (`file` names it), the
+//! `url` type, and `applies` — when a change takes effect.
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Catalogue {
+    pub family: String,
+    #[serde(default)]
+    pub sections: Vec<Section>,
+    #[serde(default)]
+    pub settings: Vec<Setting>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Section {
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub help: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Choice {
+    pub value: String,
+    #[serde(default)]
+    pub meaning: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Example {
+    pub value: String,
+    #[serde(default)]
+    pub gives: String,
+}
+
+/// Where the GUI keeps its browser copy of a user setting.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GuiCopy {
+    pub key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
+    #[serde(default = "as_string", rename = "as")]
+    pub encoding: String,
+}
+fn as_string() -> String {
+    "string".into()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Setting {
+    pub key: String,
+    pub section: String,
+    pub scope: String,
+    pub store: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env: Option<String>,
+    /// For store env-file: the file, relative to `$AO_HOME`
+    /// (`config/wfen.env`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    pub label: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub values: Vec<Choice>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<i64>,
+    pub default: Value,
+    #[serde(default)]
+    pub help: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub examples: Vec<Example>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gui: Option<GuiCopy>,
+    /// WHEN A CHANGE TAKES EFFECT: `now` (the running daemon applies it),
+    /// `next-command` (every command started afterwards reads it), or
+    /// `restart:<unit>` (a running service reads it at its start). Empty is
+    /// `now`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub applies: Vec<String>,
+}
+
+impl Setting {
+    pub fn is_user(&self) -> bool {
+        self.scope == "user"
+    }
+    /// The name inside the store: `field`, else the key's last part.
+    pub fn store_field(&self) -> String {
+        self.field.clone().unwrap_or_else(|| self.key.rsplit('.').next().unwrap_or(&self.key).to_string())
+    }
+    /// The family that owns the setting: the key's first part.
+    pub fn family(&self) -> &str {
+        self.key.split('.').next().unwrap_or("")
+    }
+    /// The services a running estate must restart for the change to count.
+    pub fn restarts(&self) -> Vec<String> {
+        self.applies.iter().filter_map(|a| a.strip_prefix("restart:").map(str::to_string)).collect()
+    }
+    /// When the change counts, in words.
+    pub fn applies_text(&self) -> String {
+        if self.applies.is_empty() {
+            return "at once".into();
+        }
+        self.applies
+            .iter()
+            .map(|a| match a.as_str() {
+                "now" => "at once".to_string(),
+                "next-command" => "from the next command started".to_string(),
+                r => match r.strip_prefix("restart:") {
+                    Some(u) => format!("after a restart of {u}"),
+                    None => r.to_string(),
+                },
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+}
+
+/// The stores this library knows how to read and write. A catalogue may name
+/// others (a family's own); those are shown and refused for a change.
+pub const STORES: &[&str] = &["user-prefs", "fgui-config", "fgui-settings", "fgui-auth", "ao-env", "env-file"];
+pub const TYPES: &[&str] = &["enum", "int", "bool", "string", "colour", "path", "count", "map", "url"];
+pub const SCOPES: &[&str] = &["user", "instance", "estate"];
+
+/// A store a family's GUI daemon keeps (written through the daemon).
+pub fn daemon_store(store: &str) -> bool {
+    matches!(store, "user-prefs" | "fgui-config" | "fgui-settings" | "fgui-auth")
+}
+
+/// A store kept once for EVERY family's daemon (one write reaches all):
+/// the accounts' preferences and the estate's authorization policy. The
+/// others (fgui-config, fgui-settings) are one per family.
+pub fn shared_store(store: &str) -> bool {
+    matches!(store, "user-prefs" | "fgui-auth")
+}
+
+/// An environment file of the installation.
+pub fn env_store(store: &str) -> bool {
+    matches!(store, "ao-env" | "env-file")
+}
+
+pub fn parse(yaml: &str) -> Result<Catalogue, String> {
+    serde_yaml::from_str(yaml).map_err(|e| format!("settings catalogue: {e}"))
+}
+
+impl Catalogue {
+    pub fn get(&self, key: &str) -> Option<&Setting> {
+        self.settings.iter().find(|s| s.key == key)
+    }
+}
+
+/// WHAT IS WRONG WITH A CATALOGUE — every key owned by the family and
+/// unique, every section declared, every type, scope and store known (a
+/// store not known is allowed but named), every default a valid value,
+/// every user setting with its browser copy, every environment setting
+/// with its variable (and file).
+pub fn check(c: &Catalogue) -> Vec<String> {
+    let mut bad = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for s in &c.settings {
+        if !s.key.starts_with(&format!("{}.", c.family)) {
+            bad.push(format!("{}: the key must start with the family `{}.`", s.key, c.family));
+        }
+        if !seen.insert(s.key.clone()) {
+            bad.push(format!("{}: the key is there twice", s.key));
+        }
+        if !c.sections.iter().any(|x| x.id == s.section) {
+            bad.push(format!("{}: section `{}` is not declared", s.key, s.section));
+        }
+        if !s.key.starts_with(&format!("{}.{}.", c.family, s.section)) {
+            bad.push(format!("{}: the key must be <family>.<section>.<name>", s.key));
+        }
+        if !TYPES.contains(&s.kind.as_str()) {
+            bad.push(format!("{}: type `{}` is not one of {}", s.key, s.kind, TYPES.join(" | ")));
+        }
+        if !SCOPES.contains(&s.scope.as_str()) {
+            bad.push(format!("{}: scope must be {}", s.key, SCOPES.join(", ")));
+        }
+        if s.is_user() != (s.store == "user-prefs") {
+            bad.push(format!("{}: a user setting lives in user-prefs, an instance one elsewhere", s.key));
+        }
+        if (s.scope == "estate") != env_store(&s.store) && STORES.contains(&s.store.as_str()) {
+            bad.push(format!("{}: an estate setting lives in an environment file (ao-env, env-file), and one there is an estate setting", s.key));
+        }
+        if s.is_user() && s.gui.is_none() {
+            bad.push(format!("{}: a user setting names its browser copy (gui)", s.key));
+        }
+        if !STORES.contains(&s.store.as_str()) {
+            bad.push(format!("{}: store `{}` is not one this reader knows — shown, never changed", s.key, s.store));
+        }
+        if env_store(&s.store) && s.env.is_none() {
+            bad.push(format!("{}: store {} names its variable (env)", s.key, s.store));
+        }
+        if s.store == "env-file" && s.file.as_deref().is_none_or(|f| f.is_empty() || f.starts_with('/') || f.contains("..")) {
+            bad.push(format!("{}: store env-file names its file, relative to $AO_HOME (file: config/<name>.env)", s.key));
+        }
+        for a in &s.applies {
+            if !(a == "now" || a == "next-command" || a.strip_prefix("restart:").is_some_and(|u| !u.is_empty())) {
+                bad.push(format!("{}: applies `{a}` is not now | next-command | restart:<unit>", s.key));
+            }
+        }
+        if s.kind == "enum" && s.values.is_empty() {
+            bad.push(format!("{}: an enum lists its values", s.key));
+        }
+        if s.help.trim().is_empty() {
+            bad.push(format!("{}: no help", s.key));
+        }
+        if let Err(e) = validate(s, &s.default) {
+            bad.push(format!("{}: the default is not a valid value — {e}", s.key));
+        }
+    }
+    bad
+}
+
+/// What a setting may be, in words — the tail of every refusal and a line
+/// of the help.
+pub fn allowed(s: &Setting) -> String {
+    match s.kind.as_str() {
+        "enum" => s.values.iter().map(|v| v.value.as_str()).collect::<Vec<_>>().join(" | "),
+        "int" => match (s.min, s.max) {
+            (Some(a), Some(b)) => format!("a whole number {a}…{b}"),
+            (Some(a), None) => format!("a whole number ≥ {a}"),
+            _ => "a whole number".into(),
+        },
+        "count" => format!("a whole number ≥ {} or `all`", s.min.unwrap_or(1)),
+        "bool" => "true | false".into(),
+        "colour" => "#rrggbb".into(),
+        "map" => "a JSON object of name → true | false".into(),
+        "path" => "a path, or empty".into(),
+        "url" => "an http:// or https:// address, or empty (off)".into(),
+        _ => "a text".into(),
+    }
+}
+
+fn as_text(v: &Value) -> Option<String> {
+    match v {
+        Value::String(s) => Some(s.trim().to_string()),
+        Value::Number(n) => Some(n.to_string()),
+        Value::Bool(b) => Some(b.to_string()),
+        _ => None,
+    }
+}
+
+fn as_int(v: &Value) -> Option<i64> {
+    match v {
+        Value::Number(n) => n.as_i64().or_else(|| n.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64)),
+        Value::String(s) => s.trim().parse().ok(),
+        _ => None,
+    }
+}
+
+/// A VALUE BECOMES THE SETTING'S TYPED VALUE, or is refused by name with what
+/// it may be. A browser sends typed JSON, a command line a string — both are
+/// taken: `"40"` is the int 40, `"on"` is true, a map may come as its JSON.
+pub fn validate(s: &Setting, v: &Value) -> Result<Value, String> {
+    let refuse = |what: &str| Err(format!("{}: {what} — allowed: {}", s.key, allowed(s)));
+    match s.kind.as_str() {
+        "enum" => {
+            let Some(t) = as_text(v) else { return refuse("not a value") };
+            if s.values.iter().any(|c| c.value == t) {
+                Ok(Value::String(t))
+            } else {
+                refuse(&format!("`{t}` is not one of its values"))
+            }
+        }
+        "int" | "count" => {
+            if s.kind == "count" && as_text(v).is_some_and(|t| t.eq_ignore_ascii_case("all")) {
+                return Ok(Value::String("all".into()));
+            }
+            let Some(n) = as_int(v) else { return refuse("not a whole number") };
+            if s.min.is_some_and(|m| n < m) || s.max.is_some_and(|m| n > m) {
+                return refuse(&format!("{n} is out of range"));
+            }
+            Ok(Value::from(n))
+        }
+        "bool" => match v {
+            Value::Bool(b) => Ok(Value::Bool(*b)),
+            _ => match as_text(v).map(|t| t.to_ascii_lowercase()).as_deref() {
+                Some("true" | "on" | "yes" | "1") => Ok(Value::Bool(true)),
+                Some("false" | "off" | "no" | "0") => Ok(Value::Bool(false)),
+                _ => refuse("not true or false"),
+            },
+        },
+        "colour" => {
+            let Some(t) = as_text(v) else { return refuse("not a colour") };
+            let hex = t.strip_prefix('#').unwrap_or("");
+            if hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+                Ok(Value::String(format!("#{}", hex.to_ascii_lowercase())))
+            } else {
+                refuse(&format!("`{t}` is not #rrggbb"))
+            }
+        }
+        "map" => {
+            let obj = match v {
+                Value::Object(o) => o.clone(),
+                Value::String(t) => match serde_json::from_str::<Value>(t) {
+                    Ok(Value::Object(o)) => o,
+                    _ => return refuse("not a JSON object"),
+                },
+                _ => return refuse("not a JSON object"),
+            };
+            let mut out = Map::new();
+            for (k, x) in obj {
+                let b = match &x {
+                    Value::Bool(b) => *b,
+                    _ => match as_text(&x).map(|t| t.to_ascii_lowercase()).as_deref() {
+                        Some("true" | "on" | "yes" | "1") => true,
+                        Some("false" | "off" | "no" | "0") => false,
+                        _ => return refuse(&format!("`{k}` is not true or false")),
+                    },
+                };
+                out.insert(k, Value::Bool(b));
+            }
+            Ok(Value::Object(out))
+        }
+        "path" => match v {
+            Value::String(t) => Ok(Value::String(t.trim().to_string())),
+            Value::Null => Ok(Value::String(String::new())),
+            _ => refuse("not a path"),
+        },
+        "url" => {
+            let t = match v {
+                Value::Null => String::new(),
+                _ => match as_text(v) {
+                    Some(t) => t,
+                    None => return refuse("not an address"),
+                },
+            };
+            if t.is_empty() || ((t.starts_with("http://") || t.starts_with("https://")) && !t.chars().any(|c| c.is_whitespace() || c.is_control())) {
+                Ok(Value::String(t))
+            } else {
+                refuse(&format!("`{t}` is not an http(s) address"))
+            }
+        }
+        _ => {
+            let Some(t) = as_text(v) else { return refuse("not a text") };
+            if t.is_empty() {
+                return refuse("empty");
+            }
+            if t.chars().any(|c| c.is_control()) {
+                return refuse("control characters");
+            }
+            Ok(Value::String(t))
+        }
+    }
+}
+
+/// THE PERMISSION A CHANGE NEEDS once the estate enforces logins — the same
+/// as the setting's own route: none for a user's own setting (a session
+/// suffices), `configure` for an instance or an estate one (PUT /config,
+/// /queue/config, /docs/engine; the installation's environment files),
+/// `admin-users` for the authorization policy (PUT /auth/policy) — that
+/// setting would otherwise be its own bypass.
+pub fn permission_for(s: &Setting) -> Option<&'static str> {
+    if s.is_user() {
+        return None;
+    }
+    if s.store == "fgui-auth" {
+        return Some("admin-users");
+    }
+    Some("configure")
+}
+
+/// A value as a line of text: a string bare, anything else as JSON.
+pub fn shown(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        other => other.to_string(),
+    }
+}

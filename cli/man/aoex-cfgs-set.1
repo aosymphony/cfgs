@@ -1,0 +1,24 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH aoex-cfgs-set 1  "aoex-cfgs-set " 
+.SH NAME
+aoex\-cfgs\-set \- Change one setting where it lives
+.SH SYNOPSIS
+\fBaoex\-cfgs\-set\fR [\fB\-\-family\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIKEY\fR> <\fIVALUE\fR> 
+.SH DESCRIPTION
+Change one setting where it lives.
+.PP
+An account\*(Aqs own setting goes to its preferences through a running GUI daemon; a family\*(Aqs GUI setting to every family\*(Aqs daemon (or \-\-family\*(Aqs only); an estate setting into its environment file, and the command names the service that must restart.
+.SH OPTIONS
+.TP
+\fB\-\-family\fR \fI<FAMILY>\fR
+For a family\*(Aqs own GUI setting: only this family\*(Aqs daemon
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)
+.TP
+<\fIKEY\fR>
+
+.TP
+<\fIVALUE\fR>
+

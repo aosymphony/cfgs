@@ -1,0 +1,18 @@
+# Workspace for the cfgs family: the fleet's configuration — every family's
+# settings catalogue, checked and written by one library, `aoex cfgs`.
+[workspace]
+resolver = "2"
+members = ["lib", "cli"]
+
+# PBKDF2 at debug opt-level makes a session check in a test take seconds;
+# the hashing crates are optimised even in dev builds (as in ao-user).
+[profile.dev.package.user-lib]
+opt-level = 3
+[profile.dev.package.pbkdf2]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.hmac]
+opt-level = 3
+[profile.dev.package.digest]
+opt-level = 3

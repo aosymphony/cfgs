@@ -42,7 +42,14 @@ restarting stays with the operator.
 
 ## Status
 
-Created 2026-10-15. Order: the catalogue format and the per-account store
-(taken over from the fgui daemon, where the first catalogue — the GUI's
-settings — is being built), then `aoex cfgs`, then the catalogues of the
-other families (wfen and pacm first, from their `docs/md/configs.md`).
+Created 2026-10-15. **Built:** the library `cfgs-lib` (the catalogue format,
+its check, value validation, the stores — lifted from the fgui daemon's
+`settings` module with its behaviour kept, widened by the `estate` scope,
+the `env-file` store, the `url` type and `applies`) and the command
+`aoex cfgs` (help · list · get · set · reset), with the first three
+catalogues: fgui (30 settings), wfen (11), pacm (3). The guide is
+[docs/md/configuration.md](docs/md/configuration.md).
+
+**At the next cut:** ao-cfgs gets its first cohort tag, and the fgui daemon
+replaces its own `settings` module with `cfgs-lib` (a git dependency on that
+tag) — until then the two are the same code in two places.
