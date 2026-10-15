@@ -16,8 +16,8 @@
 //! - [`discover`] — the catalogues of the installed families (or of a
 //!   fleet of checkouts).
 //!
-//! `aoex cfgs` is built on it; the fgui daemon's `settings` module is the
-//! same code and moves onto this crate once ao-cfgs carries a cohort tag.
+//! `aoex cfgs` is built on it, and so is the fgui daemon's `settings`
+//! module — the browser and the command line write with the same code.
 
 pub mod catalogue;
 pub mod discover;
