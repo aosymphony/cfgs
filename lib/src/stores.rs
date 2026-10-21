@@ -253,6 +253,13 @@ pub fn set_env_value(path: &Path, name: &str, value: Option<&str>) -> Result<(),
     let mut body = out.join("\n");
     body.push('\n');
     let dir = path.parent().ok_or_else(|| format!("{}: no directory", path.display()))?;
+    // A FAMILY'S OWN DIRECTORY UNDER config/ IS MADE when the installation
+    // is there (2026-10-21: `<family>.runs.control` lives in
+    // config/<family>/runs.env for every family, and most have no
+    // directory of their own yet); a missing installation is still refused
+    if !dir.is_dir() && dir.parent().is_some_and(|p| p.is_dir() && p.file_name().is_some_and(|n| n == "config")) {
+        std::fs::create_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
     if !dir.is_dir() {
         return Err(format!("{}: no such directory — is the installation there?", dir.display()));
     }

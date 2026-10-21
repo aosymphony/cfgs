@@ -239,3 +239,16 @@ fn installed_and_fleet_catalogues_are_found_and_a_bad_one_is_named() {
     std::fs::write(d.join("settings.yaml"), MINI).unwrap();
     assert_eq!(fleet(&fleet_root).families.len(), 1);
 }
+
+/// A FAMILY'S OWN DIRECTORY under config/ is made when the installation is
+/// there (2026-10-21, `<family>.runs.control` in config/<family>/runs.env);
+/// no installation is still refused.
+#[test]
+fn an_env_file_in_a_new_family_directory_is_written() {
+    let t = tempfile::tempdir().unwrap();
+    let no_install = t.path().join("config/pacm/runs.env");
+    assert!(stores::set_env_value(&no_install, "AO_PACM_RUNS_CONTROL", Some("wfen")).unwrap_err().contains("is the installation there"));
+    std::fs::create_dir_all(t.path().join("config")).unwrap();
+    stores::set_env_value(&no_install, "AO_PACM_RUNS_CONTROL", Some("wfen")).unwrap();
+    assert_eq!(stores::env_value(&no_install, "AO_PACM_RUNS_CONTROL").as_deref(), Some("wfen"));
+}
