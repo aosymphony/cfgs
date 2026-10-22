@@ -199,7 +199,7 @@ fn an_environment_file_keeps_every_other_line_and_comment() {
     assert_eq!(stores::env_value(&f, "AO_OTHER").as_deref(), Some("a b"));
     // replaced in place; a later duplicate goes
     std::fs::write(&f, format!("{after}AO_DEMO_ACCOUNT=old\n")).unwrap();
-    stores::set_env_value(&f, "AO_DEMO_ACCOUNT", Some("wfen")).unwrap();
+    stores::set_env_value(&f, "AO_DEMO_ACCOUNT", Some("spawn")).unwrap();
     let t2 = std::fs::read_to_string(&f).unwrap();
     assert_eq!(t2.lines().filter(|l| l.starts_with("AO_DEMO_ACCOUNT=")).count(), 1, "{t2}");
     assert!(t2.contains("# AO_DEMO_ACCOUNT=commented") && t2.contains("AO_DATA=/dat/ao") && t2.contains("export AO_OTHER=\"a b\""), "{t2}");
@@ -241,14 +241,14 @@ fn installed_and_fleet_catalogues_are_found_and_a_bad_one_is_named() {
 }
 
 /// A FAMILY'S OWN DIRECTORY under config/ is made when the installation is
-/// there (2026-10-21, `<family>.runs.control` in config/<family>/runs.env);
+/// there (2026-10-21, `<family>.runs.wl-launch` in config/<family>/runs.env);
 /// no installation is still refused.
 #[test]
 fn an_env_file_in_a_new_family_directory_is_written() {
     let t = tempfile::tempdir().unwrap();
     let no_install = t.path().join("config/pacm/runs.env");
-    assert!(stores::set_env_value(&no_install, "AO_PACM_RUNS_CONTROL", Some("wfen")).unwrap_err().contains("is the installation there"));
+    assert!(stores::set_env_value(&no_install, "AO_PACM_WL_LAUNCH", Some("spawn")).unwrap_err().contains("is the installation there"));
     std::fs::create_dir_all(t.path().join("config")).unwrap();
-    stores::set_env_value(&no_install, "AO_PACM_RUNS_CONTROL", Some("wfen")).unwrap();
-    assert_eq!(stores::env_value(&no_install, "AO_PACM_RUNS_CONTROL").as_deref(), Some("wfen"));
+    stores::set_env_value(&no_install, "AO_PACM_WL_LAUNCH", Some("spawn")).unwrap();
+    assert_eq!(stores::env_value(&no_install, "AO_PACM_WL_LAUNCH").as_deref(), Some("spawn"));
 }

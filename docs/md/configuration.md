@@ -122,7 +122,7 @@ every command), systemd's `EnvironmentFile` and a shell sourcing the file
 would each take it differently.
 
 **A family's own directory** under `config/` (`config/pacm/` for
-`pacm.runs.control` in `config/pacm/runs.env`) is made when `$AO_HOME/config`
+`pacm.runs.wl-launch` in `config/pacm/runs.env`) is made when `$AO_HOME/config`
 is there (2026-10-21); without it — no installation — the write is refused.
 
 **A value in the process environment wins** over `config/<family>.env`;
