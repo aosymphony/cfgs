@@ -114,7 +114,8 @@ enum Top {
 }
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    // the fleet policy: policy set | get, --policy P | none, the default policy
+    let cli = command_spec::clap_bridge::parse_with_policy::<Cli>();
     match run(cli) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
@@ -816,5 +817,5 @@ fn gen_man(out: &Path) -> Result<(), String> {
         }
         Ok(())
     }
-    write(&Cli::command(), "aoex-cfgs", out)
+    write(&command_spec::clap_bridge::with_policy(Cli::command(), "cfgs"), "aoex-cfgs", out)
 }

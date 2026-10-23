@@ -11,6 +11,9 @@ name = "aoex-cfgs"
 path = "src/main.rs"
 
 [dependencies]
+# THE FLEET POLICY (user-ruled 2026-10-23: "policies can be defined for all families
+# which have a cli"): policy set | get, --policy P | none, the default policy
+command-spec = { git = "https://github.com/bs2910/ao-clap.git", tag = "v1.0.71", features = ["clap-bridge"] }
 cfgs-lib = { path = "../lib" }
 # the caller's session and its permission (an estate with accounts)
 user-lib = { git = "https://github.com/bs2910/ao-user.git", tag = "v1.0.71", default-features = false }
