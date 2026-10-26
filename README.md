@@ -47,7 +47,7 @@ its check, value validation, the stores — lifted from the fgui daemon's
 `settings` module with its behaviour kept, widened by the `estate` scope,
 the `env-file` store, the `url` type and `applies`) and the command
 `aoex cfgs` (help · list · get · set · reset), with the first three
-catalogues: fgui (30 settings), wfen (11), pacm (3). The guide is
+catalogues: fgui (30 settings), wfen (11), pkmg (3). The guide is
 [docs/md/configuration.md](docs/md/configuration.md).
 
 **At the next cut:** ao-cfgs gets its first cohort tag, and the fgui daemon

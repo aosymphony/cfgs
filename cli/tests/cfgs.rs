@@ -40,7 +40,7 @@ fn estate() -> Estate {
         std::fs::write(d.join("settings.yaml"), body).unwrap();
     };
     put("demo", DEMO);
-    for f in ["fgui", "wfen", "pacm"] {
+    for f in ["fgui", "wfen", "pkmg"] {
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(format!("ao-{f}/specs/configs/settings.yaml"));
         if let Ok(b) = std::fs::read_to_string(src) {
             put(f, &b);

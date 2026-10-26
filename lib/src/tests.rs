@@ -42,7 +42,7 @@ fn mini() -> Catalogue {
 #[test]
 fn the_three_shipped_catalogues_pass_the_check() {
     let mut seen = 0;
-    for f in ["fgui", "wfen", "pacm"] {
+    for f in ["fgui", "wfen", "pkmg"] {
         if let Some(c) = sibling(f) {
             assert_eq!(c.family, f);
             assert!(!c.settings.is_empty(), "{f}");
@@ -246,9 +246,9 @@ fn installed_and_fleet_catalogues_are_found_and_a_bad_one_is_named() {
 #[test]
 fn an_env_file_in_a_new_family_directory_is_written() {
     let t = tempfile::tempdir().unwrap();
-    let no_install = t.path().join("config/pacm/runs.env");
-    assert!(stores::set_env_value(&no_install, "AO_PACM_WL_LAUNCH", Some("spawn")).unwrap_err().contains("is the installation there"));
+    let no_install = t.path().join("config/pkmg/runs.env");
+    assert!(stores::set_env_value(&no_install, "AO_PKMG_WL_LAUNCH", Some("spawn")).unwrap_err().contains("is the installation there"));
     std::fs::create_dir_all(t.path().join("config")).unwrap();
-    stores::set_env_value(&no_install, "AO_PACM_WL_LAUNCH", Some("spawn")).unwrap();
-    assert_eq!(stores::env_value(&no_install, "AO_PACM_WL_LAUNCH").as_deref(), Some("spawn"));
+    stores::set_env_value(&no_install, "AO_PKMG_WL_LAUNCH", Some("spawn")).unwrap();
+    assert_eq!(stores::env_value(&no_install, "AO_PKMG_WL_LAUNCH").as_deref(), Some("spawn"));
 }

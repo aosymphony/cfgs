@@ -12,7 +12,7 @@ kind: guide
 
 *Guide — published 2026-10-15*
 
-*Companion documents: [README](../../README.md) · ao-fgui [configs](../../../ao-fgui/docs/md/configs.md) §6 (the GUI's settings and `/api/v1/settings`) · ao-wfen [configs](../../../ao-wfen/docs/md/configs.md) · ao-pacm [configs](../../../ao-pacm/docs/md/configs.md)*
+*Companion documents: [README](../../README.md) · ao-fgui [configs](../../../ao-fgui/docs/md/configs.md) §6 (the GUI's settings and `/api/v1/settings`) · ao-wfen [configs](../../../ao-wfen/docs/md/configs.md) · ao-pkmg [configs](../../../ao-pkmg/docs/md/configs.md)*
 
 ## 1. What cfgs is
 
@@ -121,8 +121,8 @@ is refused — the `aoex` dispatcher (which hands ao.env's `AO_*` lines to
 every command), systemd's `EnvironmentFile` and a shell sourcing the file
 would each take it differently.
 
-**A family's own directory** under `config/` (`config/pacm/` for
-`pacm.runs.wl-launch` in `config/pacm/runs.env`) is made when `$AO_HOME/config`
+**A family's own directory** under `config/` (`config/pkmg/` for
+`pkmg.runs.wl-launch` in `config/pkmg/runs.env`) is made when `$AO_HOME/config`
 is there (2026-10-21); without it — no installation — the write is refused.
 
 **A value in the process environment wins** over `config/<family>.env`;
@@ -180,7 +180,7 @@ aoex cfgs reset fgui.tables.max-length
 
 # instance — one family's GUI for every user; without --family every family's
 aoex cfgs set fgui.general.colour-mode slate
-aoex cfgs set fgui.general.colour-mode forest --family pacm
+aoex cfgs set fgui.general.colour-mode forest --family pkmg
 aoex cfgs get fgui.general.colour-mode
 
 # estate — a line of an environment file; the service is named, not restarted
@@ -220,4 +220,4 @@ setting belongs to the OS user.
 
 The catalogues shipped so far: **fgui** (30 — the GUI's settings), **wfen**
 (11 — the engine's mode, caps and service account, its runs, its lineage),
-**pacm** (3 — the default engines and the worklist backend).
+**pkmg** (3 — the default engines and the worklist backend).
