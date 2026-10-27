@@ -17,7 +17,8 @@ beside the family. One entry per setting:
 
 | field | |
 |---|---|
-| `key` | the family first, then the section: `fgui.tables.max-length`, `wfen.service-account` |
+| `key` | the family first: `fgui.tables.max-length`, `wfen.engine.service-account` |
+| `group` | one of the fleet's twelve groups (`specs/configs/groups.yaml`: engines · runs · resources · storage · connections · security · ai · documents · integration · appearance · tables · messages) |
 | `scope` | `user` (each account its own), `instance` (one family's daemon, every user), `estate` (the whole host) |
 | `store` | where the value lives: `user-prefs` (`$AO_DATA/ao/fgui-prefs/<user>.json`), a family daemon's file, `ao-env` (`$AO_HOME/config/ao.env`), … |
 | `type`, `values`, `default` | what may be set, each value with its meaning |
@@ -27,12 +28,17 @@ beside the family. One entry per setting:
 ## The command
 
 ```
-aoex cfgs help [<family>|<section>|<key>]   # every setting: scope, values, default, where stored, permission
-aoex cfgs list [<family>] [--scope user|instance|estate] [--json]
-aoex cfgs get <key>
-aoex cfgs set <key> <value>
-aoex cfgs reset <key>
+aoex cfgs help [<family>|<group>|<key>]     # every setting: group, scope, values, default, layers, permission
+aoex cfgs list [<family>] [--family F] [--group G] [--json]   # by group; --family F: F's configuration
+aoex cfgs get [<family>] <key>              # the value, its source, every layer
+aoex cfgs set <key> <value> [--family F]    # F's own value (ao = global); without: your account / global
+aoex cfgs reset <key> [--family F]          # reset to inherited; reset --group G
+aoex cfgs force <key|group> [--clear]       # the global value over every family and account
 ```
+
+**Global and family configuration** (2026-10-27): a layered setting resolves
+global (family ao) < the product running the family < the family's own < the
+account; a forced global holds over all — docs/md/configuration.md §7.
 
 `help` reads the catalogues only, so it works without a running daemon.
 A user setting needs a session; an instance setting the family's
