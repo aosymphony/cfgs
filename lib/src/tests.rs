@@ -504,3 +504,12 @@ fn every_setting_has_a_scope_tag() {
         ["account", "family", "family", "instance", "estate", "host"]
     );
 }
+
+#[test]
+fn a_family_view_holds_its_own_the_layered_and_its_daemon_switches() {
+    let c = mini();
+    let v = |k: &str, f: &str| layers::in_view(c.get(k).unwrap(), f);
+    assert!(v("demo.engine.mode", "ao") && v("demo.engine.mode", "demo") && !v("demo.engine.mode", "pkmg"));
+    assert!(v("demo.tables.rule", "pkmg") && v("demo.look.firm", "pkmg") && v("demo.engine.spawn", "pkmg"));
+    assert!(!v("demo.look.auth", "pkmg"), "the estate's policy is the global view's");
+}

@@ -24,7 +24,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use cfgs_lib::catalogue::{daemon_store, env_store, shared_store};
-use cfgs_lib::layers::{self, scope_tag, At, Item, Layers, Resolved, GLOBAL};
+use cfgs_lib::layers::{self, in_view, scope_tag, At, Item, Layers, Resolved, GLOBAL};
 use cfgs_lib::{allowed, groups, layered, permission_for, shown, stores, validate, Catalogue, Catalogues, Deps, Setting};
 use clap::{Parser, Subcommand};
 use serde_json::{json, Value};
@@ -543,13 +543,6 @@ fn shown_json(s: &Setting, sh: &Shown) -> Value {
 }
 
 // ── list / get ─────────────────────────────────────────────────────
-
-/// THE SETTINGS OF A FAMILY'S CONFIGURATION: the global one (ao) holds
-/// every setting; a family's holds its own catalogue's, every layered one
-/// (each family inherits or overrides it) and its GUI daemon's switches.
-fn in_view(s: &Setting, target: &str) -> bool {
-    target == GLOBAL || s.family() == target || layered(s) || s.store == "fgui-settings"
-}
 
 fn check_group(group: Option<&str>) -> Result<(), String> {
     match group {

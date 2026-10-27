@@ -474,3 +474,11 @@ pub fn scope_tag(s: &Setting) -> &'static str {
         _ => "instance",
     }
 }
+
+/// THE SETTINGS OF A FAMILY'S CONFIGURATION: the global one (family ao)
+/// holds every setting of every catalogue; any other family's its own
+/// catalogue's, every layered setting (it inherits or overrides each) and
+/// its GUI daemon's running switches.
+pub fn in_view(s: &Setting, target: &str) -> bool {
+    target == GLOBAL || s.family() == target || layered(s) || s.store == "fgui-settings"
+}
