@@ -2,18 +2,21 @@
 .el .ds Aq '
 .TH aoex-cfgs-reset 1  "aoex-cfgs-reset " 
 .SH NAME
-aoex\-cfgs\-reset \- Back to the default: the stored value is removed
+aoex\-cfgs\-reset \- Reset to inherited: the value stored at that layer is removed (an estate setting: back to its default). `\-\-group G` resets every setting of the group at that layer
 .SH SYNOPSIS
-\fBaoex\-cfgs\-reset\fR [\fB\-\-family\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIKEY\fR> 
+\fBaoex\-cfgs\-reset\fR [\fB\-\-group\fR] [\fB\-\-family\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIKEY\fR] 
 .SH DESCRIPTION
-Back to the default: the stored value is removed
+Reset to inherited: the value stored at that layer is removed (an estate setting: back to its default). `\-\-group G` resets every setting of the group at that layer
 .SH OPTIONS
 .TP
+\fB\-\-group\fR \fI<G>\fR
+Every setting of this group
+.TP
 \fB\-\-family\fR \fI<FAMILY>\fR
-For a family\*(Aqs own GUI setting: only this family\*(Aqs daemon
+The family whose value is removed (ao = global)
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help
 .TP
-<\fIKEY\fR>
-
+[\fIKEY\fR]
+The setting (or name \-\-group)

@@ -24,7 +24,8 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use cfgs_lib::catalogue::{daemon_store, env_store, shared_store};
-use cfgs_lib::{allowed, permission_for, shown, stores, validate, Catalogue, Catalogues, Setting};
+use cfgs_lib::layers::{self, scope_tag, At, Item, Layers, Resolved, GLOBAL};
+use cfgs_lib::{allowed, groups, layered, permission_for, shown, stores, validate, Catalogue, Catalogues, Deps, Setting};
 use clap::{Parser, Subcommand};
 use serde_json::{json, Value};
 
@@ -48,62 +49,93 @@ struct Cli {
 #[derive(Subcommand)]
 enum Top {
     /// Explain the settings: with no topic the command, the scopes, the
-    /// stores, the permissions and every family's settings; with a family,
-    /// a section (`<family>.<section>`) or a key, that part in full —
-    /// values with their meanings, default, where it is stored, who may
-    /// change it, when a change counts, examples and the current value.
+    /// layers, the stores, the permissions and every family's settings by
+    /// group; with a family, a group or a key, that part in full — values
+    /// with their meanings, default, where it is stored, who may change it,
+    /// when a change counts, examples and the current value.
     Help {
-        /// A family (`fgui`), a section (`fgui.tables`) or a setting
-        /// (`fgui.tables.max-length`).
+        /// A family (`fgui`), a group (`tables`), a family's group
+        /// (`fgui.tables`) or a setting (`fgui.tables.max-length`).
         topic: Option<String>,
     },
-    /// The settings with their values in force and where each comes from.
+    /// The settings by group, with their values in force and where each
+    /// comes from (global · <product> · own · forced · account).
     List {
-        /// Only this family's settings.
+        /// Only the settings of this family's catalogue.
+        catalogue: Option<String>,
+        /// The Configuration of this family: every value as it holds for
+        /// it (its own, inherited from global, or forced). Without it the
+        /// global Configuration (family ao).
+        #[arg(long, value_name = "F")]
         family: Option<String>,
+        /// Only one group (`aoex cfgs help` lists them).
+        #[arg(long, value_name = "G")]
+        group: Option<String>,
         /// Only one scope: user | instance | estate.
         #[arg(long)]
         scope: Option<String>,
-        /// Only one section (its id, e.g. `tables`).
-        #[arg(long)]
-        section: Option<String>,
-        /// The value of a family's own GUI settings (instance scope) for
-        /// this family's daemon; without it every family's value is shown.
-        #[arg(long = "family", value_name = "F")]
-        daemon: Option<String>,
+        /// The family whose command is running — its values are the
+        /// defaults it gives the families it runs (default: AO_RUN_FAMILY).
+        #[arg(long = "for", value_name = "P", env = "AO_RUN_FAMILY")]
+        caller: Option<String>,
         /// JSON instead of text.
         #[arg(long)]
         json: bool,
     },
-    /// One setting's value in force and where it comes from.
+    /// One setting's value in force for a family, where it comes from and
+    /// every layer behind it: `get <key>` (the global one) or
+    /// `get <family> <key>`.
     Get {
-        key: String,
-        /// For a family's own GUI setting: this family's daemon only.
+        /// `<key>`, or `<family> <key>`.
+        #[arg(num_args = 1..=2, required = true, value_name = "[FAMILY] KEY")]
+        args: Vec<String>,
+        /// The family (as the first argument).
         #[arg(long)]
         family: Option<String>,
+        /// The family whose command is running (default: AO_RUN_FAMILY).
+        #[arg(long = "for", value_name = "P", env = "AO_RUN_FAMILY")]
+        caller: Option<String>,
         /// JSON instead of text.
         #[arg(long)]
         json: bool,
     },
     /// Change one setting where it lives.
     ///
-    /// An account's own setting goes to its preferences through a running
-    /// GUI daemon; a family's GUI setting to every family's daemon (or
-    /// --family's only); an estate setting into its environment file, and
-    /// the command names the service that must restart.
+    /// A layered setting: without --family your account's own value (a
+    /// per-account setting) or the GLOBAL value (family ao); with --family
+    /// F that family's override (`--family ao` is the global one). A
+    /// setting forced by global is refused below it. An estate setting
+    /// goes into its environment file, and the command names the service
+    /// that must restart; a GUI daemon's switch to its daemon.
     Set {
         key: String,
         value: String,
-        /// For a family's own GUI setting: only this family's daemon.
+        /// The family whose value is written (its override; ao = global).
         #[arg(long)]
         family: Option<String>,
     },
-    /// Back to the default: the stored value is removed.
+    /// Reset to inherited: the value stored at that layer is removed (an
+    /// estate setting: back to its default). `--group G` resets every
+    /// setting of the group at that layer.
     Reset {
-        key: String,
-        /// For a family's own GUI setting: only this family's daemon.
+        /// The setting (or name --group).
+        #[arg(required_unless_present = "group")]
+        key: Option<String>,
+        /// Every setting of this group.
+        #[arg(long, value_name = "G", conflicts_with = "key")]
+        group: Option<String>,
+        /// The family whose value is removed (ao = global).
         #[arg(long)]
         family: Option<String>,
+    },
+    /// FORCE a global value over every family and account — one setting or
+    /// a whole group; `--clear` lifts it. Needs `configure` on ao.
+    Force {
+        /// A setting's key or a group's id.
+        item: String,
+        /// Lift the force.
+        #[arg(long)]
+        clear: bool,
     },
     /// Write the man pages (`aoex-cfgs.1`, `aoex-cfgs-<verb>.1`).
     #[command(hide = true)]
@@ -134,13 +166,48 @@ fn run(cli: Cli) -> Result<(), String> {
     for p in &cats.problems {
         eprintln!("aoex cfgs: warning: {p}");
     }
+    let deps = deps(&env, cli.catalogue_root.as_deref());
+    let ctx = Ctx { env: &env, cats: &cats, deps: &deps };
     match cli.command {
-        Top::Help { topic } => help(&env, &cats, topic.as_deref()),
-        Top::List { family, scope, section, daemon, json } => list(&env, &cats, family.as_deref(), scope.as_deref(), section.as_deref(), daemon.as_deref(), json),
-        Top::Get { key, family, json } => get(&env, &cats, &key, family.as_deref(), json),
-        Top::Set { key, value, family } => change(&env, &cats, &key, Some(Value::String(value)), family.as_deref()),
-        Top::Reset { key, family } => change(&env, &cats, &key, None, family.as_deref()),
+        Top::Help { topic } => help(&ctx, topic.as_deref()),
+        Top::List { catalogue, family, group, scope, caller, json } => list(&ctx, catalogue.as_deref(), family.as_deref(), group.as_deref(), scope.as_deref(), caller.as_deref(), json),
+        Top::Get { args, family, caller, json } => {
+            let (fam, key) = match (args.as_slice(), family) {
+                ([f, k], None) => (Some(f.clone()), k.clone()),
+                ([_, _], Some(_)) => return Err("name the family once: `get <family> <key>` or `get <key> --family F`".into()),
+                ([k], f) => (f, k.clone()),
+                _ => unreachable!(),
+            };
+            get(&ctx, &key, fam.as_deref(), caller.as_deref(), json)
+        }
+        Top::Set { key, value, family } => change(&ctx, &key, Some(Value::String(value)), family.as_deref()),
+        Top::Reset { key: Some(key), family, .. } => change(&ctx, &key, None, family.as_deref()),
+        Top::Reset { key: None, group, family } => reset_group(&ctx, group.as_deref().unwrap_or_default(), family.as_deref()),
+        Top::Force { item, clear } => force(&ctx, &item, !clear),
         Top::GenMan { .. } => unreachable!(),
+    }
+}
+
+/// What every verb reads: the roots, the catalogues and the closure.
+struct Ctx<'a> {
+    env: &'a Env,
+    cats: &'a Catalogues,
+    deps: &'a Deps,
+}
+
+/// THE INSTALL CLOSURE (ao-ao specs/deploy/family-deps.yaml): of the fleet
+/// named, else of the installed family ao, else of the recorded fleet.
+fn deps(env: &Env, root: Option<&Path>) -> Deps {
+    if let Some(r) = root {
+        return Deps::fleet(r);
+    }
+    let d = Deps::installed(&env.ao_home);
+    if !d.is_empty() {
+        return d;
+    }
+    match std::env::var("AO_FLEET_ROOT").ok().filter(|v| !v.is_empty()) {
+        Some(f) => Deps::fleet(Path::new(&f)),
+        None => d,
     }
 }
 
@@ -359,7 +426,7 @@ fn from_file(env: &Env, s: &Setting, family: Option<&str>, user: Option<&str>) -
         "ao-env" | "env-file" => stores::env_file_path(&env.ao_home, s).and_then(|f| stores::env_value(&f, s.env.as_deref()?)).map(Value::String),
         _ => None,
     };
-    Some(typed_or_default(s, v, "file"))
+    Some(typed_or_default(s, v, if env_store(&s.store) { "host" } else { "file" }))
 }
 
 /// The value in force of a setting kept by the GUI daemons, as `family`'s
@@ -420,23 +487,96 @@ fn values(env: &Env, d: &Daemons, s: &Setting, only: Option<&str>) -> Result<Vec
     Ok(out)
 }
 
+// ── values, layered or not ─────────────────────────────────────────
+
+/// A setting's value in a family's Configuration: LAYERED (resolved by
+/// cfgs-lib from the layer files — the same rule the GUI daemons use), or
+/// one value kept by a GUI daemon or an environment file.
+enum Shown {
+    Layered(Resolved),
+    Plain(Vec<(Option<String>, Current)>),
+}
+
+fn shown_value(ctx: &Ctx, d: &Daemons, s: &Setting, target: &str, run: Option<&str>) -> Result<Shown, String> {
+    if layered(s) {
+        let data = ctx.env.data()?;
+        let user = if s.is_user() { caller(ctx.env)? } else { None };
+        let l = Layers { ao_data: data, deps: ctx.deps };
+        return Ok(Shown::Layered(l.resolve(s, target, run, user.as_deref())));
+    }
+    let only = (target != GLOBAL && !shared_store(&s.store) && daemon_store(&s.store)).then_some(target);
+    values(ctx.env, d, s, only).map(Shown::Plain)
+}
+
+/// The value as one cell and its source as one word (plus the candidates
+/// outside a run).
+fn cell(sh: &Shown) -> (String, String) {
+    match sh {
+        Shown::Layered(r) => {
+            let mut src = if r.forced { "forced by global".to_string() } else { r.source.clone() };
+            if !r.candidates.is_empty() {
+                let c: Vec<String> = r.candidates.iter().map(|c| format!("{}={}", c.family, shown(&c.value))).collect();
+                src.push_str(&format!("; in a run of {}", c.join(", ")));
+            }
+            (shown(&r.value), src)
+        }
+        Shown::Plain(v) => summary(v),
+    }
+}
+
+fn shown_json(s: &Setting, sh: &Shown) -> Value {
+    let mut o = json!({ "key": s.key, "group": s.group, "scope": scope_tag(s), "layered": layered(s), "default": s.default });
+    match sh {
+        Shown::Layered(r) => {
+            o["value"] = r.value.clone();
+            o["source"] = json!(r.source);
+            o["resolved"] = serde_json::to_value(r).unwrap_or_default();
+        }
+        Shown::Plain(vals) => {
+            let (v, src) = summary(vals);
+            o["value"] = if vals.len() == 1 { vals[0].1.value.clone() } else { json!(v) };
+            o["source"] = json!(src);
+            o["values"] = vals.iter().map(|(f, c)| json!({ "family": f, "value": c.value, "source": c.source })).collect();
+        }
+    }
+    o
+}
+
 // ── list / get ─────────────────────────────────────────────────────
 
-fn selected<'a>(cats: &'a Catalogues, family: Option<&str>, scope: Option<&str>, section: Option<&str>) -> Result<Vec<(&'a Catalogue, &'a Setting)>, String> {
+/// THE SETTINGS OF A FAMILY'S CONFIGURATION: the global one (ao) holds
+/// every setting; a family's holds its own catalogue's, every layered one
+/// (each family inherits or overrides it) and its GUI daemon's switches.
+fn in_view(s: &Setting, target: &str) -> bool {
+    target == GLOBAL || s.family() == target || layered(s) || s.store == "fgui-settings"
+}
+
+fn check_group(group: Option<&str>) -> Result<(), String> {
+    match group {
+        Some(g) if groups::get(g).is_none() => Err(format!("--group {g}: one of {}", groups::ids().join(" | "))),
+        _ => Ok(()),
+    }
+}
+
+fn selected<'a>(cats: &'a Catalogues, catalogue: Option<&str>, scope: Option<&str>, group: Option<&str>, target: &str) -> Result<Vec<(&'a Catalogue, &'a Setting)>, String> {
     if let Some(sc) = scope {
         if !cfgs_lib::catalogue::SCOPES.contains(&sc) {
             return Err(format!("--scope {sc}: user | instance | estate"));
         }
     }
-    if let Some(f) = family {
+    check_group(group)?;
+    if let Some(f) = catalogue {
         if cats.family(f).is_none() {
             return Err(format!("no settings catalogue of family `{f}` — those there: {}", cats.families.iter().map(|(c, _)| c.family.as_str()).collect::<Vec<_>>().join(", ")));
         }
     }
-    Ok(cats
+    let mut v: Vec<(&Catalogue, &Setting)> = cats
         .all()
-        .filter(|(c, s)| family.is_none_or(|f| c.family == f) && scope.is_none_or(|x| s.scope == x) && section.is_none_or(|x| s.section == x))
-        .collect())
+        .filter(|(c, s)| catalogue.is_none_or(|f| c.family == f) && scope.is_none_or(|x| s.scope == x) && group.is_none_or(|x| s.group == x) && in_view(s, target))
+        .collect();
+    // THE GROUPS' ORDER, then the family, then the catalogue's own order
+    v.sort_by_key(|(c, s)| (groups::rank(&s.group), c.family.clone()));
+    Ok(v)
 }
 
 /// One setting's values as one cell: the same everywhere, or by family.
@@ -463,77 +603,162 @@ fn summary(vals: &[(Option<String>, Current)]) -> (String, String) {
     (text, "per family".into())
 }
 
-fn list(env: &Env, cats: &Catalogues, family: Option<&str>, scope: Option<&str>, section: Option<&str>, daemon: Option<&str>, as_json: bool) -> Result<(), String> {
-    let rows = selected(cats, family, scope, section)?;
+fn view_title(target: &str) -> String {
+    if target == GLOBAL {
+        "the global Configuration (family ao)".into()
+    } else {
+        format!("the Configuration of {target} — its own values, inherited from global where it has none")
+    }
+}
+
+fn list(ctx: &Ctx, catalogue: Option<&str>, family: Option<&str>, group: Option<&str>, scope: Option<&str>, run: Option<&str>, as_json: bool) -> Result<(), String> {
+    let target = family.unwrap_or(GLOBAL);
+    let rows = selected(ctx.cats, catalogue, scope, group, target)?;
     if rows.is_empty() {
         return Err("no setting matches".into());
     }
-    let d = Daemons::new(env);
+    let d = Daemons::new(ctx.env);
     let mut out = Vec::new();
     for (_, s) in rows {
-        let vals = values(env, &d, s, daemon)?;
-        out.push((s, vals));
+        let sh = shown_value(ctx, &d, s, target, run).unwrap_or_else(|e| Shown::Plain(vec![(None, Current { value: s.default.clone(), source: format!("default — {e}") })]));
+        out.push((s, sh));
     }
     if as_json {
-        let v: Vec<Value> = out
-            .iter()
-            .map(|(s, vals)| {
-                let per: Vec<Value> = vals.iter().map(|(f, c)| json!({ "family": f, "value": c.value, "source": c.source })).collect();
-                json!({ "key": s.key, "scope": s.scope, "store": s.store, "default": s.default, "values": per })
-            })
-            .collect();
-        println!("{}", serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?);
+        let v: Vec<Value> = out.iter().map(|(s, sh)| shown_json(s, sh)).collect();
+        println!("{}", serde_json::to_string_pretty(&json!({ "family": target, "for": run, "settings": v })).map_err(|e| e.to_string())?);
         return Ok(());
     }
+    println!("{}", view_title(target));
     let w = out.iter().map(|(s, _)| s.key.len()).max().unwrap_or(10);
-    for (s, vals) in &out {
-        let (v, src) = summary(vals);
-        println!("{:<w$}  {:<8}  {}   [{}]", s.key, s.scope, v, src, w = w);
+    let mut last = String::new();
+    for (s, sh) in &out {
+        if s.group != last {
+            let g = groups::get(&s.group);
+            println!("\n{} — {}", s.group.to_uppercase(), g.map(|g| g.title.as_str()).unwrap_or(""));
+            last = s.group.clone();
+        }
+        let (v, src) = cell(sh);
+        println!("  {:<w$}  {:<8}  {}   [{}]", s.key, scope_tag(s), v, src, w = w);
     }
     Ok(())
 }
 
-fn get(env: &Env, cats: &Catalogues, key: &str, family: Option<&str>, as_json: bool) -> Result<(), String> {
-    let s = find(cats, key)?;
-    let d = Daemons::new(env);
-    let vals = values(env, &d, s, family)?;
+fn opt(v: &Option<Value>) -> String {
+    match v {
+        Some(v) if shown(v).is_empty() => "(empty)".into(),
+        Some(v) => shown(v),
+        None => "—".into(),
+    }
+}
+
+fn get(ctx: &Ctx, key: &str, family: Option<&str>, run: Option<&str>, as_json: bool) -> Result<(), String> {
+    let s = find(ctx.cats, key)?;
+    let target = family.unwrap_or(GLOBAL);
+    let d = Daemons::new(ctx.env);
+    let sh = shown_value(ctx, &d, s, target, run)?;
     if as_json {
-        let per: Vec<Value> = vals.iter().map(|(f, c)| json!({ "family": f, "value": c.value, "source": c.source })).collect();
-        println!("{}", serde_json::to_string_pretty(&json!({ "key": s.key, "values": per })).map_err(|e| e.to_string())?);
+        let mut v = shown_json(s, &sh);
+        v["family"] = json!(target);
+        println!("{}", serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?);
         return Ok(());
     }
-    if vals.len() == 1 {
-        println!("{} = {}   [{}]", s.key, shown(&vals[0].1.value), vals[0].1.source);
-    } else {
-        for (f, c) in &vals {
-            println!("{} = {}   [{}: {}]", s.key, shown(&c.value), f.as_deref().unwrap_or(""), c.source);
+    match &sh {
+        Shown::Layered(r) => {
+            println!("{target}: {} = {}   [{}]", s.key, if shown(&r.value).is_empty() { "(empty)".into() } else { shown(&r.value) }, r.source);
+            println!("  scope       {} · group {}", scope_tag(s), s.group);
+            println!("  global      {}{}", opt(&r.global), if r.forced { "   FORCED — holds for every family and account" } else { "" });
+            if let Some(c) = &r.caller {
+                println!("  {:<11} {}   (the family whose command is running)", c.family, shown(&c.value));
+            }
+            if target != GLOBAL {
+                println!("  own         {}", opt(&r.own));
+            }
+            if s.is_user() {
+                println!("  account     {}", opt(&r.account));
+            }
+            if !r.candidates.is_empty() {
+                let c: Vec<String> = r.candidates.iter().map(|c| format!("{} = {}", c.family, shown(&c.value))).collect();
+                println!("  candidates  {}   (in a run of that family; outside a run none is used)", c.join(", "));
+            }
+            if !r.forced {
+                if s.is_user() && r.account.is_some() {
+                    println!("  reset to inherited (your account) → {} [{}]", shown(&r.family_value), r.family_from);
+                } else if target != GLOBAL && r.own.is_some() {
+                    println!("  reset to inherited ({target}) → {} [{}]", shown(&r.inherited), r.inherited_from);
+                }
+            }
+        }
+        Shown::Plain(vals) => {
+            if vals.len() == 1 {
+                println!("{target}: {} = {}   [{}]", s.key, shown(&vals[0].1.value), vals[0].1.source);
+            } else {
+                for (f, c) in vals {
+                    println!("{} = {}   [{}: {}]", s.key, shown(&c.value), f.as_deref().unwrap_or(""), c.source);
+                }
+            }
+            println!("  scope       {} · group {} · one value, not inherited", scope_tag(s), s.group);
         }
     }
     Ok(())
 }
 
-// ── set / reset ────────────────────────────────────────────────────
+// ── set / reset / force ────────────────────────────────────────────
 
-/// GATE A CHANGE OF AN ENVIRONMENT FILE on the caller's permission, as the
-/// daemon gates its stores: on an estate with accounts the session must
-/// carry it; without accounts (local mode) the file's own permissions are
-/// the only gate.
-fn require(env: &Env, perm: &str) -> Result<(), String> {
+/// GATE A CHANGE on the caller's permission, as the daemon gates its
+/// stores: on an estate with accounts the session must carry it — and,
+/// for a layer, on that family's object (`configure` on `ao` for the
+/// global configuration, on `ao:<family>` for a family's); without
+/// accounts (local mode) the files' own permissions are the only gate.
+fn require_on(env: &Env, perm: &str, object: Option<&str>) -> Result<(), String> {
     let Some(auth) = accounts(env)? else {
         return Ok(());
     };
     let tok = user_lib::current_session().ok_or_else(|| format!("log in (`aoex user login`) — this change needs the {perm} permission"))?;
-    auth.require_permission(&tok, perm).map(|_| ())
+    let who = auth.require_permission(&tok, perm)?;
+    if let Some(obj) = object {
+        let _ = auth.compile_rights();
+        if let Ok(i) = command_spec::rights::Cache::at(auth.rights_path()).get() {
+            let d = i.check(&who.user, perm, obj, None);
+            if !d.allowed {
+                return Err(d.why);
+            }
+        }
+    }
+    Ok(())
 }
 
-fn change(env: &Env, cats: &Catalogues, key: &str, value: Option<Value>, family: Option<&str>) -> Result<(), String> {
-    let s = find(cats, key)?;
+/// A family named for a layer: ao, or one the closure (or a catalogue)
+/// knows.
+fn known_family(ctx: &Ctx, f: &str) -> Result<(), String> {
+    if f == GLOBAL || ctx.deps.families().any(|x| x == f) || ctx.cats.family(f).is_some() || (ctx.deps.is_empty() && !f.is_empty()) {
+        return Ok(());
+    }
+    Err(format!("--family {f}: no such family here"))
+}
+
+fn layer_words(at: &At) -> String {
+    match at {
+        At::Layer(f) if f == GLOBAL => "global (family ao) — every family inherits it".into(),
+        At::Layer(f) => format!("{f}'s own value — over global and over any product running {f}"),
+        At::Account(u) => format!("your account ({u}) — over the family values"),
+    }
+}
+
+fn change(ctx: &Ctx, key: &str, value: Option<Value>, family: Option<&str>) -> Result<(), String> {
+    let s = find(ctx.cats, key)?;
     // the value is checked here first — a refusal names what it may be
     let typed = match &value {
         Some(v) => Some(validate(s, v)?),
         None => None,
     };
+    if layered(s) {
+        return change_layered(ctx, s, typed, family);
+    }
+    let env = ctx.env;
     if env_store(&s.store) {
+        if family.is_some() {
+            return Err(format!("{}: one value for the host (scope host) — it has no family layer; drop --family", s.key));
+        }
         return change_env(env, s, typed);
     }
     if !daemon_store(&s.store) {
@@ -564,10 +789,9 @@ fn change(env: &Env, cats: &Catalogues, key: &str, value: Option<Value>, family:
             Reach::Unreachable => gone.push(f.clone()),
         }
     }
-    let whose = if s.is_user() { "for your account — every family's GUI".to_string() } else if shared_store(&s.store) { "for the whole estate".to_string() } else { String::new() };
     if !ok.is_empty() {
         if shared_store(&s.store) {
-            println!("{what}   ({whose}; through {}'s daemon)", ok[0]);
+            println!("{what}   (for the whole estate; through {}'s daemon)", ok[0]);
         } else {
             println!("{what}   (OK in {} of {}: {})", ok.len(), targets.len(), ok.join(", "));
         }
@@ -587,9 +811,98 @@ fn change(env: &Env, cats: &Catalogues, key: &str, value: Option<Value>, family:
     Ok(())
 }
 
+/// A LAYERED SETTING is written in its layer file here (cfgs-lib, the same
+/// code the GUI daemons write with): an open GUI takes it at its next
+/// read (within 30 s, or on focus).
+fn change_layered(ctx: &Ctx, s: &Setting, typed: Option<Value>, family: Option<&str>) -> Result<(), String> {
+    let env = ctx.env;
+    let data = env.data()?;
+    let at = match family {
+        Some(f) => {
+            known_family(ctx, f)?;
+            At::Layer(f.to_string())
+        }
+        None if s.is_user() => At::Account(caller(env)?.ok_or_else(|| format!("{}: log in (`aoex user login`) — it is kept per account; or name --family F (ao = global)", s.key))?),
+        None => At::Layer(GLOBAL.into()),
+    };
+    if let At::Layer(f) = &at {
+        require_on(env, "configure", Some(&layers::rights_object(f))).map_err(|e| format!("{}: {e}", s.key))?;
+    }
+    let l = Layers { ao_data: data, deps: ctx.deps };
+    l.write(s, &at, typed.as_ref())?;
+    let target = match &at {
+        At::Layer(f) => f.clone(),
+        At::Account(_) => GLOBAL.to_string(),
+    };
+    let user = match &at {
+        At::Account(u) => Some(u.as_str()),
+        _ => None,
+    };
+    let now = l.resolve(s, &target, None, user);
+    match &typed {
+        Some(v) => println!("{} = {}   ({})", s.key, shown(v), layer_words(&at)),
+        None => println!("{} reset to inherited at {} — now {} [{}]", s.key, layer_words(&at), shown(&now.value), now.source),
+    }
+    if now.forced && at != At::Layer(GLOBAL.into()) {
+        println!("  note: forced by global — {} holds everywhere until the force is lifted", shown(&now.value));
+    } else if now.forced {
+        println!("  forced: every family and every account takes it");
+    }
+    println!("  takes effect {} (an open GUI within 30 s or on focus)", s.applies_text());
+    Ok(())
+}
+
+fn reset_group(ctx: &Ctx, group: &str, family: Option<&str>) -> Result<(), String> {
+    check_group(Some(group))?;
+    let f = family.unwrap_or(GLOBAL);
+    known_family(ctx, f)?;
+    require_on(ctx.env, "configure", Some(&layers::rights_object(f)))?;
+    let data = ctx.env.data()?;
+    let l = Layers { ao_data: data, deps: ctx.deps };
+    let at = At::Layer(f.to_string());
+    let done = l.reset_group(ctx.cats.all().map(|(_, s)| s), group, &at)?;
+    if done.is_empty() {
+        println!("group {group}: {f} holds no value of it — nothing to reset");
+    } else {
+        println!("group {group} reset to inherited at {} — {} setting(s): {}", layer_words(&at), done.len(), done.join(", "));
+    }
+    Ok(())
+}
+
+fn force(ctx: &Ctx, item: &str, on: bool) -> Result<(), String> {
+    let it = Item::parse(item);
+    match &it {
+        Item::Key(k) => {
+            let s = find(ctx.cats, k)?;
+            if !layered(s) {
+                return Err(format!("{k}: one value for the {} (store {}) — not layered, nothing to force", scope_tag(s), s.store));
+            }
+        }
+        Item::Group(g) => {
+            if groups::get(g).is_none() {
+                return Err(format!("`{g}` is neither a setting (a key has dots) nor a group — {}", groups::ids().join(" | ")));
+            }
+        }
+    }
+    require_on(ctx.env, "configure", Some("ao")).map_err(|e| format!("{item}: forcing is the global configuration's — {e}"))?;
+    let data = ctx.env.data()?;
+    layers::set_forced(data, &it, on)?;
+    match (&it, on) {
+        (Item::Key(k), true) => {
+            let s = find(ctx.cats, k)?;
+            let l = Layers { ao_data: data, deps: ctx.deps };
+            let r = l.resolve(s, GLOBAL, None, None);
+            println!("{k}: forced — the global value {} [{}] holds for every family and every account", shown(&r.value), r.global.as_ref().map(|_| "global").unwrap_or("default"));
+        }
+        (Item::Group(g), true) => println!("group {g}: forced — the global value of each of its layered settings holds for every family and every account"),
+        (_, false) => println!("{item}: no longer forced — each layer's own value counts again"),
+    }
+    Ok(())
+}
+
 fn change_env(env: &Env, s: &Setting, typed: Option<Value>) -> Result<(), String> {
     let perm = permission_for(s).unwrap_or("configure");
-    require(env, perm).map_err(|e| format!("{}: {e}", s.key))?;
+    require_on(env, perm, Some("ao")).map_err(|e| format!("{}: {e}", s.key))?;
     let file = stores::env_file_path(&env.ao_home, s).ok_or_else(|| format!("{}: no file named for store {}", s.key, s.store))?;
     let name = s.env.as_deref().ok_or_else(|| format!("{}: no variable named", s.key))?;
     let text = match &typed {
@@ -649,38 +962,44 @@ fn fill(text: &str, indent: usize) -> String {
 
 const OVERVIEW: &str = "\
 aoex cfgs — every family's settings, explained and changed on the command line
-by the same rules as in the GUI.
+by the same rules as in the GUI's Configuration window.
 
-  aoex cfgs help [<family>|<family>.<section>|<key>]   this text, or one part in full
-  aoex cfgs list [<family>] [--scope S] [--section S] [--family F] [--json]
-  aoex cfgs get <key> [--family F] [--json]
+  aoex cfgs help [<family>|<group>|<family>.<group>|<key>]   this text, or one part
+  aoex cfgs list [<catalogue>] [--family F] [--group G] [--scope S] [--for P] [--json]
+  aoex cfgs get [<family>] <key> [--for P] [--json]
   aoex cfgs set <key> <value> [--family F]
-  aoex cfgs reset <key> [--family F]
+  aoex cfgs reset <key> [--family F]  |  aoex cfgs reset --group G [--family F]
+  aoex cfgs force <key|group> [--clear]
 
-A setting is named <family>.<section>.<name>. Each installed family ships its
-catalogue ($AO_HOME/<family>/specs/configs/settings.yaml); a value is checked
-against it before anything is written, and a refusal names what is allowed.
+A setting is named <family>.<part>.<name> and belongs to one GROUP. Each
+installed family ships its catalogue ($AO_HOME/<family>/specs/configs/
+settings.yaml); a value is checked against it before anything is written,
+and a refusal names what is allowed.
+
+GLOBAL AND FAMILY CONFIGURATION (a layered setting — scope family or account)
+  From the weakest to the strongest:
+    default   the catalogue's
+    global    family ao's value — every family inherits it
+    <P>       the family whose command is running (AO_RUN_FAMILY, --for P),
+              when it runs the family: the default it gives its substrates
+    own       the family's own value (set --family F)
+    account   your own value, for a per-account setting (set without --family)
+  A FORCED global value (force <key|group>, configure on ao) holds over
+  every layer; a set below it is refused. reset removes the value of one
+  layer: the next weaker one holds again (reset to inherited).
 
 SCOPES
-  user      each account its own value — your GUI preferences, the same in
-            every browser and every family's GUI
-  instance  one value for every user of a family's GUI daemon (or of the
-            estate's GUI policy)
-  estate    one value for the host — a line of an environment file of the
-            installation
-
-STORES (where a value lives)
-  user-prefs     $AO_DATA/ao/fgui-prefs/<account>.json — through a GUI daemon
-  fgui-config    $AO_DATA/<family>/fgui/config.json — every family's daemon,
-                 or --family F's only
-  fgui-settings  $AO_DATA/<family>/fgui/settings.json — likewise
-  fgui-auth      $AO_DATA/ao/fgui-auth.toml — through any one GUI daemon
-  ao-env         $AO_HOME/config/ao.env — written here
-  env-file       $AO_HOME/<file> (config/wfen.env, …) — written here
+  account   each account its own value, over the family values
+  family    one value per family, inherited from global
+  instance  one family GUI daemon's running switch
+  estate    one value for every GUI of the estate
+  host      a line of an environment file of the installation — one value
 
 WHO MAY CHANGE WHAT (an estate with accounts; `aoex user login` first)
-  user settings      your session
-  instance, estate   the configure permission
+  your account's values          your session
+  global (family ao), force      configure on ao
+  a family's value               configure on that family (ao:<family>)
+  host settings                  configure
   the authorization policy (fgui.general.auth-errors)   admin-users
 
 WHEN A CHANGE COUNTS
@@ -689,57 +1008,73 @@ WHEN A CHANGE COUNTS
   service after its restart — cfgs names the service and never restarts it.
 ";
 
-fn help(env: &Env, cats: &Catalogues, topic: Option<&str>) -> Result<(), String> {
+fn groups_text() -> String {
+    let mut o = String::from("\nGROUPS (in the order of the Configuration window)\n");
+    for g in groups::all() {
+        o.push_str(&format!("  {:<12} {}\n", g.id, g.title));
+    }
+    o
+}
+
+fn help(ctx: &Ctx, topic: Option<&str>) -> Result<(), String> {
+    let (env, cats) = (ctx.env, ctx.cats);
     let Some(t) = topic else {
         print!("{OVERVIEW}");
+        print!("{}", groups_text());
         if cats.is_empty() {
             println!("\nNo family ships a settings catalogue here (none under {}).", env.ao_home.display());
             return Ok(());
         }
         for (c, _) in &cats.families {
             println!();
-            print!("{}", family_text(c, false));
+            print!("{}", family_text(c, false, None));
         }
         println!("\n`aoex cfgs help <key>` gives a setting's full help, its examples and its current value.");
         return Ok(());
     };
     if let Some(c) = cats.family(t) {
-        print!("{}", family_text(c, true));
+        print!("{}", family_text(c, true, None));
         return Ok(());
     }
-    if let Some((fam, sec)) = t.split_once('.').filter(|(_, r)| !r.contains('.')) {
-        if let Some(c) = cats.family(fam) {
-            if let Some(x) = c.sections.iter().find(|x| x.id == sec) {
-                println!("{}.{} — {}", c.family, x.id, x.title);
-                print!("{}", fill(&x.help, 2));
-                for s in c.settings.iter().filter(|s| s.section == sec) {
-                    println!();
-                    print!("{}", setting_text(s, None));
-                }
-                return Ok(());
-            }
+    if let Some(g) = groups::get(t) {
+        println!("{} — {}", g.id.to_uppercase(), g.title);
+        print!("{}", fill(&g.help, 2));
+        for (_, s) in cats.all().filter(|(_, s)| s.group == g.id) {
+            println!();
+            print!("{}", indent(&setting_text(s, None), 2));
+        }
+        return Ok(());
+    }
+    if let Some((fam, grp)) = t.split_once('.').filter(|(_, r)| !r.contains('.')) {
+        if let (Some(c), Some(_)) = (cats.family(fam), groups::get(grp)) {
+            print!("{}", family_text(c, true, Some(grp)));
+            return Ok(());
         }
     }
     let s = find(cats, t)?;
     let d = Daemons::new(env);
-    let cur = values(env, &d, s, None).ok();
-    print!("{}", setting_text(s, cur.as_deref()));
+    let cur = shown_value(ctx, &d, s, GLOBAL, None).ok().map(|sh| cell(&sh));
+    print!("{}", setting_text(s, cur));
     Ok(())
 }
 
-fn family_text(c: &Catalogue, full: bool) -> String {
+fn family_text(c: &Catalogue, full: bool, only: Option<&str>) -> String {
     let mut o = format!("{} — {} setting(s)\n", c.family.to_uppercase(), c.settings.len());
-    for x in &c.sections {
-        o.push_str(&format!("\n  {}.{} — {}\n", c.family, x.id, x.title));
-        if full {
-            o.push_str(&fill(&x.help, 4));
+    for g in groups::all().iter().filter(|g| only.is_none_or(|x| x == g.id)) {
+        let mine: Vec<&Setting> = c.settings.iter().filter(|s| s.group == g.id).collect();
+        if mine.is_empty() {
+            continue;
         }
-        for s in c.settings.iter().filter(|s| s.section == x.id) {
+        o.push_str(&format!("\n  {} — {}\n", g.id, g.title));
+        if full {
+            o.push_str(&fill(&g.help, 4));
+        }
+        for s in mine {
             if full {
                 o.push('\n');
                 o.push_str(&indent(&setting_text(s, None), 4));
             } else {
-                o.push_str(&format!("    {:<38} {} · {} · default {}\n", s.key, s.scope, allowed(s), shown(&s.default)));
+                o.push_str(&format!("    {:<38} {} · {} · default {}\n", s.key, scope_tag(s), allowed(s), shown(&s.default)));
                 o.push_str(&fill(&s.label, 6));
             }
         }
@@ -754,8 +1089,9 @@ fn indent(t: &str, n: usize) -> String {
 
 fn where_text(s: &Setting) -> String {
     match s.store.as_str() {
-        "user-prefs" => "your account's preferences, $AO_DATA/ao/fgui-prefs/<account>.json (written through a GUI daemon)".into(),
-        "fgui-config" => format!("$AO_DATA/<family>/fgui/config.json, field {} (each family's GUI daemon)", s.store_field()),
+        "user-prefs" => "your account's preferences, $AO_DATA/ao/fgui-prefs/<account>.json; a family's and the global default in $AO_DATA/<family>/cfgs/layer.json".into(),
+        "fgui-config" => format!("$AO_DATA/<family>/fgui/config.json, field {} (ao's = global; a family's own overrides it)", s.store_field()),
+        "cfgs" => "$AO_DATA/<family>/cfgs/layer.json (ao's = global; a family's own overrides it)".into(),
         "fgui-settings" => format!("$AO_DATA/<family>/fgui/settings.json, field {} (each family's GUI daemon)", s.store_field()),
         "fgui-auth" => "$AO_DATA/ao/fgui-auth.toml (the estate's; through any GUI daemon)".into(),
         "ao-env" => format!("{}=… in $AO_HOME/config/ao.env", s.env.as_deref().unwrap_or("?")),
@@ -764,7 +1100,7 @@ fn where_text(s: &Setting) -> String {
     }
 }
 
-fn setting_text(s: &Setting, cur: Option<&[(Option<String>, Current)]>) -> String {
+fn setting_text(s: &Setting, cur: Option<(String, String)>) -> String {
     let mut o = format!("{} — {}\n", s.key, s.label);
     o.push_str(&fill(&s.help, 2));
     o.push_str(&format!("  type      {} — {}\n", s.kind, allowed(s)));
@@ -776,12 +1112,27 @@ fn setting_text(s: &Setting, cur: Option<&[(Option<String>, Current)]>) -> Strin
         }
     }
     o.push_str(&format!("  default   {}\n", if shown(&s.default).is_empty() { "(empty)".to_string() } else { shown(&s.default) }));
-    o.push_str(&format!("  scope     {}\n", s.scope));
+    o.push_str(&format!("  group     {}\n", s.group));
+    o.push_str(&format!("  scope     {}\n", scope_tag(s)));
+    o.push_str(&format!(
+        "  layers    {}\n",
+        if layered(s) {
+            if s.is_user() {
+                "global · the running family · own · account — inherited, overridable, may be forced by global"
+            } else {
+                "global · the running family · own — inherited, overridable, may be forced by global"
+            }
+        } else {
+            "one value — not inherited"
+        }
+    ));
     o.push_str(&format!("  stored in {}\n", where_text(s)));
     o.push_str(&format!(
         "  who       {}\n",
         match permission_for(s) {
+            None if layered(s) => "your own session for your account's value; configure on ao (global) or on the family (its value)".to_string(),
             None => "your own session (each account its own value)".to_string(),
+            Some(p) if layered(s) => format!("the {p} permission on ao (global) or on the family (its value)"),
             Some(p) => format!("the {p} permission (an estate with accounts)"),
         }
     ));
@@ -796,8 +1147,7 @@ fn setting_text(s: &Setting, cur: Option<&[(Option<String>, Current)]>) -> Strin
             }
         }
     }
-    if let Some(vals) = cur {
-        let (v, src) = summary(vals);
+    if let Some((v, src)) = cur {
         o.push_str(&format!("  now       {}   [{}]\n", if v.is_empty() { "(empty)".into() } else { v }, src));
     }
     o

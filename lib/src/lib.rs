@@ -14,17 +14,26 @@
 //!   per-account preferences, a family GUI daemon's files, the estate's
 //!   authorization policy, the installation's environment files;
 //! - [`discover`] — the catalogues of the installed families (or of a
-//!   fleet of checkouts).
+//!   fleet of checkouts);
+//! - [`groups`] — the fleet's ONE group vocabulary (every setting names
+//!   one group; the Configuration window's windows are the groups);
+//! - [`layers`] — global and family configuration: the layers of a
+//!   setting (global ao · the running product · the family's own · the
+//!   account; a forced global over all), resolved identically for the
+//!   GUI and `aoex cfgs`.
 //!
 //! `aoex cfgs` is built on it, and so is the fgui daemon's `settings`
 //! module — the browser and the command line write with the same code.
 
 pub mod catalogue;
 pub mod discover;
+pub mod groups;
+pub mod layers;
 pub mod stores;
 
 pub use catalogue::{allowed, check, parse, permission_for, shown, validate, Catalogue, Choice, Example, GuiCopy, Section, Setting};
 pub use discover::{fleet, installed, Catalogues, CATALOGUE_REL};
+pub use layers::{layered, At, Deps, Layers, Resolved, GLOBAL};
 
 #[cfg(test)]
 mod tests;

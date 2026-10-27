@@ -1,0 +1,48 @@
+# THE GROUPS OF THE CONFIGURATION — one vocabulary for the whole fleet
+# (user-ruled 2026-10-27: "please do also a grouping of the config items").
+#
+# Every setting of every family's catalogue (`specs/configs/settings.yaml`)
+# names exactly one of these groups (`group: <id>`); cfgs-lib refuses a
+# catalogue with an unknown group or a setting without one, and the gate
+# ao-ao/gate/check-config-groups.py checks the fleet's catalogues. The
+# order here is the order of the Configuration window's windows and of
+# `aoex cfgs list` / `aoex cfgs help`. A group may be FORCED from the
+# global configuration (family ao) as a whole, and reset to inherited as a
+# whole (ao-cfgs docs/md/configuration.md §7).
+groups:
+  - id: engines
+    title: engines
+    help: Which workflow, workload, document and GUI engine runs a command when its command line names none, and the engines' modes.
+  - id: runs
+    title: runs and scheduling
+    help: How runs reach the workload engine (wl-launch daemon | spawn, wl-fast), queues and worklists, schedules, retries and polls, auto-spawn.
+  - id: resources
+    title: resources
+    help: Workers, pools, threads, parallel steps, caps and limits, the overload thresholds and timeouts.
+  - id: storage
+    title: storage
+    help: Chain roots, stores and state directories, archivers, compression, container size, copies and how long records are kept.
+  - id: connections
+    title: connections
+    help: Endpoints, addresses and URLs, ports, TLS, the firewall, the Collabora and dmsp addresses, shared connection directories.
+  - id: security
+    title: security
+    help: Access, the login options, how authorization errors are reported, roles, service accounts and references to keys.
+  - id: ai
+    title: AI
+    help: The AI providers, their keys (by reference) and the provider manifests.
+  - id: documents
+    title: documents
+    help: The document engine, the document types, the translation engine and the message catalogue.
+  - id: integration
+    title: integration
+    help: Migration, the BPMN renderer and external systems (SAP, other schedulers).
+  - id: appearance
+    title: appearance
+    help: Firm name and accent colour, colour mode, window borders, fonts, forms, workflow boxes and the display modes of windows.
+  - id: tables
+    title: tables
+    help: How tables show — the column rule, the ↔ and ↕ defaults, the shortening rule, the rows for the average, the maximum and minimum length.
+  - id: messages
+    title: messages
+    help: The message mode, file and rows, traces, the refresh interval, lineage events and the estate watch.

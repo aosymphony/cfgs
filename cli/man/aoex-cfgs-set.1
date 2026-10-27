@@ -8,11 +8,11 @@ aoex\-cfgs\-set \- Change one setting where it lives
 .SH DESCRIPTION
 Change one setting where it lives.
 .PP
-An account\*(Aqs own setting goes to its preferences through a running GUI daemon; a family\*(Aqs GUI setting to every family\*(Aqs daemon (or \-\-family\*(Aqs only); an estate setting into its environment file, and the command names the service that must restart.
+A layered setting: without \-\-family your account\*(Aqs own value (a per\-account setting) or the GLOBAL value (family ao); with \-\-family F that family\*(Aqs override (`\-\-family ao` is the global one). A setting forced by global is refused below it. An estate setting goes into its environment file, and the command names the service that must restart; a GUI daemon\*(Aqs switch to its daemon.
 .SH OPTIONS
 .TP
 \fB\-\-family\fR \fI<FAMILY>\fR
-For a family\*(Aqs own GUI setting: only this family\*(Aqs daemon
+The family whose value is written (its override; ao = global)
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)

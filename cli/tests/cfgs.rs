@@ -7,14 +7,24 @@ use std::process::{Command, Output};
 
 const DEMO: &str = r##"
 family: demo
-sections:
-  - { id: engine, title: the engine, help: "The demo engine's settings." }
-  - { id: tables, title: tables, help: "How tables show." }
 settings:
-  - { key: demo.engine.account, section: engine, scope: estate, store: ao-env, env: AO_DEMO_ACCOUNT, label: service account, type: string, default: demo, help: "The account scheduled work runs as.", examples: [{value: anna, gives: "runs as anna"}], applies: [next-command, "restart:ao-demo.service"] }
-  - { key: demo.engine.mode, section: engine, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_MODE, label: mode, type: enum, values: [{value: tiny, meaning: "capped"}, {value: enterprise, meaning: "no caps"}], default: tiny, help: "The engine's mode.", applies: [next-command] }
-  - { key: demo.tables.rule, section: tables, scope: user, store: user-prefs, label: rule, type: enum, values: [{value: average, meaning: "the mean"}, {value: maximum, meaning: "the longest"}], default: average, help: "How a column is shortened.", gui: { key: ao_table_display, field: rule, as: json } }
+  - { key: demo.engine.account, group: security, scope: estate, store: ao-env, env: AO_DEMO_ACCOUNT, label: service account, type: string, default: demo, help: "The account scheduled work runs as.", examples: [{value: anna, gives: "runs as anna"}], applies: [next-command, "restart:ao-demo.service"] }
+  - { key: demo.engine.mode, group: engines, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_MODE, label: mode, type: enum, values: [{value: tiny, meaning: "capped"}, {value: enterprise, meaning: "no caps"}], default: tiny, help: "The engine's mode.", applies: [next-command] }
+  - { key: demo.engine.spawn, group: runs, scope: instance, store: fgui-settings, field: auto_spawn, label: auto-spawn, type: bool, default: false, help: "Spawn the engine." }
+  - { key: demo.tables.rule, group: tables, scope: user, store: user-prefs, label: rule, type: enum, values: [{value: average, meaning: "the mean"}, {value: maximum, meaning: "the longest"}], default: average, help: "How a column is shortened.", gui: { key: ao_table_display, field: rule, as: json } }
+  - { key: demo.tables.max-length, group: tables, scope: user, store: user-prefs, label: max, type: int, min: 1, max: 1000, default: 40, help: "The longest column.", gui: { key: ao_table_display, field: maxCh, as: json } }
+  - { key: demo.look.firm, group: appearance, scope: instance, store: fgui-config, field: firm, label: firm, type: string, default: aomation, help: "The firm's name." }
+  - { key: demo.storage.archiver, group: storage, scope: instance, store: cfgs, label: archiver, type: enum, values: [{value: tar-zstd}, {value: tar}, {value: zip}], default: tar-zstd, help: "The container archiver." }
 "##;
+
+/// The closure the layers read: ctnr is run by pkmg and prot.
+const DEPS: &str = r#"
+families:
+- { family: ao, class: control, require-all: [ao, fgui] }
+- { family: ctnr, class: substrate, require-all: [ao, ctnr] }
+- { family: pkmg, class: substrate, require-all: [ao, ctnr, pkmg] }
+- { family: prot, class: product, require-all: [ao, ctnr, pkmg, prot] }
+"#;
 
 struct Estate {
     _t: tempfile::TempDir,
@@ -40,6 +50,8 @@ fn estate() -> Estate {
         std::fs::write(d.join("settings.yaml"), body).unwrap();
     };
     put("demo", DEMO);
+    std::fs::create_dir_all(home.join("ao/specs/deploy")).unwrap();
+    std::fs::write(home.join("ao/specs/deploy/family-deps.yaml"), DEPS).unwrap();
     for f in ["fgui", "wfen", "pkmg"] {
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(format!("ao-{f}/specs/configs/settings.yaml"));
         if let Ok(b) = std::fs::read_to_string(src) {
@@ -64,6 +76,8 @@ impl Estate {
             .env_remove("AO_DEMO_MODE")
             .env_remove("AO_ROLES_FILE")
             .env_remove("AO_USERS_FILE")
+            .env_remove("AO_RUN_FAMILY")
+            .env("USER", "anna")
             .output()
             .unwrap()
     }
@@ -82,7 +96,7 @@ fn help_names_every_setting_of_every_installed_family() {
     let o = e.cfgs(&["help"]);
     assert!(o.status.success(), "{}", err(&o));
     let text = out(&o);
-    for word in ["SCOPES", "STORES", "WHO MAY CHANGE WHAT", "WHEN A CHANGE COUNTS"] {
+    for word in ["GLOBAL AND FAMILY CONFIGURATION", "FORCED", "SCOPES", "GROUPS", "WHO MAY CHANGE WHAT", "WHEN A CHANGE COUNTS"] {
         assert!(text.contains(word), "{word}");
     }
     let mut n = 0;
@@ -95,13 +109,18 @@ fn help_names_every_setting_of_every_installed_family() {
         }
     }
     assert!(n >= 3, "{n}");
-    // a family, a section and a key in full
+    // a family BY GROUP (in the vocabulary's order), a family's group, a
+    // group across the families and a key in full
     let fam = out(&e.cfgs(&["help", "demo"]));
-    assert!(fam.contains("The demo engine's settings.") && fam.contains("demo.tables.rule"), "{fam}");
-    let sec = out(&e.cfgs(&["help", "demo.engine"]));
+    assert!(fam.contains("  engines — engines") && fam.contains("demo.tables.rule"), "{fam}");
+    let (a, b) = (fam.find("  engines — engines").unwrap(), fam.find("  tables — tables").unwrap());
+    assert!(a < b && fam.find("  runs — runs").unwrap() < b, "{fam}");
+    let sec = out(&e.cfgs(&["help", "demo.engines"]));
     assert!(sec.contains("demo.engine.mode") && !sec.contains("demo.tables.rule"), "{sec}");
+    let grp = out(&e.cfgs(&["help", "tables"]));
+    assert!(grp.starts_with("TABLES — tables") && grp.contains("demo.tables.rule") && !grp.contains("demo.engine.mode"), "{grp}");
     let key = out(&e.cfgs(&["help", "demo.engine.account"]));
-    for part in ["The account scheduled work runs as.", "default   demo", "AO_DEMO_ACCOUNT=… in $AO_HOME/config/ao.env", "restart of ao-demo.service", "aoex cfgs set demo.engine.account anna", "now       demo"] {
+    for part in ["The account scheduled work runs as.", "default   demo", "group     security", "scope     host", "layers    one value — not inherited", "AO_DEMO_ACCOUNT=… in $AO_HOME/config/ao.env", "restart of ao-demo.service", "aoex cfgs set demo.engine.account anna", "now       demo"] {
         assert!(key.contains(part), "{part}: {key}");
     }
     // help reads, it never writes: nothing under AO_DATA
@@ -116,7 +135,7 @@ fn an_estate_setting_is_set_read_and_reset_in_its_file() {
     assert!(out(&o).contains("restart ao-demo.service (cfgs never restarts a service)"), "{}", out(&o));
     let env = std::fs::read_to_string(e.home.join("config/ao.env")).unwrap();
     assert_eq!(env, "# the roots\nAO_HOME=/appl/ao\nAO_DEMO_ACCOUNT=anna\n");
-    assert!(out(&e.cfgs(&["get", "demo.engine.account"])).contains("demo.engine.account = anna   [file]"));
+    assert!(out(&e.cfgs(&["get", "demo.engine.account"])).contains("demo.engine.account = anna   [host]"));
     // its own file, made beside ao.env
     assert!(e.cfgs(&["set", "demo.engine.mode", "enterprise"]).status.success());
     assert_eq!(std::fs::read_to_string(e.home.join("config/demo.env")).unwrap(), "AO_DEMO_MODE=enterprise\n");
@@ -126,7 +145,7 @@ fn an_estate_setting_is_set_read_and_reset_in_its_file() {
     assert!(e.cfgs(&["reset", "demo.engine.account"]).status.success());
     assert_eq!(std::fs::read_to_string(e.home.join("config/ao.env")).unwrap(), "# the roots\nAO_HOME=/appl/ao\n");
     let l = out(&e.cfgs(&["list", "demo", "--scope", "estate"]));
-    assert!(l.contains("demo.engine.account") && l.contains("[default]") && l.contains("enterprise   [file]"), "{l}");
+    assert!(l.contains("demo.engine.account") && l.contains("[default]") && l.contains("enterprise   [host]"), "{l}");
 }
 
 #[test]
@@ -165,11 +184,94 @@ fn an_estate_with_accounts_asks_for_the_permission() {
 }
 
 #[test]
-fn a_gui_setting_without_a_running_daemon_says_so() {
+fn a_gui_daemon_switch_without_a_running_daemon_says_so() {
     let e = estate();
-    let o = e.cfgs(&["set", "demo.tables.rule", "maximum"]);
+    let o = e.cfgs(&["set", "demo.engine.spawn", "true"]);
     assert!(!o.status.success());
-    assert!(err(&o).contains("no GUI daemon answers"), "{}", err(&o));
-    // read without a daemon: the default (nothing stored for this account)
-    assert!(out(&e.cfgs(&["get", "demo.tables.rule"])).contains("demo.tables.rule = average"));
+    assert!(err(&o).contains("no GUI daemon is recorded"), "{}", err(&o));
+}
+
+/// THE LAYERS ON THE COMMAND LINE: global (ao) → the running product →
+/// the family's own → the account; a forced global over all; reset to
+/// inherited; the source said by `get <family> <key>`.
+#[test]
+fn global_and_family_configuration_on_the_command_line() {
+    let e = estate();
+    let ok = |args: &[&str]| {
+        let o = e.cfgs(args);
+        assert!(o.status.success(), "{args:?}: {}", err(&o));
+        out(&o)
+    };
+    // nothing stored: the default
+    assert!(ok(&["get", "ctnr", "demo.storage.archiver"]).starts_with("ctnr: demo.storage.archiver = tar-zstd   [default]"));
+    // global writes go to family ao
+    assert!(ok(&["set", "demo.storage.archiver", "tar"]).contains("global (family ao)"));
+    assert!(e.data.join("ao/cfgs/layer.json").is_file());
+    assert!(ok(&["get", "ctnr", "demo.storage.archiver"]).starts_with("ctnr: demo.storage.archiver = tar   [global]"));
+    // a product's value: the default it gives the substrates it runs
+    ok(&["set", "demo.storage.archiver", "zip", "--family", "prot"]);
+    let g = ok(&["get", "ctnr", "demo.storage.archiver"]);
+    assert!(g.starts_with("ctnr: demo.storage.archiver = tar   [global]") && g.contains("candidates  prot = zip"), "{g}");
+    let g = ok(&["get", "ctnr", "demo.storage.archiver", "--for", "prot"]);
+    assert!(g.starts_with("ctnr: demo.storage.archiver = zip   [prot]"), "{g}");
+    // the running family from the engine's AO_RUN_FAMILY
+    let o = Command::new(env!("CARGO_BIN_EXE_aoex-cfgs")).args(["get", "ctnr", "demo.storage.archiver"]).env("AO_HOME", &e.home).env("AO_DATA", &e.data).env("HOME", &e.user_home).env("AO_RUN_FAMILY", "prot").output().unwrap();
+    assert!(out(&o).contains("= zip   [prot]"), "{}", out(&o));
+    // THE SUBSTRATE'S OWN VALUE BEATS THE PRODUCT'S
+    ok(&["set", "demo.storage.archiver", "tar-zstd", "--family", "ctnr"]);
+    let g = ok(&["get", "ctnr", "demo.storage.archiver", "--for", "prot"]);
+    assert!(g.starts_with("ctnr: demo.storage.archiver = tar-zstd   [own]") && g.contains("reset to inherited (ctnr) → zip [prot]"), "{g}");
+    // FORCED global over the substrate's own; a set below is refused
+    assert!(ok(&["force", "demo.storage.archiver"]).contains("forced — the global value tar"));
+    assert!(ok(&["get", "ctnr", "demo.storage.archiver", "--for", "prot"]).starts_with("ctnr: demo.storage.archiver = tar   [forced]"));
+    let o = e.cfgs(&["set", "demo.storage.archiver", "zip", "--family", "ctnr"]);
+    assert!(!o.status.success() && err(&o).contains("forced by global (family ao, the item)"), "{}", err(&o));
+    ok(&["force", "demo.storage.archiver", "--clear"]);
+    // reset to inherited
+    assert!(ok(&["reset", "demo.storage.archiver", "--family", "ctnr"]).contains("now tar [global]"));
+    // AN ACCOUNT on top of the family layers (the OS user in local mode)
+    ok(&["set", "demo.tables.max-length", "60", "--family", "pkmg"]);
+    ok(&["set", "demo.tables.max-length", "30"]);
+    let g = ok(&["get", "pkmg", "demo.tables.max-length"]);
+    assert!(g.starts_with("pkmg: demo.tables.max-length = 30   [account]") && g.contains("reset to inherited (your account) → 60 [own]"), "{g}");
+    assert!(cfgs_lib::stores::load_prefs(&e.data, "anna").contains_key("demo.tables.max-length"));
+    // forced over the account, per GROUP
+    ok(&["set", "demo.tables.max-length", "80", "--family", "ao"]);
+    assert!(ok(&["force", "tables"]).contains("group tables: forced"));
+    assert!(ok(&["get", "pkmg", "demo.tables.max-length"]).starts_with("pkmg: demo.tables.max-length = 80   [forced]"));
+    let o = e.cfgs(&["set", "demo.tables.max-length", "31"]);
+    assert!(!o.status.success() && err(&o).contains("its group tables"), "{}", err(&o));
+    ok(&["force", "tables", "--clear"]);
+    assert!(ok(&["get", "pkmg", "demo.tables.max-length"]).contains("= 30   [account]"));
+    // reset a whole group at a layer
+    assert!(ok(&["reset", "--group", "tables", "--family", "pkmg"]).contains("1 setting(s): demo.tables.max-length"));
+    assert!(ok(&["reset", "--group", "tables", "--family", "pkmg"]).contains("nothing to reset"));
+    // an estate setting has no family layer; nothing not layered is forced
+    assert!(err(&e.cfgs(&["set", "demo.engine.mode", "tiny", "--family", "pkmg"])).contains("drop --family"));
+    assert!(err(&e.cfgs(&["force", "demo.engine.mode"])).contains("not layered"));
+    assert!(err(&e.cfgs(&["force", "colours"])).contains("nor a group"));
+}
+
+/// `list` BY GROUP, in the vocabulary's order; `--group` one of them;
+/// `--family F` the family's Configuration.
+#[test]
+fn the_listing_follows_the_groups() {
+    let e = estate();
+    let o = e.cfgs(&["list", "demo"]);
+    assert!(o.status.success(), "{}", err(&o));
+    let l = out(&o);
+    assert!(l.starts_with("the global Configuration (family ao)"), "{l}");
+    let pos = |h: &str| l.find(h).unwrap_or_else(|| panic!("{h}: {l}"));
+    assert!(pos("ENGINES") < pos("RUNS") && pos("RUNS") < pos("STORAGE") && pos("STORAGE") < pos("SECURITY") && pos("SECURITY") < pos("APPEARANCE") && pos("APPEARANCE") < pos("TABLES"), "{l}");
+    let g = out(&e.cfgs(&["list", "demo", "--group", "tables"]));
+    assert!(g.contains("demo.tables.rule") && g.contains("account") && !g.contains("demo.engine.mode"), "{g}");
+    assert!(err(&e.cfgs(&["list", "--group", "colours"])).contains("--group colours: one of engines"));
+    e.cfgs(&["set", "demo.look.firm", "AKA", "--family", "pkmg"]);
+    let f = out(&e.cfgs(&["list", "demo", "--family", "pkmg", "--group", "appearance"]));
+    assert!(f.contains("the Configuration of pkmg") && f.contains("AKA   [own]"), "{f}");
+    let f = out(&e.cfgs(&["list", "demo", "--family", "ctnr", "--group", "appearance"]));
+    assert!(f.contains("aomation   [default; in a run of pkmg=AKA]"), "{f}");
+    let j: serde_json::Value = serde_json::from_slice(&e.cfgs(&["list", "demo", "--family", "pkmg", "--json"]).stdout).unwrap();
+    let firm = j["settings"].as_array().unwrap().iter().find(|r| r["key"] == "demo.look.firm").unwrap();
+    assert_eq!((firm["source"].as_str(), firm["group"].as_str(), firm["scope"].as_str()), (Some("own"), Some("appearance"), Some("family")));
 }

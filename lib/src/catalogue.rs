@@ -59,7 +59,15 @@ fn as_string() -> String {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Setting {
     pub key: String,
-    pub section: String,
+    /// THE GROUP (user-ruled 2026-10-27: "please do also a grouping of the
+    /// config items"): one of the fleet's vocabulary (`crate::groups`,
+    /// ao-cfgs specs/configs/groups.yaml) — every setting exactly one.
+    #[serde(default)]
+    pub group: String,
+    /// A family's own section, from before the groups: read when a
+    /// catalogue still names one (it must then be declared), never needed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
     pub scope: String,
     pub store: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -132,7 +140,7 @@ impl Setting {
 
 /// The stores this library knows how to read and write. A catalogue may name
 /// others (a family's own); those are shown and refused for a change.
-pub const STORES: &[&str] = &["user-prefs", "fgui-config", "fgui-settings", "fgui-auth", "ao-env", "env-file"];
+pub const STORES: &[&str] = &["user-prefs", "fgui-config", "fgui-settings", "fgui-auth", "ao-env", "env-file", "cfgs"];
 pub const TYPES: &[&str] = &["enum", "int", "bool", "string", "colour", "path", "count", "map", "url"];
 pub const SCOPES: &[&str] = &["user", "instance", "estate"];
 
@@ -178,11 +186,18 @@ pub fn check(c: &Catalogue) -> Vec<String> {
         if !seen.insert(s.key.clone()) {
             bad.push(format!("{}: the key is there twice", s.key));
         }
-        if !c.sections.iter().any(|x| x.id == s.section) {
-            bad.push(format!("{}: section `{}` is not declared", s.key, s.section));
+        if let Some(sec) = &s.section {
+            if !c.sections.iter().any(|x| &x.id == sec) {
+                bad.push(format!("{}: section `{sec}` is not declared", s.key));
+            }
         }
-        if !s.key.starts_with(&format!("{}.{}.", c.family, s.section)) {
-            bad.push(format!("{}: the key must be <family>.<section>.<name>", s.key));
+        if s.key.split('.').count() < 3 || s.key.split('.').any(str::is_empty) {
+            bad.push(format!("{}: the key must be <family>.<part>.<name>", s.key));
+        }
+        if s.group.is_empty() {
+            bad.push(format!("{}: no group — every setting names one of {}", s.key, crate::groups::ids().join(" | ")));
+        } else if crate::groups::get(&s.group).is_none() {
+            bad.push(format!("{}: group `{}` is not one of {}", s.key, s.group, crate::groups::ids().join(" | ")));
         }
         if !TYPES.contains(&s.kind.as_str()) {
             bad.push(format!("{}: type `{}` is not one of {}", s.key, s.kind, TYPES.join(" | ")));

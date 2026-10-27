@@ -16,21 +16,18 @@ fn sibling(family: &str) -> Option<Catalogue> {
 
 const MINI: &str = r##"
 family: demo
-sections:
-  - { id: tables, title: tables, help: h }
-  - { id: engine, title: engine, help: h }
-  - { id: look, title: look, help: h }
 settings:
-  - { key: demo.tables.max-length, section: tables, scope: user, store: user-prefs, label: l, type: int, min: 1, max: 1000, default: 40, help: h, gui: { key: k, field: maxCh, as: json } }
-  - { key: demo.tables.rule, section: tables, scope: user, store: user-prefs, label: l, type: enum, values: [{value: average}, {value: maximum}], default: average, help: h, gui: { key: k2 } }
-  - { key: demo.tables.sample, section: tables, scope: user, store: user-prefs, label: l, type: count, min: 1, default: 1000, help: h, gui: { key: k3 } }
-  - { key: demo.look.accent, section: look, scope: instance, store: fgui-config, label: l, type: colour, default: "#7cb8ff", help: h }
-  - { key: demo.look.firm, section: look, scope: instance, store: fgui-config, label: l, type: string, default: aomation, help: h }
-  - { key: demo.look.auth, section: look, scope: instance, store: fgui-auth, label: l, type: enum, values: [{value: ignore}, {value: message}, {value: banner}], default: ignore, help: h }
-  - { key: demo.engine.spawn, section: engine, scope: instance, store: fgui-settings, field: auto_spawn, label: l, type: bool, default: false, help: h }
-  - { key: demo.engine.account, section: engine, scope: estate, store: ao-env, env: AO_DEMO_ACCOUNT, label: l, type: string, default: wfen, help: h, applies: [next-command, "restart:ao-demo.service"] }
-  - { key: demo.engine.mode, section: engine, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_MODE, label: l, type: enum, values: [{value: tiny}, {value: enterprise}], default: tiny, help: h }
-  - { key: demo.engine.url, section: engine, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_URL, label: l, type: url, default: "", help: h }
+  - { key: demo.tables.max-length, group: tables, scope: user, store: user-prefs, label: l, type: int, min: 1, max: 1000, default: 40, help: h, gui: { key: k, field: maxCh, as: json } }
+  - { key: demo.tables.rule, group: tables, scope: user, store: user-prefs, label: l, type: enum, values: [{value: average}, {value: maximum}], default: average, help: h, gui: { key: k2 } }
+  - { key: demo.tables.sample, group: tables, scope: user, store: user-prefs, label: l, type: count, min: 1, default: 1000, help: h, gui: { key: k3 } }
+  - { key: demo.look.accent, group: appearance, scope: instance, store: fgui-config, label: l, type: colour, default: "#7cb8ff", help: h }
+  - { key: demo.look.firm, group: appearance, scope: instance, store: fgui-config, label: l, type: string, default: aomation, help: h }
+  - { key: demo.look.auth, group: appearance, scope: instance, store: fgui-auth, label: l, type: enum, values: [{value: ignore}, {value: message}, {value: banner}], default: ignore, help: h }
+  - { key: demo.engine.spawn, group: engines, scope: instance, store: fgui-settings, field: auto_spawn, label: l, type: bool, default: false, help: h }
+  - { key: demo.engine.account, group: engines, scope: estate, store: ao-env, env: AO_DEMO_ACCOUNT, label: l, type: string, default: wfen, help: h, applies: [next-command, "restart:ao-demo.service"] }
+  - { key: demo.engine.mode, group: engines, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_MODE, label: l, type: enum, values: [{value: tiny}, {value: enterprise}], default: tiny, help: h }
+  - { key: demo.storage.archiver, group: storage, scope: instance, store: cfgs, label: l, type: enum, values: [{value: tar-zstd}, {value: tar}, {value: zip}], default: tar-zstd, help: h }
+  - { key: demo.engine.url, group: engines, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_URL, label: l, type: url, default: "", help: h }
 "##;
 
 fn mini() -> Catalogue {
@@ -69,6 +66,7 @@ fn a_broken_catalogue_is_named() {
     let bad = check(&c).join("\n");
     assert!(bad.contains("must start with the family"), "{bad}");
     assert!(bad.contains("section `b` is not declared"), "{bad}");
+    assert!(bad.contains("y.a.b: no group"), "{bad}");
     assert!(bad.contains("names its browser copy"), "{bad}");
     assert!(bad.contains("the default is not a valid value"), "{bad}");
     assert!(bad.contains("x.a.e: store env-file names its variable"), "{bad}");
@@ -251,4 +249,258 @@ fn an_env_file_in_a_new_family_directory_is_written() {
     std::fs::create_dir_all(t.path().join("config")).unwrap();
     stores::set_env_value(&no_install, "AO_PKMG_WL_LAUNCH", Some("spawn")).unwrap();
     assert_eq!(stores::env_value(&no_install, "AO_PKMG_WL_LAUNCH").as_deref(), Some("spawn"));
+}
+
+// ── the groups ──────────────────────────────────────────────────────
+
+#[test]
+fn the_group_vocabulary_is_the_twelve_in_order() {
+    assert_eq!(
+        groups::ids(),
+        vec!["engines", "runs", "resources", "storage", "connections", "security", "ai", "documents", "integration", "appearance", "tables", "messages"]
+    );
+    assert!(groups::all().iter().all(|g| !g.help.is_empty()));
+    assert_eq!(groups::rank("storage"), 3);
+    assert!(groups::parse("groups: [{id: a, title: a}, {id: a, title: b}]").unwrap_err().contains("twice"));
+    assert!(groups::parse("groups: [{id: A b, title: a}]").unwrap_err().contains("not a group id"));
+    assert!(groups::parse("groups: [{id: a, title: ''}]").unwrap_err().contains("no title"));
+}
+
+#[test]
+fn an_unknown_group_or_none_is_a_catalogue_error() {
+    let c = parse("family: x\nsettings:\n  - {key: x.a.b, group: colours, scope: estate, store: ao-env, env: AO_B, label: l, type: string, default: d, help: h}\n  - {key: x.a.c, scope: estate, store: ao-env, env: AO_C, label: l, type: string, default: d, help: h}\n  - {key: x.c, group: runs, scope: estate, store: ao-env, env: AO_D, label: l, type: string, default: d, help: h}\n").unwrap();
+    let bad = check(&c).join("\n");
+    assert!(bad.contains("x.a.b: group `colours` is not one of engines | runs"), "{bad}");
+    assert!(bad.contains("x.a.c: no group"), "{bad}");
+    assert!(bad.contains("x.c: the key must be <family>.<part>.<name>"), "{bad}");
+}
+
+/// THE GATE OF THE FLEET: every shipped catalogue the sibling checkouts
+/// hold passes the check — so none has a setting without a group.
+#[test]
+fn every_sibling_catalogue_names_a_group_for_every_setting() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let cats = fleet(&root);
+    for p in &cats.problems {
+        eprintln!("{p}");
+    }
+    if cats.is_empty() && cats.problems.is_empty() {
+        eprintln!("no sibling checkouts — nothing to check");
+        return;
+    }
+    assert!(cats.problems.is_empty(), "{:#?}", cats.problems);
+    for (_, s) in cats.all() {
+        assert!(groups::get(&s.group).is_some(), "{}", s.key);
+    }
+}
+
+// ── the layers ──────────────────────────────────────────────────────
+
+const DEPS: &str = r#"
+families:
+- { family: ao, class: control, require-all: [ao, fgui, wfen, wlen] }
+- { family: ctnr, class: substrate, require-all: [ao, ctnr, fgui, wfen|x, wlen] }
+- { family: pkmg, class: substrate, require-all: [ao, ctnr, fgui, pkmg, wfen, wlen] }
+- { family: prot, class: product, require-all: [ao, ctnr, fgui, pkmg, prot, wfen, wlen] }
+- { family: ictp, class: product, require-all: [ao, ictp] }
+"#;
+
+struct Scratch {
+    _t: tempfile::TempDir,
+    data: PathBuf,
+    deps: Deps,
+}
+
+fn scratch() -> Scratch {
+    let t = tempfile::tempdir().unwrap();
+    let data = t.path().join("aodata");
+    std::fs::create_dir_all(&data).unwrap();
+    Scratch { _t: t, data, deps: Deps::parse(DEPS).unwrap() }
+}
+
+impl Scratch {
+    fn layers(&self) -> Layers<'_> {
+        Layers { ao_data: &self.data, deps: &self.deps }
+    }
+}
+
+fn at(f: &str) -> At {
+    At::Layer(f.into())
+}
+
+#[test]
+fn the_closure_says_who_runs_whom() {
+    let d = Deps::parse(DEPS).unwrap();
+    assert!(d.runs("pkmg", "ctnr") && d.runs("prot", "ctnr") && d.runs("prot", "pkmg"));
+    assert!(!d.runs("ctnr", "ctnr") && !d.runs("ictp", "ctnr") && !d.runs("ao", "ctnr") && !d.runs("ctnr", "pkmg"));
+    assert_eq!(d.callers_of("ctnr"), vec!["pkmg".to_string(), "prot".to_string()]);
+    assert_eq!(d.class("prot"), Some("product"));
+}
+
+/// THE CHAIN, weakest to strongest: default → global → the running
+/// product → the family's own → (the account); each step says its source.
+#[test]
+fn the_precedence_chain_global_caller_own() {
+    let x = scratch();
+    let l = x.layers();
+    let c = mini();
+    let s = c.get("demo.storage.archiver").unwrap();
+    let r = l.resolve(s, "ctnr", None, None);
+    assert_eq!((r.value.clone(), r.source.as_str()), (json!("tar-zstd"), "default"));
+    l.write(s, &at("ao"), Some(&json!("tar"))).unwrap();
+    let r = l.resolve(s, "ctnr", None, None);
+    assert_eq!((r.value.clone(), r.source.as_str()), (json!("tar"), "global"));
+    // a PRODUCT's value is the default it gives the substrates it runs
+    l.write(s, &at("prot"), Some(&json!("zip"))).unwrap();
+    let r = l.resolve(s, "ctnr", Some("prot"), None);
+    assert_eq!((r.value.clone(), r.source.as_str()), (json!("zip"), "prot"));
+    // outside a run: the product's value is a CANDIDATE, none is used
+    let r = l.resolve(s, "ctnr", None, None);
+    assert_eq!((r.value.clone(), r.source.as_str()), (json!("tar"), "global"));
+    assert_eq!(r.candidates, vec![layers::Candidate { family: "prot".into(), value: json!("zip") }]);
+    // a family that does not run ctnr is no caller
+    let r = l.resolve(s, "ctnr", Some("ictp"), None);
+    assert_eq!(r.source, "global");
+    // THE SUBSTRATE'S OWN VALUE BEATS THE PRODUCT'S
+    l.write(s, &at("ctnr"), Some(&json!("tar-zstd"))).unwrap();
+    let r = l.resolve(s, "ctnr", Some("prot"), None);
+    assert_eq!((r.value.clone(), r.source.as_str()), (json!("tar-zstd"), "own"));
+    assert_eq!((r.inherited.clone(), r.inherited_from.as_str()), (json!("zip"), "prot"));
+    // reset to inherited: the product's again
+    l.write(s, &at("ctnr"), None).unwrap();
+    assert_eq!(l.resolve(s, "ctnr", Some("prot"), None).source, "prot");
+    // the global view: ao's value, its own layer is the global one
+    let r = l.resolve(s, "ao", None, None);
+    assert_eq!((r.value.clone(), r.source.as_str()), (json!("tar"), "global"));
+    assert!(r.candidates.is_empty());
+}
+
+/// A SUBSTRATE RUN BY TWO PRODUCTS takes the value of the one whose
+/// command is running.
+#[test]
+fn two_products_each_give_their_own_value_in_their_run() {
+    let x = scratch();
+    let l = x.layers();
+    let c = mini();
+    let s = c.get("demo.storage.archiver").unwrap();
+    l.write(s, &at("pkmg"), Some(&json!("tar"))).unwrap();
+    l.write(s, &at("prot"), Some(&json!("zip"))).unwrap();
+    assert_eq!(l.resolve(s, "ctnr", Some("pkmg"), None).value, json!("tar"));
+    assert_eq!(l.resolve(s, "ctnr", Some("prot"), None).value, json!("zip"));
+    let r = l.resolve(s, "ctnr", None, None);
+    assert_eq!((r.value, r.candidates.len()), (json!("tar-zstd"), 2));
+}
+
+/// THE ACCOUNT ON TOP of the family layers for a per-account setting, and
+/// the family's value is what a reset of the account gives.
+#[test]
+fn the_account_sits_on_top_of_the_family_layers() {
+    let x = scratch();
+    let l = x.layers();
+    let c = mini();
+    let s = c.get("demo.tables.max-length").unwrap();
+    l.write(s, &at("ao"), Some(&json!(50))).unwrap();
+    l.write(s, &at("pkmg"), Some(&json!(60))).unwrap();
+    assert_eq!(l.resolve(s, "pkmg", None, Some("anna")).source, "own");
+    assert_eq!(l.resolve(s, "ctnr", None, Some("anna")).source, "global");
+    l.write(s, &At::Account("anna".into()), Some(&json!("30"))).unwrap();
+    let r = l.resolve(s, "pkmg", None, Some("anna"));
+    assert_eq!((r.value.clone(), r.source.as_str()), (json!(30), "account"));
+    assert_eq!((r.family_value.clone(), r.family_from.as_str()), (json!(60), "own"));
+    // another account: the family's value
+    assert_eq!(l.resolve(s, "pkmg", None, Some("bob")).value, json!(60));
+    // the account's value lives in its preferences file, as before
+    assert_eq!(stores::load_prefs(&x.data, "anna").get("demo.tables.max-length"), Some(&json!(30)));
+    l.write(s, &At::Account("anna".into()), None).unwrap();
+    assert_eq!(l.resolve(s, "pkmg", None, Some("anna")).value, json!(60));
+}
+
+/// A FORCED GLOBAL beats every layer — the substrate's own, the product's,
+/// the account's — and a set below it is refused, naming the forcing layer.
+#[test]
+fn a_forced_global_beats_substrate_product_and_account() {
+    let x = scratch();
+    let l = x.layers();
+    let c = mini();
+    let a = c.get("demo.storage.archiver").unwrap();
+    l.write(a, &at("ao"), Some(&json!("tar"))).unwrap();
+    l.write(a, &at("prot"), Some(&json!("zip"))).unwrap();
+    l.write(a, &at("ctnr"), Some(&json!("tar-zstd"))).unwrap();
+    layers::set_forced(&x.data, &layers::Item::Key(a.key.clone()), true).unwrap();
+    let r = l.resolve(a, "ctnr", Some("prot"), None);
+    assert_eq!((r.value.clone(), r.source.as_str(), r.forced), (json!("tar"), "forced", true));
+    // the lower values are still there, shown, not counted
+    assert_eq!(r.own, Some(json!("tar-zstd")));
+    let e = l.write(a, &at("ctnr"), Some(&json!("zip"))).unwrap_err();
+    assert!(e.contains("forced by global (family ao, the item)") && e.contains("configure` on ao"), "{e}");
+    // the global layer itself may still change the forced value
+    l.write(a, &at("ao"), Some(&json!("zip"))).unwrap();
+    assert_eq!(l.resolve(a, "ctnr", None, None).value, json!("zip"));
+    // over an account
+    let m = c.get("demo.tables.max-length").unwrap();
+    l.write(m, &At::Account("anna".into()), Some(&json!(30))).unwrap();
+    l.write(m, &at("ao"), Some(&json!(70))).unwrap();
+    layers::set_forced(&x.data, &layers::Item::Key(m.key.clone()), true).unwrap();
+    let r = l.resolve(m, "pkmg", None, Some("anna"));
+    assert_eq!((r.value.clone(), r.source.as_str()), (json!(70), "forced"));
+    assert!(l.write(m, &At::Account("anna".into()), Some(&json!(31))).unwrap_err().contains("forced by global"));
+    // freed: the account's value again
+    layers::set_forced(&x.data, &layers::Item::Key(m.key.clone()), false).unwrap();
+    assert_eq!(l.resolve(m, "pkmg", None, Some("anna")).source, "account");
+    // a setting that is not layered is never forced
+    assert!(!layers::forced(&x.data, c.get("demo.engine.mode").unwrap()));
+}
+
+/// FORCE AND RESET PER GROUP: forcing a group forces each layered item of
+/// it; resetting a group removes a layer's values of it at once.
+#[test]
+fn a_whole_group_is_forced_and_reset() {
+    let x = scratch();
+    let l = x.layers();
+    let c = mini();
+    let (mx, rule, firm) = (c.get("demo.tables.max-length").unwrap(), c.get("demo.tables.rule").unwrap(), c.get("demo.look.firm").unwrap());
+    l.write(mx, &at("pkmg"), Some(&json!(60))).unwrap();
+    l.write(rule, &at("pkmg"), Some(&json!("maximum"))).unwrap();
+    l.write(firm, &at("pkmg"), Some(&json!("AKA"))).unwrap();
+    layers::set_forced(&x.data, &layers::Item::Group("tables".into()), true).unwrap();
+    assert_eq!(l.resolve(mx, "pkmg", None, None).source, "forced");
+    assert_eq!(l.resolve(rule, "pkmg", None, None).value, json!("average"));
+    assert_eq!(l.resolve(firm, "pkmg", None, None).source, "own");
+    let e = l.write(rule, &at("pkmg"), Some(&json!("maximum"))).unwrap_err();
+    assert!(e.contains("its group tables") && e.contains("force tables --clear"), "{e}");
+    assert!(layers::set_forced(&x.data, &layers::Item::Group("colours".into()), true).is_err());
+    layers::set_forced(&x.data, &layers::Item::Group("tables".into()), false).unwrap();
+    assert_eq!(l.resolve(mx, "pkmg", None, None).value, json!(60));
+    let done = l.reset_group(&c.settings, "tables", &at("pkmg")).unwrap();
+    assert_eq!(done, vec!["demo.tables.max-length".to_string(), "demo.tables.rule".to_string()]);
+    assert_eq!(l.resolve(mx, "pkmg", None, None).source, "default");
+    assert_eq!(l.resolve(firm, "pkmg", None, None).source, "own", "another group is untouched");
+}
+
+/// fgui-config's layer is the family's GUI file: a field absent = inherited,
+/// a missing file starts empty (never filled with defaults).
+#[test]
+fn the_gui_file_is_the_layer_of_the_instance_look() {
+    let x = scratch();
+    let l = x.layers();
+    let c = mini();
+    let firm = c.get("demo.look.firm").unwrap();
+    l.write(firm, &at("ao"), Some(&json!("AKA"))).unwrap();
+    let p = x.data.join("ao/fgui/config.json");
+    assert_eq!(stores::json_field(&p, "firm"), Some(json!("AKA")));
+    assert_eq!(stores::json_field(&p, "accent"), None);
+    assert_eq!(l.resolve(c.get("demo.look.accent").unwrap(), "pkmg", None, None).source, "default");
+    assert_eq!(l.resolve(firm, "pkmg", None, None).source, "global");
+    // not layered: refused
+    assert!(layers::set_layer_value(&x.data, "pkmg", c.get("demo.engine.mode").unwrap(), Some(json!("tiny"))).unwrap_err().contains("not layered"));
+}
+
+#[test]
+fn every_setting_has_a_scope_tag() {
+    let c = mini();
+    let tag = |k: &str| layers::scope_tag(c.get(k).unwrap());
+    assert_eq!(
+        [tag("demo.tables.rule"), tag("demo.look.firm"), tag("demo.storage.archiver"), tag("demo.engine.spawn"), tag("demo.look.auth"), tag("demo.engine.mode")],
+        ["account", "family", "family", "instance", "estate", "host"]
+    );
 }

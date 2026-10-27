@@ -25,19 +25,22 @@ Print version
 .SH SUBCOMMANDS
 .TP
 aoex\-cfgs\-help(1)
-Explain the settings: with no topic the command, the scopes, the stores, the permissions and every family\*(Aqs settings; with a family, a section (`<family>.<section>`) or a key, that part in full — values with their meanings, default, where it is stored, who may change it, when a change counts, examples and the current value
+Explain the settings: with no topic the command, the scopes, the layers, the stores, the permissions and every family\*(Aqs settings by group; with a family, a group or a key, that part in full — values with their meanings, default, where it is stored, who may change it, when a change counts, examples and the current value
 .TP
 aoex\-cfgs\-list(1)
-The settings with their values in force and where each comes from
+The settings by group, with their values in force and where each comes from (global · <product> · own · forced · account)
 .TP
 aoex\-cfgs\-get(1)
-One setting\*(Aqs value in force and where it comes from
+One setting\*(Aqs value in force for a family, where it comes from and every layer behind it: `get <key>` (the global one) or `get <family> <key>`
 .TP
 aoex\-cfgs\-set(1)
 Change one setting where it lives
 .TP
 aoex\-cfgs\-reset(1)
-Back to the default: the stored value is removed
+Reset to inherited: the value stored at that layer is removed (an estate setting: back to its default). `\-\-group G` resets every setting of the group at that layer
+.TP
+aoex\-cfgs\-force(1)
+FORCE a global value over every family and account — one setting or a whole group; `\-\-clear` lifts it. Needs `configure` on ao
 .TP
 aoex\-cfgs\-policy(1)
 Set a parameter policy (one command\*(Aqs parameters with their values), or get the stored ones
