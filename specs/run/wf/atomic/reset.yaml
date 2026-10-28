@@ -6,16 +6,16 @@ name: reset
 kind: atomic
 group: execute
 description: |-
-  Reset to inherited: the value stored at that layer is removed (an estate setting: back to its default). `--group G` resets every setting of the group at that layer
+  Reset to inherited: the value stored at that layer is removed (an estate setting: back to its default). `--group <SETTINGS_GROUP>` resets every setting of the group at that layer
 runner: shell
 variables:
   WORKFLOW: 'wfen'  # wfen | queue — the workflow engine that runs this card
   WORKLOAD: 'wlen'  # wlen | slurm — the workload engine that places its work
   FAMILY: ''  # The family whose value is removed (ao = global)
-  G: ''  # Every setting of this group
+  SETTINGS_GROUP: ''  # Every setting of this group
   KEY: ''  # The setting (or name --group)
 tasks:
 - name: reset
   command: >-
-    aoex cfgs reset --family "${FAMILY}" --group "${G}" "${KEY}"
+    aoex cfgs reset --family "${FAMILY}" --group "${SETTINGS_GROUP}" "${KEY}"
   timeout_secs: 28800

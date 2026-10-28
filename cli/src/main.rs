@@ -66,17 +66,17 @@ enum Top {
         /// The Configuration of this family: every value as it holds for
         /// it (its own, inherited from global, or forced). Without it the
         /// global Configuration (family ao).
-        #[arg(long, value_name = "F")]
+        #[arg(long, value_name = "FAMILY")]
         family: Option<String>,
         /// Only one group (`aoex cfgs help` lists them).
-        #[arg(long, value_name = "G")]
+        #[arg(long, value_name = "SETTINGS_GROUP")]
         group: Option<String>,
         /// Only one scope: user | instance | estate.
         #[arg(long)]
         scope: Option<String>,
         /// The family whose command is running — its values are the
         /// defaults it gives the families it runs (default: AO_RUN_FAMILY).
-        #[arg(long = "for", value_name = "P", env = "AO_RUN_FAMILY")]
+        #[arg(long = "for", value_name = "RUN_FAMILY", env = "AO_RUN_FAMILY")]
         caller: Option<String>,
         /// JSON instead of text.
         #[arg(long)]
@@ -88,12 +88,12 @@ enum Top {
     Get {
         /// `<key>`, or `<family> <key>`.
         #[arg(num_args = 1..=2, required = true, value_name = "[FAMILY] KEY")]
-        args: Vec<String>,
+        setting: Vec<String>,
         /// The family (as the first argument).
         #[arg(long)]
         family: Option<String>,
         /// The family whose command is running (default: AO_RUN_FAMILY).
-        #[arg(long = "for", value_name = "P", env = "AO_RUN_FAMILY")]
+        #[arg(long = "for", value_name = "RUN_FAMILY", env = "AO_RUN_FAMILY")]
         caller: Option<String>,
         /// JSON instead of text.
         #[arg(long)]
@@ -115,14 +115,14 @@ enum Top {
         family: Option<String>,
     },
     /// Reset to inherited: the value stored at that layer is removed (an
-    /// estate setting: back to its default). `--group G` resets every
+    /// estate setting: back to its default). `--group <SETTINGS_GROUP>` resets every
     /// setting of the group at that layer.
     Reset {
         /// The setting (or name --group).
         #[arg(required_unless_present = "group")]
         key: Option<String>,
         /// Every setting of this group.
-        #[arg(long, value_name = "G", conflicts_with = "key")]
+        #[arg(long, value_name = "SETTINGS_GROUP", conflicts_with = "key")]
         group: Option<String>,
         /// The family whose value is removed (ao = global).
         #[arg(long)]
@@ -180,8 +180,8 @@ fn run(cli: Cli) -> Result<(), String> {
     match cli.command {
         Top::Help { topic } => help(&ctx, topic.as_deref()),
         Top::List { catalogue, family, group, scope, caller, json } => list(&ctx, catalogue.as_deref(), family.as_deref(), group.as_deref(), scope.as_deref(), caller.as_deref(), json),
-        Top::Get { args, family, caller, json } => {
-            let (fam, key) = match (args.as_slice(), family) {
+        Top::Get { setting, family, caller, json } => {
+            let (fam, key) = match (setting.as_slice(), family) {
                 ([f, k], None) => (Some(f.clone()), k.clone()),
                 ([_, _], Some(_)) => return Err("name the family once: `get <family> <key>` or `get <key> --family F`".into()),
                 ([k], f) => (f, k.clone()),
