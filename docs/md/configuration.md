@@ -1,5 +1,5 @@
 ---
-kind: guide
+kind: operations
 ---
 
 # Configuration
