@@ -7,6 +7,10 @@
 //!   config.json` / `settings.json` (a family's GUI daemon);
 //! - fgui-auth: `$AO_DATA/ao/fgui-auth.toml`, the estate's authorization
 //!   policy (one `on_auth_error` line);
+//! - login-policy: a field of the accounts plane's login policy (the
+//!   `[policy]` of `$AO_DATA/ao/users.toml`), read and written THROUGH
+//!   ao-user's library by the GUI daemon — an admin's session, validated,
+//!   audited — never as a file here;
 //! - ao-env / env-file: a `NAME=value` line of `$AO_HOME/config/ao.env` or
 //!   of the file the setting names (`config/wfen.env`): every other line
 //!   and every comment kept, the file 0644.

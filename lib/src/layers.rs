@@ -469,7 +469,7 @@ pub fn scope_tag(s: &Setting) -> &'static str {
         "user-prefs" => "account",
         "fgui-config" | "cfgs" => "family",
         "fgui-settings" => "instance",
-        "fgui-auth" => "estate",
+        "fgui-auth" | "login-policy" => "estate",
         _ if s.scope == "estate" => "host",
         _ => "instance",
     }

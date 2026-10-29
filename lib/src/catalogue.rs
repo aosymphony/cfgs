@@ -140,20 +140,21 @@ impl Setting {
 
 /// The stores this library knows how to read and write. A catalogue may name
 /// others (a family's own); those are shown and refused for a change.
-pub const STORES: &[&str] = &["user-prefs", "fgui-config", "fgui-settings", "fgui-auth", "ao-env", "env-file", "cfgs"];
+pub const STORES: &[&str] = &["user-prefs", "fgui-config", "fgui-settings", "fgui-auth", "login-policy", "ao-env", "env-file", "cfgs"];
 pub const TYPES: &[&str] = &["enum", "int", "bool", "string", "colour", "path", "count", "map", "url"];
 pub const SCOPES: &[&str] = &["user", "instance", "estate"];
 
 /// A store a family's GUI daemon keeps (written through the daemon).
 pub fn daemon_store(store: &str) -> bool {
-    matches!(store, "user-prefs" | "fgui-config" | "fgui-settings" | "fgui-auth")
+    matches!(store, "user-prefs" | "fgui-config" | "fgui-settings" | "fgui-auth" | "login-policy")
 }
 
 /// A store kept once for EVERY family's daemon (one write reaches all):
-/// the accounts' preferences and the estate's authorization policy. The
-/// others (fgui-config, fgui-settings) are one per family.
+/// the accounts' preferences, the estate's authorization policy and its
+/// login policy (the accounts plane's `[policy]`, `aoex user login-policy`).
+/// The others (fgui-config, fgui-settings) are one per family.
 pub fn shared_store(store: &str) -> bool {
-    matches!(store, "user-prefs" | "fgui-auth")
+    matches!(store, "user-prefs" | "fgui-auth" | "login-policy")
 }
 
 /// An environment file of the installation.
@@ -384,7 +385,9 @@ pub fn permission_for(s: &Setting) -> Option<&'static str> {
     if s.is_user() {
         return None;
     }
-    if s.store == "fgui-auth" {
+    // the login policy too: the accounts plane checks the admin session
+    // itself (set_policy), this is the window's gate before it
+    if s.store == "fgui-auth" || s.store == "login-policy" {
         return Some("admin-users");
     }
     Some("configure")
