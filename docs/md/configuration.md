@@ -10,7 +10,7 @@ kind: operations
 
 **aomation GmbH — October 2026**
 
-*Guide — published 2026-10-15*
+*Guide*
 
 *Companion documents: [README](../../README.md) · ao-ao [configuration](../../../ao-ao/docs/md/configuration.md) (the precedence, for the fleet) · ao-fgui [configs](../../../ao-fgui/docs/md/configs.md) §6 (the Configuration window and `/api/v1/settings`) · ao-wfen [configs](../../../ao-wfen/docs/md/configs.md) · ao-pkmg [configs](../../../ao-pkmg/docs/md/configs.md)*
 
@@ -18,10 +18,9 @@ kind: operations
 
 A setting of the estate lives in one of several places — an account's GUI
 preferences, a family GUI daemon's configuration, an environment file of the
-installation. cfgs gives all of them one description and one command
-(user-ruled 2026-10-15: "i want to change the configs not only in the
-browser but also on the command line (with an extensive help)"; "configs do
-not only control the gui"):
+installation. cfgs gives all of them one description and one command — in
+the browser and on the command line, with an extensive help; configs do not
+only control the GUI:
 
 - every family declares its settings in a **catalogue**,
   `specs/configs/settings.yaml`, installed with the family;
@@ -76,7 +75,7 @@ settings:
 | field | |
 |---|---|
 | `key` | `<family>.<part>.<name>` — the owning family first; the key is the value's name in every store, so it is never renamed |
-| `group` | one of the fleet's **twelve groups** (§7.1) — exactly one; an unknown group or none is a catalogue error (the `sections` of before 2026-10-27 are gone; a `section` still written is read and must be declared) |
+| `group` | one of the fleet's **twelve groups** (§7.1) — exactly one; an unknown group or none is a catalogue error (a `section` still written is read and must be declared) |
 | `scope` | `user` (each account its own value), `instance` (one value for every user of a family's GUI daemon, or of the estate's GUI policy), `estate` (one value for the host) |
 | `store` | where the value lives — §3 |
 | `field` | the name inside the store, where it differs from the key's last part |
@@ -130,7 +129,7 @@ would each take it differently.
 
 **A family's own directory** under `config/` (`config/pkmg/` for
 `pkmg.runs.wl-launch` in `config/pkmg/runs.env`) is made when `$AO_HOME/config`
-is there (2026-10-21); without it — no installation — the write is refused.
+is there; without it — no installation — the write is refused.
 
 **A value in the process environment wins** over `config/<family>.env`;
 the dispatcher loads ao.env's `AO_*` lines into it. `set` says so when the
@@ -245,18 +244,17 @@ setting belongs to the OS user.
    `store`; cfgs shows such a setting and refuses to change it — the store
    joins cfgs-lib's list when cfgs can write it.
 
-The catalogues shipped (2026-10-27): 33 families, 138 settings — fgui (35, the
+The catalogues shipped: 33 families, 138 settings — fgui (35, the
 GUI's), wfen (15), wlen (14), moni (14), pkmg (5), prvd (1), and every other
 family its `<family>.runs.wl-launch` and `wl-fast`. Every one names its group;
 the gate ao-ao `gate/check-config-groups.py` checks the fleet's.
 
 ## 7. Global and family configuration
 
-User-ruled 2026-10-27: "there should be a global in family ao and a family
-specific in the family"; corrected the same day: "a substrate config overrides
-a product or suite config which override the global; . the global can be forced
-to override all (all that is config item specific)"; and "please do also a
-grouping of the config items".
+There is a global configuration in family ao and a specific one in each
+family. A substrate config overrides a product or suite config, which
+overrides the global; the global can be forced to override all, per config
+item. The config items are grouped.
 
 ### 7.1 The groups
 

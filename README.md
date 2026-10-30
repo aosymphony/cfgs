@@ -5,8 +5,8 @@ the same rules.** Each family declares its settings in a catalogue of its
 own; `cfgs` reads the catalogues of the installed families, explains every
 setting, checks a new value, writes it where it lives and says when it
 takes effect. The fgui daemon uses the same library, so the browser and
-the command line never disagree on a rule. (User-ruled 2026-10-15:
-"configs do not only control the gui" — a family of its own, `aoex cfgs`.)
+the command line never disagree on a rule. Configs do not only control
+the GUI, so configuration is a family of its own, `aoex cfgs`.
 
 > **substrate · shared** · surfaces: **CLI** (`aoex-cfgs`) + **library** (`cfgs-lib`)
 
@@ -36,7 +36,7 @@ aoex cfgs reset <key> [--family F]          # reset to inherited; reset --group 
 aoex cfgs force <key|group> [--clear]       # the global value over every family and account
 ```
 
-**Global and family configuration** (2026-10-27): a layered setting resolves
+**Global and family configuration**: a layered setting resolves
 global (family ao) < the product running the family < the family's own < the
 account; a forced global holds over all — docs/md/configuration.md §7.
 
@@ -48,7 +48,7 @@ restarting stays with the operator.
 
 ## Status
 
-Created 2026-10-15. **Built:** the library `cfgs-lib` (the catalogue format,
+**Built:** the library `cfgs-lib` (the catalogue format,
 its check, value validation, the stores — lifted from the fgui daemon's
 `settings` module with its behaviour kept, widened by the `estate` scope,
 the `env-file` store, the `url` type and `applies`) and the command
