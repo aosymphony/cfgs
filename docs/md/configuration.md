@@ -31,8 +31,8 @@ only control the GUI:
   changes it where it lives.
 
 The fgui daemon's `/api/v1/settings` routes run the same code (the
-daemon's `settings` module, which moves onto cfgs-lib once ao-cfgs carries a
-cohort tag), so the browser and the command line never disagree on a rule.
+daemon's `settings` module is built on cfgs-lib), so the browser and the
+command line never disagree on a rule.
 
 ## 2. The catalogue
 
@@ -86,15 +86,21 @@ settings:
 | `gui` | for a user setting: where the GUI keeps its browser copy |
 | `applies` | when a change counts: `now`, `next-command`, `restart:<unit>` (any number); none is `now` |
 
-The check (cfgs-lib `check`, run on every catalogue `aoex cfgs` reads) refuses
-a key outside its family, a key of fewer than three parts, a setting without a
-group or with one not in the vocabulary, a key twice, an unknown type or scope,
-a user setting outside `user-prefs` or without its browser copy, an
-estate setting outside an environment file (and one there that is not an
-estate setting), an environment setting without its variable or file, an
-`applies` it does not know, an enum without values, a setting without help,
-and a default that is not a valid value. A catalogue that fails is named and
-left out; the others stand.
+The check (cfgs-lib `check`, run on every catalogue `aoex cfgs` reads) refuses:
+
+- a key outside its family, or a key of fewer than three parts;
+- a setting without a group or with one not in the vocabulary;
+- a key twice;
+- an unknown type or scope;
+- a user setting outside `user-prefs` or without its browser copy;
+- an estate setting outside an environment file (and one there that is not an estate setting);
+- an environment setting without its variable or file;
+- an `applies` it does not know;
+- an enum without values;
+- a setting without help;
+- a default that is not a valid value.
+
+A catalogue that fails is named and left out; the others stand.
 
 ## 3. The stores
 
@@ -108,24 +114,21 @@ left out; the others stand.
 | `env-file` | a `NAME=value` line of `$AO_HOME/<file>` (`config/wfen.env`) | directly |
 | `cfgs` | `$AO_DATA/<family>/cfgs/layer.json` — a layered value only cfgs-lib reads (§7) | directly |
 
-**The layers of a layered setting** (§7): `fgui-config` keeps a family's own
-value in its `config.json` (family ao's is the global one; a field absent is
-inherited); `user-prefs` and `cfgs` keep a family's (and the global) value in
-`$AO_DATA/<family>/cfgs/layer.json` (`values`), and family ao's file also holds
-what is forced (`forced`, `forced_groups`). An account's own value stays in its
-preferences file. Layered values are written by cfgs-lib directly — `aoex cfgs`
-needs no running daemon for them, and an open GUI takes the change at its next
-read.
+**The layers of a layered setting** (§7):
 
-**An environment file** keeps every other line and every comment: the first
-active line of the variable is replaced, a later duplicate removed, a
-missing one appended; a reset removes the line, so the default holds again.
-The file is written whole (a temporary file renamed over it), mode 0644. A
-value is written bare, in double quotes when a shell would split it; a value
-with a double quote, a backslash, a `$`, a backtick or a control character
-is refused — the `aoex` dispatcher (which hands ao.env's `AO_*` lines to
-every command), systemd's `EnvironmentFile` and a shell sourcing the file
-would each take it differently.
+- `fgui-config` keeps a family's own value in its `config.json` (family ao's is the global one; a field absent is inherited).
+- `user-prefs` and `cfgs` keep a family's (and the global) value in `$AO_DATA/<family>/cfgs/layer.json` (`values`).
+- Family ao's file also holds what is forced (`forced`, `forced_groups`).
+- An account's own value stays in its preferences file.
+- Layered values are written by cfgs-lib directly — `aoex cfgs` needs no running daemon for them, and an open GUI takes the change at its next read.
+
+**An environment file** keeps every other line and every comment:
+
+- the first active line of the variable is replaced, a later duplicate removed, a missing one appended;
+- a reset removes the line, so the default holds again;
+- the file is written whole (a temporary file renamed over it), mode 0644;
+- a value is written bare, in double quotes when a shell would split it;
+- a value with a double quote, a backslash, a `$`, a backtick or a control character is refused — the `aoex` dispatcher (which hands ao.env's `AO_*` lines to every command), systemd's `EnvironmentFile` and a shell sourcing the file would each take it differently.
 
 **A family's own directory** under `config/` (`config/pkmg/` for
 `pkmg.runs.wl-launch` in `config/pkmg/runs.env`) is made when `$AO_HOME/config`
@@ -185,15 +188,16 @@ aoex cfgs force <key|group> [--clear]
 **cfgs never restarts anything.** For a running service the command names the
 unit (`restart ao-wfen.service`); the operator restarts it.
 
-Exit status: 0 when the change was made everywhere it was asked for (a
-family whose daemon is not running is named, not counted as a failure, as
-long as one took it); 1 with `aoex cfgs: <reason>` otherwise.
+Exit status:
 
-The catalogues come from the installed families
-(`$AO_HOME/*/specs/configs/settings.yaml`); `--catalogue-root <dir>`
-(`AO_CFGS_CATALOGUE_ROOT`) reads a fleet of checkouts
-(`<dir>/ao-*/specs/configs/settings.yaml`) instead — a development host. With
-none installed, the fleet the installation records (`AO_FLEET_ROOT`) is read.
+- 0 when the change was made everywhere it was asked for (a family whose daemon is not running is named, not counted as a failure, as long as one took it);
+- 1 with `aoex cfgs: <reason>` otherwise.
+
+Where the catalogues come from:
+
+- the installed families (`$AO_HOME/*/specs/configs/settings.yaml`);
+- `--catalogue-root <dir>` (`AO_CFGS_CATALOGUE_ROOT`) reads a fleet of checkouts (`<dir>/ao-*/specs/configs/settings.yaml`) instead — a development host;
+- with none installed, the fleet the installation records (`AO_FLEET_ROOT`) is read.
 
 ### Examples, one per scope
 
@@ -244,10 +248,11 @@ setting belongs to the OS user.
    `store`; cfgs shows such a setting and refuses to change it — the store
    joins cfgs-lib's list when cfgs can write it.
 
-The catalogues shipped: 33 families, 138 settings — fgui (35, the
-GUI's), wfen (15), wlen (14), moni (14), pkmg (5), prvd (1), and every other
-family its `<family>.runs.wl-launch` and `wl-fast`. Every one names its group;
-the gate ao-ao `gate/check-config-groups.py` checks the fleet's.
+The catalogues shipped: 33 families, 138 settings.
+
+- fgui (35, the GUI's), wfen (15), wlen (14), moni (14), pkmg (5), prvd (1);
+- every other family its `<family>.runs.wl-launch` and `wl-fast`;
+- every one names its group; the gate ao-ao `gate/check-config-groups.py` checks the fleet's.
 
 ## 7. Global and family configuration
 
@@ -314,11 +319,11 @@ one) · `own` · `account` · `forced` — and, for a setting that is not layere
 family's value), a family's own (back to the running product's, else global,
 else the default), the global one (back to the default).
 
-**Not layered** — one value, not inherited, never forced: the environment
-settings of the installation (store `ao-env`, `env-file`: one value for the
-host, read by the services from their environment), the estate's authorization
-policy (`fgui-auth`) and a GUI daemon's running switches (`fgui-settings`:
-auto-spawn, the document engine).
+**Not layered** — one value, not inherited, never forced:
+
+- the environment settings of the installation (store `ao-env`, `env-file`: one value for the host, read by the services from their environment);
+- the estate's authorization policy (`fgui-auth`);
+- a GUI daemon's running switches (`fgui-settings`: auto-spawn, the document engine).
 
 ### 7.3 The views
 

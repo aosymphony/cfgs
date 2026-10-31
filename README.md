@@ -1,12 +1,12 @@
 # ao-cfgs — configuration
 
 **Every family's settings, changed in the GUI or on the command line, by
-the same rules.** Each family declares its settings in a catalogue of its
-own; `cfgs` reads the catalogues of the installed families, explains every
-setting, checks a new value, writes it where it lives and says when it
-takes effect. The fgui daemon uses the same library, so the browser and
-the command line never disagree on a rule. Configs do not only control
-the GUI, so configuration is a family of its own, `aoex cfgs`.
+the same rules.**
+
+- Each family declares its settings in a catalogue of its own.
+- `cfgs` reads the catalogues of the installed families, explains every setting, checks a new value, writes it where it lives and says when it takes effect.
+- The fgui daemon uses the same library, so the browser and the command line never disagree on a rule.
+- Configs do not only control the GUI, so configuration is a family of its own, `aoex cfgs`.
 
 > **substrate · shared** · surfaces: **CLI** (`aoex-cfgs`) + **library** (`cfgs-lib`)
 
@@ -36,26 +36,24 @@ aoex cfgs reset <key> [--family F]          # reset to inherited; reset --group 
 aoex cfgs force <key|group> [--clear]       # the global value over every family and account
 ```
 
-**Global and family configuration**: a layered setting resolves
-global (family ao) < the product running the family < the family's own < the
-account; a forced global holds over all — docs/md/configuration.md §7.
+**Global and family configuration** (docs/md/configuration.md §7):
 
-`help` reads the catalogues only, so it works without a running daemon.
-A user setting needs a session; an instance setting the family's
-`configure` permission; an estate setting an admin. A setting kept in
-`ao.env` is written there and the command names the service to restart —
-restarting stays with the operator.
+- a layered setting resolves global (family ao) < the product running the family < the family's own < the account;
+- a forced global holds over all.
+
+The rules of the command:
+
+- `help` reads the catalogues only, so it works without a running daemon.
+- A user setting needs a session; an instance setting the family's `configure` permission; an estate setting an admin.
+- A setting kept in `ao.env` is written there and the command names the service to restart — restarting stays with the operator.
 
 ## Status
 
-**Built:** the library `cfgs-lib` (the catalogue format,
-its check, value validation, the stores — lifted from the fgui daemon's
-`settings` module with its behaviour kept, widened by the `estate` scope,
-the `env-file` store, the `url` type and `applies`) and the command
-`aoex cfgs` (help · list · get · set · reset), with the first three
-catalogues: fgui (30 settings), wfen (11), pkmg (3). The guide is
-[docs/md/configuration.md](docs/md/configuration.md).
+The guide is [docs/md/configuration.md](docs/md/configuration.md).
 
-**At the next cut:** ao-cfgs gets its first cohort tag, and the fgui daemon
-replaces its own `settings` module with `cfgs-lib` (a git dependency on that
-tag) — until then the two are the same code in two places.
+**Built:**
+
+- the library `cfgs-lib`: the catalogue format, its check, value validation, the stores, the `estate` scope, the `env-file` store, the `url` type and `applies`;
+- the command `aoex cfgs`: help · list · get · set · reset · force;
+- the catalogues of every family that ships `specs/configs/settings.yaml` (the guide's §6);
+- the fgui daemon's `settings` module runs on `cfgs-lib` (a git dependency on its cohort tag).
