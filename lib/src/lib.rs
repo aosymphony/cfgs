@@ -20,13 +20,17 @@
 //! - [`layers`] — global and family configuration: the layers of a
 //!   setting (global ao · the running product · the family's own · the
 //!   account; a forced global over all), resolved identically for the
-//!   GUI and `aoex cfgs`.
+//!   GUI and `aoex cfgs`;
+//! - [`exits`] — the attachments of user exits: at an exit point, the
+//!   activity to run, in the same layers (global < product < family,
+//!   forced; all matching fire).
 //!
 //! `aoex cfgs` is built on it, and so is the fgui daemon's `settings`
 //! module — the browser and the command line write with the same code.
 
 pub mod catalogue;
 pub mod discover;
+pub mod exits;
 pub mod groups;
 pub mod layers;
 pub mod stores;
