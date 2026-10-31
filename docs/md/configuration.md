@@ -44,7 +44,7 @@ the catalogue travels with the family; `aoex cfgs` reads the installed ones.
 family: wfen
 settings:
   - key: wfen.engine.service-account      # <family>.<part>.<name>
-    group: security                       # one of the fleet's twelve groups (§7)
+    group: security                       # one of the fleet's thirteen groups (§7)
     scope: estate                         # user | instance | estate
     store: ao-env                         # where the value lives (§3)
     env: AO_WFEN_SERVICE_ACCOUNT          # the variable, for ao-env / env-file
@@ -75,7 +75,7 @@ settings:
 | field | |
 |---|---|
 | `key` | `<family>.<part>.<name>` — the owning family first; the key is the value's name in every store, so it is never renamed |
-| `group` | one of the fleet's **twelve groups** (§7.1) — exactly one; an unknown group or none is a catalogue error (a `section` still written is read and must be declared) |
+| `group` | one of the fleet's **thirteen groups** (§7.1) — exactly one; an unknown group or none is a catalogue error (a `section` still written is read and must be declared) |
 | `scope` | `user` (each account its own value), `instance` (one value for every user of a family's GUI daemon, or of the estate's GUI policy), `estate` (one value for the host) |
 | `store` | where the value lives — §3 |
 | `field` | the name inside the store, where it differs from the key's last part |
@@ -151,7 +151,7 @@ aoex cfgs force <key|group> [--clear]
 ```
 
 - **`help`** — with no topic: the command, the layers, the scopes, who may
-  change what, when a change counts, the twelve groups, then every family's
+  change what, when a change counts, the thirteen groups, then every family's
   settings by group (scope, values, default). With a family, a group, a
   family's group or a key: that part in full — the help text, every value
   with its meaning, the default, the group and scope, the layers, where it is
@@ -281,6 +281,7 @@ of the Configuration window's windows, of `list` and of `help`:
 | appearance | firm name and accent colour, colour mode, borders, fonts, forms, workflow boxes, display modes |
 | tables | the column rule, the ↔ / ↕ defaults, the shortening rule, the rows for the average, the lengths |
 | messages | message mode, file and rows, traces, the refresh interval, lineage events, the estate watch |
+| gates | the fleet gates: each gate's severity (fail · warn · off), the families it counts, its thresholds (`ao.gate.<name>.*`; waivers: `aoex ao gate waiver`) |
 
 ### 7.2 The layers
 
