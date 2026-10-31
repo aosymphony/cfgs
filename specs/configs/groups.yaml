@@ -46,3 +46,6 @@ groups:
   - id: messages
     title: messages
     help: The message mode, file and rows, traces, the refresh interval, lineage events and the estate watch.
+  - id: gates
+    title: gates
+    help: The fleet gates — each gate's severity (fail | warn | off), the families whose findings it counts and its thresholds (ao.gate.<name>.*); waivers are records, kept by `aoex ao gate waiver`.
