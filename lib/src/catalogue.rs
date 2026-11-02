@@ -100,9 +100,21 @@ pub struct Setting {
     /// `now`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub applies: Vec<String>,
+    /// FORMER KEYS of a renamed setting, accepted for one release by
+    /// `get`, `set`, `reset`, `force` and `help` (the reader names the new
+    /// key). The stored value does not move: the store, `env` and `field`
+    /// stay what they were. A former key may break the `<family>.<part>.
+    /// <name>` shape (that is why it was renamed), but it starts with the
+    /// family and names no other setting.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aliases: Vec<String>,
 }
 
 impl Setting {
+    /// The key or one of the former keys ([`Setting::aliases`]).
+    pub fn answers_to(&self, key: &str) -> bool {
+        self.key == key || self.aliases.iter().any(|a| a == key)
+    }
     pub fn is_user(&self) -> bool {
         self.scope == "user"
     }
@@ -167,8 +179,9 @@ pub fn parse(yaml: &str) -> Result<Catalogue, String> {
 }
 
 impl Catalogue {
+    /// The setting by its key, else by a former key (an alias).
     pub fn get(&self, key: &str) -> Option<&Setting> {
-        self.settings.iter().find(|s| s.key == key)
+        self.settings.iter().find(|s| s.key == key).or_else(|| self.settings.iter().find(|s| s.answers_to(key)))
     }
 }
 
@@ -194,6 +207,14 @@ pub fn check(c: &Catalogue) -> Vec<String> {
         }
         if s.key.split('.').count() < 3 || s.key.split('.').any(str::is_empty) {
             bad.push(format!("{}: the key must be <family>.<part>.<name>", s.key));
+        }
+        for a in &s.aliases {
+            if !a.starts_with(&format!("{}.", c.family)) || a.split('.').any(str::is_empty) {
+                bad.push(format!("{}: the former key `{a}` must start with the family `{}.`", s.key, c.family));
+            }
+            if c.settings.iter().any(|o| o.key == *a) || c.settings.iter().filter(|o| o.aliases.contains(a)).count() > 1 {
+                bad.push(format!("{}: the former key `{a}` names another setting too", s.key));
+            }
         }
         if s.group.is_empty() {
             bad.push(format!("{}: no group — every setting names one of {}", s.key, crate::groups::ids().join(" | ")));

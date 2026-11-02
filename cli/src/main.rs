@@ -261,6 +261,12 @@ fn find<'a>(cats: &'a Catalogues, key: &str) -> Result<&'a Setting, String> {
     if cats.is_empty() {
         return Err("no family ships a settings catalogue here — none installed under AO_HOME (or name --catalogue-root)".into());
     }
+    if let Some(s) = cats.setting(key) {
+        if s.key != key {
+            eprintln!("note: `{key}` is the former name of `{}` — it is accepted for one release; use `{}`", s.key, s.key);
+        }
+        return Ok(s);
+    }
     cats.setting(key).ok_or_else(|| {
         let near: Vec<&str> = cats.all().map(|(_, s)| s.key.as_str()).filter(|k| k.starts_with(key.split('.').next().unwrap_or("")) && !key.is_empty()).take(8).collect();
         if near.is_empty() {

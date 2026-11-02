@@ -85,12 +85,14 @@ settings:
 | `help`, `examples` | the help text and example values with what they give |
 | `gui` | for a user setting: where the GUI keeps its browser copy |
 | `applies` | when a change counts: `now`, `next-command`, `restart:<unit>` (any number); none is `now` |
+| `aliases` | the former keys of a renamed setting, accepted by `get`, `set`, `reset`, `force` and `help` for one release (a note names the new key); the stored value does not move |
 
 The check (cfgs-lib `check`, run on every catalogue `aoex cfgs` reads) refuses:
 
 - a key outside its family, or a key of fewer than three parts;
 - a setting without a group or with one not in the vocabulary;
 - a key twice;
+- a former key (`aliases`) outside its family, or one that names another setting too;
 - an unknown type or scope;
 - a user setting outside `user-prefs` or without its browser copy;
 - an estate setting outside an environment file (and one there that is not an estate setting);
