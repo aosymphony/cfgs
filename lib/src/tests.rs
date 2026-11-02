@@ -58,6 +58,24 @@ fn the_three_shipped_catalogues_pass_the_check() {
 }
 
 #[test]
+fn a_former_key_finds_the_renamed_setting_and_is_checked() {
+    let c = parse(
+        "family: x\nsettings:\n  - {key: x.install.edition, aliases: [x.edition], group: security, scope: estate, store: ao-env, env: AO_EDITION, label: l, type: string, default: d, help: h}\n",
+    )
+    .unwrap();
+    assert!(check(&c).is_empty(), "{:?}", check(&c));
+    assert_eq!(c.get("x.edition").map(|s| s.key.as_str()), Some("x.install.edition"));
+    assert_eq!(c.get("x.install.edition").map(|s| s.store_field()), Some("edition".to_string()));
+    let bad = parse(
+        "family: x\nsettings:\n  - {key: x.a.b, aliases: [y.b, x.a.c], group: security, scope: estate, store: ao-env, env: AO_B, label: l, type: string, default: d, help: h}\n  - {key: x.a.c, group: security, scope: estate, store: ao-env, env: AO_C, label: l, type: string, default: d, help: h}\n",
+    )
+    .unwrap();
+    let bad = check(&bad).join("\n");
+    assert!(bad.contains("former key `y.b` must start with the family"), "{bad}");
+    assert!(bad.contains("former key `x.a.c` names another setting"), "{bad}");
+}
+
+#[test]
 fn a_broken_catalogue_is_named() {
     let c = parse(
         "family: x\nsections: [{id: a, title: a}]\nsettings:\n  - {key: y.a.b, section: b, scope: user, store: user-prefs, label: l, type: int, min: 5, default: 1, help: h}\n  - {key: x.a.e, section: a, scope: estate, store: env-file, label: l, type: string, default: d, help: h, applies: [later]}\n  - {key: x.a.f, section: a, scope: instance, store: ao-env, env: AO_F, label: l, type: string, default: d, help: h}\n",
