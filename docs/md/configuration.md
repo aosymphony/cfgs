@@ -281,7 +281,7 @@ of the Configuration window's windows, of `list` and of `help`:
 | appearance | firm name and accent colour, colour mode, borders, fonts, forms, workflow boxes, display modes |
 | tables | the column rule, the ↔ / ↕ defaults, the shortening rule, the rows for the average, the lengths |
 | messages | message mode, file and rows, traces, the refresh interval, lineage events, the estate watch |
-| gates | the fleet gates: each gate's severity (fail · warn · off), the families it counts, its thresholds (`ao.gate.<name>.*`; waivers: `aoex ao gate waiver`) |
+| gates | the fleet gates: each gate's severity (fail · warn · off), the families it counts, its thresholds (`ao.gate.<name>.*`; waivers: `aoex dvop gate waiver`) |
 
 ### 7.2 The layers
 
