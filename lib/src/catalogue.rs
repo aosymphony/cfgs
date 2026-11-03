@@ -81,6 +81,8 @@ pub struct Setting {
     pub label: String,
     #[serde(rename = "type")]
     pub kind: String,
+    /// an enum's values; a map's names (a choice of fields, each on or
+    /// off) — a map without them takes any name
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub values: Vec<Choice>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -276,6 +278,9 @@ pub fn allowed(s: &Setting) -> String {
         "count" => format!("a whole number ≥ {} or `all`", s.min.unwrap_or(1)),
         "bool" => "true | false".into(),
         "colour" => "#rrggbb".into(),
+        // a map that lists its values (a choice of fields, each on or off)
+        // keeps its names to them
+        "map" if !s.values.is_empty() => format!("a JSON object of {} → true | false", s.values.iter().map(|v| v.value.as_str()).collect::<Vec<_>>().join(" | ")),
         "map" => "a JSON object of name → true | false".into(),
         "path" => "a path, or empty".into(),
         "url" => "an http:// or https:// address, or empty (off)".into(),
@@ -352,6 +357,9 @@ pub fn validate(s: &Setting, v: &Value) -> Result<Value, String> {
             };
             let mut out = Map::new();
             for (k, x) in obj {
+                if !s.values.is_empty() && !s.values.iter().any(|c| c.value == k) {
+                    return refuse(&format!("`{k}` is not one of its names"));
+                }
                 let b = match &x {
                     Value::Bool(b) => *b,
                     _ => match as_text(&x).map(|t| t.to_ascii_lowercase()).as_deref() {
