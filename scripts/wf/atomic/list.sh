@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # list.sh — standalone shell form of ../../../specs/run/wf/atomic/list.yaml.
-# The settings by group, with their values in force and where each
-# comes from (global · <product> · own · forced · account)
+# List the settings by group with their values in force and where each
+# comes from
 # 1 step(s).
 # Optional (--flag, or environment variable): --workflow, --workload,
 # --family, --run-family, --settings-group, --json, --scope,

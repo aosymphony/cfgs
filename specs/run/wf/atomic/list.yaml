@@ -6,7 +6,7 @@ name: list
 kind: atomic
 group: execute
 description: |-
-  The settings by group, with their values in force and where each comes from (global · <product> · own · forced · account)
+  List the settings by group with their values in force and where each comes from
 runner: shell
 variables:
   WORKFLOW: 'wfen'  # wfen | queue — the workflow engine that runs this card

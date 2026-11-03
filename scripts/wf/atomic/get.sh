@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # get.sh — standalone shell form of ../../../specs/run/wf/atomic/get.yaml.
-# One setting's value in force for a family, where it comes from and
-# every layer behind it: `get <key>` (the global one) or `get <family>
-# <key>`
+# Show the value of one setting in force and where it comes from
 # 1 step(s).
 # Required (export as environment variables): SETTING
 # Optional (--flag, or environment variable): --workflow, --workload,

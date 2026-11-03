@@ -6,7 +6,7 @@ name: get
 kind: atomic
 group: execute
 description: |-
-  One setting's value in force for a family, where it comes from and every layer behind it: `get <key>` (the global one) or `get <family> <key>`
+  Show the value of one setting in force and where it comes from
 runner: shell
 parameters:
   SETTING: {required: true}

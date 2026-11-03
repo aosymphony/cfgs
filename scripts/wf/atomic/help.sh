@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 # help.sh — standalone shell form of ../../../specs/run/wf/atomic/help.yaml.
-# Explain the settings: with no topic the command, the scopes, the
-# layers, the stores, the permissions and every family's settings by
-# group; with a family, a group or a key, that part in full — values
-# with their meanings, default, where it is stored, who may change it,
-# when a change counts, examples and the current value
+# Explain the settings, or one family, group or key in full
 # 1 step(s).
 # Optional (--flag, or environment variable): --workflow, --workload,
 # --topic
