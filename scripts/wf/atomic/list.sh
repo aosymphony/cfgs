@@ -4,7 +4,8 @@
 # comes from (global · <product> · own · forced · account)
 # 1 step(s).
 # Optional (--flag, or environment variable): --workflow, --workload,
-# --family, --for, --g, --json, --scope, --catalogue
+# --family, --run-family, --settings-group, --json, --scope,
+# --catalogue
 # Generated from the wfen workflow by ao/gen-wf-scripts.py — edit the yaml.
 
 set -euo pipefail
@@ -12,8 +13,8 @@ set -euo pipefail
 WORKFLOW="${WORKFLOW:-wfen}"
 WORKLOAD="${WORKLOAD:-wlen}"
 FAMILY="${FAMILY:-}"
-FOR="${FOR:-}"
-G="${G:-}"
+RUN_FAMILY="${RUN_FAMILY:-}"
+SETTINGS_GROUP="${SETTINGS_GROUP:-}"
 JSON="${JSON:-false}"
 SCOPE="${SCOPE:-}"
 CATALOGUE="${CATALOGUE:-}"
@@ -23,8 +24,8 @@ while [ $# -gt 0 ]; do
     --workflow) WORKFLOW="$2"; shift 2 ;;
     --workload) WORKLOAD="$2"; shift 2 ;;
     --family) FAMILY="$2"; shift 2 ;;
-    --for) FOR="$2"; shift 2 ;;
-    --g) G="$2"; shift 2 ;;
+    --run-family) RUN_FAMILY="$2"; shift 2 ;;
+    --settings-group) SETTINGS_GROUP="$2"; shift 2 ;;
     --json) JSON="$2"; shift 2 ;;
     --scope) SCOPE="$2"; shift 2 ;;
     --catalogue) CATALOGUE="$2"; shift 2 ;;
@@ -36,6 +37,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: list"
-timeout 28800 aoex cfgs list --family "${FAMILY}" --for "${FOR}" --group "${G}" --json "${JSON}" --scope "${SCOPE}" "${CATALOGUE}"
+timeout 28800 aoex cfgs list --family "${FAMILY}" --for "${RUN_FAMILY}" --group "${SETTINGS_GROUP}" --json "${JSON}" --scope "${SCOPE}" "${CATALOGUE}"
 
 log "list complete."
