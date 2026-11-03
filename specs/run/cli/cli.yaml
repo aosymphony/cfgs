@@ -48,10 +48,13 @@ commands:
       type: string
       required: true
   get:
-    about: |-
+    about: Show the value of one setting in force and where it comes from
+    about_long: |-
+      Show the value of one setting in force and where it comes from.
+
       One setting's value in force for a family, where it comes from
       and every layer behind it: `get <key>` (the global one) or `get
-      <family> <key>`
+      <family> <key>`.
     parameters:
       family:
         help: |-
@@ -80,12 +83,15 @@ commands:
       required: true
       repeatable: true
   help:
-    about: |-
+    about: Explain the settings, or one family, group or key in full
+    about_long: |-
+      Explain the settings, or one family, group or key in full.
+
       Explain the settings: with no topic the command, the scopes, the
       layers, the stores, the permissions and every family's settings
       by group; with a family, a group or a key, that part in full —
       values with their meanings, default, where it is stored, who may
-      change it, when a change counts, examples and the current value
+      change it, when a change counts, examples and the current value.
     positionals:
     - name: topic
       help: |-
@@ -94,8 +100,14 @@ commands:
       type: string
   list:
     about: |-
+      List the settings by group with their values in force and where
+      each comes from
+    about_long: |-
+      List the settings by group with their values in force and where
+      each comes from.
+
       The settings by group, with their values in force and where each
-      comes from (global · <product> · own · forced · account)
+      comes from (global · <product> · own · forced · account).
     parameters:
       family:
         help: |-
@@ -141,10 +153,13 @@ commands:
     compiled: true
     commands:
       get:
-        about: |-
+        about: Show the stored policies, or one of them by name
+        about_long: |-
+          Show the stored policies, or one of them by name.
+
           Show the stored policies — every one (name, command, version,
           the parameters it sets), or one with --name (`name`, or
-          `name@version` for a kept version). None stored is an error
+          `name@version` for a kept version). None stored is an error.
         parameters:
           command:
             help: |-
@@ -170,11 +185,14 @@ commands:
             type: string
             value: NAME
       set:
-        about: |-
+        about: Set a parameter policy as its next version
+        about_long: |-
+          Set a parameter policy as its next version.
+
           Set a parameter policy — its next version: the command
           (--command) and every parameter of it given a value; a parameter
           left out or given empty is not stored. `--help` lists every
-          parameter a policy of each command may hold
+          parameter a policy of each command may hold.
         parameters:
           command:
             help: |-
@@ -229,18 +247,15 @@ commands:
             parameters:
             - clear
           get:
-            about: |-
-              One setting's value in force for a family, where it comes from
-              and every layer behind it: `get <key>` (the global one) or `get
-              <family> <key>`
+            about: Show the value of one setting in force and where it comes from
             parameters:
             - family
             - for
             - json
           list:
             about: |-
-              The settings by group, with their values in force and where each
-              comes from (global · <product> · own · forced · account)
+              List the settings by group with their values in force and where
+              each comes from
             parameters:
             - family
             - for

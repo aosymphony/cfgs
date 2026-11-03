@@ -48,6 +48,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Top {
+    /// Explain the settings, or one family, group or key in full.
+    ///
     /// Explain the settings: with no topic the command, the scopes, the
     /// layers, the stores, the permissions and every family's settings by
     /// group; with a family, a group or a key, that part in full — values
@@ -58,6 +60,9 @@ enum Top {
         /// (`fgui.tables`) or a setting (`fgui.tables.max-length`).
         topic: Option<String>,
     },
+    /// List the settings by group with their values in force and where each
+    /// comes from.
+    ///
     /// The settings by group, with their values in force and where each
     /// comes from (global · <product> · own · forced · account).
     List {
@@ -82,6 +87,8 @@ enum Top {
         #[arg(long)]
         json: bool,
     },
+    /// Show the value of one setting in force and where it comes from.
+    ///
     /// One setting's value in force for a family, where it comes from and
     /// every layer behind it: `get <key>` (the global one) or
     /// `get <family> <key>`.
