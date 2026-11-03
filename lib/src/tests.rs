@@ -107,6 +107,32 @@ fn values_are_typed_from_json_or_a_command_line() {
 }
 
 #[test]
+fn a_map_that_lists_its_names_keeps_to_them() {
+    // THE GRAPHS' NODE FIELDS (user 2026-11-04): a choice of fields, each on
+    // or off — a name not listed is refused, the default is checked too
+    let c = parse(
+        "family: x\nsettings:\n  - {key: x.graphs.node-fields, group: appearance, scope: user, store: user-prefs, label: l, type: map, values: [{value: state}, {value: duration}], default: {state: true, duration: false}, help: h, gui: {key: k, as: json}}\n",
+    )
+    .unwrap();
+    assert!(check(&c).is_empty(), "{:?}", check(&c));
+    let s = c.get("x.graphs.node-fields").unwrap();
+    assert_eq!(validate(s, &json!({"duration": "on"})).unwrap(), json!({"duration": true}));
+    let e = validate(s, &json!({"colour": true})).unwrap_err();
+    assert!(e.contains("`colour` is not one of its names") && e.contains("state | duration → true | false"), "{e}");
+    let bad = parse(
+        "family: x\nsettings:\n  - {key: x.graphs.node-fields, group: appearance, scope: user, store: user-prefs, label: l, type: map, values: [{value: state}], default: {host: true}, help: h, gui: {key: k, as: json}}\n",
+    )
+    .unwrap();
+    assert!(check(&bad).iter().any(|p| p.contains("the default is not a valid value")), "{:?}", check(&bad));
+    // a map without names takes any (the refresh windows)
+    let any = parse(
+        "family: x\nsettings:\n  - {key: x.general.refresh-windows, group: messages, scope: user, store: user-prefs, label: l, type: map, default: {}, help: h, gui: {key: k, as: json}}\n",
+    )
+    .unwrap();
+    assert_eq!(validate(any.get("x.general.refresh-windows").unwrap(), &json!({"Runs": false})).unwrap(), json!({"Runs": false}));
+}
+
+#[test]
 fn a_bad_value_is_refused_with_what_it_may_be() {
     let c = mini();
     let s = |k: &str| c.get(k).unwrap().clone();
