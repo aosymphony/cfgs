@@ -21,4 +21,3 @@ tasks:
 - name: set
   command: >-
     aoex cfgs set --family "${FAMILY}" "${KEY}" "${VALUE}"
-  timeout_secs: 28800

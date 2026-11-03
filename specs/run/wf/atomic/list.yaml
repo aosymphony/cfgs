@@ -21,4 +21,3 @@ tasks:
 - name: list
   command: >-
     aoex cfgs list --family "${FAMILY}" --for "${RUN_FAMILY}" --group "${SETTINGS_GROUP}" --json "${JSON}" --scope "${SCOPE}" "${CATALOGUE}"
-  timeout_secs: 28800

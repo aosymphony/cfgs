@@ -21,4 +21,3 @@ tasks:
 - name: get
   command: >-
     aoex cfgs get --family "${FAMILY}" --for "${RUN_FAMILY}" --json "${JSON}" ${SETTING}
-  timeout_secs: 28800

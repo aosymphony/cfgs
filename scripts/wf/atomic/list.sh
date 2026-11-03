@@ -37,6 +37,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: list"
-timeout 28800 aoex cfgs list --family "${FAMILY}" --for "${RUN_FAMILY}" --group "${SETTINGS_GROUP}" --json "${JSON}" --scope "${SCOPE}" "${CATALOGUE}"
+aoex cfgs list --family "${FAMILY}" --for "${RUN_FAMILY}" --group "${SETTINGS_GROUP}" --json "${JSON}" --scope "${SCOPE}" "${CATALOGUE}"
 
 log "list complete."
