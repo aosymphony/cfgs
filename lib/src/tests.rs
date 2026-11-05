@@ -346,7 +346,7 @@ families:
 - { family: ctnr, class: substrate, require-all: [ao, ctnr, fgui, wfen|x, wlen] }
 - { family: pkmg, class: substrate, require-all: [ao, ctnr, fgui, pkmg, wfen, wlen] }
 - { family: prot, class: product, require-all: [ao, ctnr, fgui, pkmg, prot, wfen, wlen] }
-- { family: icts, class: product, require-all: [ao, icts] }
+- { family: ictp, class: product, require-all: [ao, ictp] }
 "#;
 
 struct Scratch {
@@ -376,7 +376,7 @@ fn at(f: &str) -> At {
 fn the_closure_says_who_runs_whom() {
     let d = Deps::parse(DEPS).unwrap();
     assert!(d.runs("pkmg", "ctnr") && d.runs("prot", "ctnr") && d.runs("prot", "pkmg"));
-    assert!(!d.runs("ctnr", "ctnr") && !d.runs("icts", "ctnr") && !d.runs("ao", "ctnr") && !d.runs("ctnr", "pkmg"));
+    assert!(!d.runs("ctnr", "ctnr") && !d.runs("ictp", "ctnr") && !d.runs("ao", "ctnr") && !d.runs("ctnr", "pkmg"));
     assert_eq!(d.callers_of("ctnr"), vec!["pkmg".to_string(), "prot".to_string()]);
     assert_eq!(d.class("prot"), Some("product"));
 }
@@ -403,7 +403,7 @@ fn the_precedence_chain_global_caller_own() {
     assert_eq!((r.value.clone(), r.source.as_str()), (json!("tar"), "global"));
     assert_eq!(r.candidates, vec![layers::Candidate { family: "prot".into(), value: json!("zip") }]);
     // a family that does not run ctnr is no caller
-    let r = l.resolve(s, "ctnr", Some("icts"), None);
+    let r = l.resolve(s, "ctnr", Some("ictp"), None);
     assert_eq!(r.source, "global");
     // THE SUBSTRATE'S OWN VALUE BEATS THE PRODUCT'S
     l.write(s, &at("ctnr"), Some(&json!("tar-zstd"))).unwrap();
