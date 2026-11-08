@@ -1,0 +1,30 @@
+---
+kind: reference
+topic: providers
+---
+
+# CFGS providers
+
+*The outside systems the configuration family cfgs works with. cfgs keeps no provider catalogue (no `specs/provision/providers.yaml`) and provisions nothing: it reads the families' catalogues and writes the values into the estate's own stores.*
+
+## What cfgs writes to
+
+| Store | Reached how |
+|---|---|
+| `ao-env`, `env-file` — lines of `$AO_HOME/config/ao.env` and `$AO_HOME/config/<file>` | written directly; a running service is named, never restarted |
+| `cfgs` — `$AO_DATA/<family>/cfgs/layer.json` | written directly |
+| `user-prefs`, the layered part | written directly; the account's own value through a running GUI daemon |
+| `fgui-config`, `fgui-settings`, `fgui-auth` | through the family's GUI daemon (ao-fgui), which checks the value and the permission itself |
+
+- A GUI daemon not running is named, not counted as a failure, as long as one took the change.
+- The stores and their paths: [`configuration.md`](configuration.md) §3.
+
+## What it reads
+
+- The settings catalogues of the installed families, or of a fleet of checkouts (`--catalogue-root`).
+- The account store and the roles (`$AO_DATA/ao/users.toml`, `$AO_HOME/config/roles.yaml`) for the permission check — family user's ([`../../../ao-user/docs/md/configs.md`](../../../ao-user/docs/md/configs.md)).
+
+## Where providers are configured
+
+- A family's providers are declared and controlled by that family (`specs/provision/providers.yaml`, `aoex <family> prvd …`).
+- Their settings, where a family has made them changeable, are settings like any other and are changed with `aoex cfgs set`.

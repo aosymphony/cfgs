@@ -1,0 +1,30 @@
+---
+kind: reference
+topic: results
+---
+
+# CFGS results
+
+*What a run of the configuration family cfgs leaves behind for a person, in the three classes of results: outputs, statuses and events. cfgs declares no results of its own: it has no `specs/run/results.yaml`, and its cards carry no `results:`; what its commands leave is listed here.*
+
+## Outputs
+
+| Command | Result | Where |
+|---|---|---|
+| `help`, `list`, `get` | **the explanation, the list, the value** with its source — printed (`--json` for `list` and `get`) | stdout |
+| `set`, `reset` | **the changed value** in its store | the setting's store ([`configuration.md`](configuration.md) §3) |
+| `force` | **the force** (or, with `--clear`, its removal) | family ao's layer, `$AO_DATA/ao/cfgs/layer.json` |
+| `policy set` | **the policy's next version** | `$AO_DATA/cfgs/policies/` |
+
+- A changed value is not a recorded output: the store holds it; `aoex cfgs get` shows it with its source.
+
+## Statuses
+
+- A change: exit 0 when it was made everywhere it was asked for, 1 otherwise, with `aoex cfgs: <reason>`.
+- A refused value names the setting and what it may be.
+- A setting that counts only after a restart names the unit (`restart ao-wfen.service`).
+- A catalogue that fails its check is named on stderr and left out; the others stand.
+
+## Events
+
+- Every run's messages (Results → Messages), each with its message id `CFGS<NNNN><I|W|E>` (catalogue `specs/msgs/messages.yaml`): the policy command (CFGS8001E–8004E) and the dry run (CFGS8120I–8122E).
