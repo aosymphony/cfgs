@@ -1,0 +1,60 @@
+# AO workflow — scenario: help-list-get
+#
+# READING THE SETTINGS in a scratch estate (AO_HOME and AO_DATA under the
+# case's own directory — never the operator's): one catalogue `demo` is
+# installed; `help` explains every setting by group, `help <key>` one in
+# full; `list` shows every value in force with its layer; `get` one value;
+# an unknown key is refused. Nothing is written by reading.
+name: help-list-get
+description: |-
+  Scenario: a scratch estate with one catalogue — help by group and by key, list with layers, get one value, an unknown key refused, nothing written.
+runner: shell
+variables:
+  WORK: ''   # the scratch for captures. Required.
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-scratch-estate
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    mkdir -p "${WORK}" "${AO_DATA}" "${HOME}" "${AO_HOME}/config" "${AO_HOME}/demo/specs/configs";
+    printf '# the roots\n' > "${AO_HOME}/config/ao.env";
+    printf '%s\n'
+    'family: demo'
+    'settings:'
+    '  - { key: demo.engine.account, group: security, scope: estate, store: ao-env, env: AO_DEMO_ACCOUNT, label: service account, type: string, default: demo, help: "The account scheduled work runs as.", applies: [next-command] }'
+    '  - { key: demo.storage.archiver, group: storage, scope: instance, store: cfgs, label: archiver, type: enum, values: [{value: tar-zstd}, {value: tar}, {value: zip}], default: tar-zstd, help: "The container archiver." }'
+    > "${AO_HOME}/demo/specs/configs/settings.yaml"
+- name: help-by-group-and-key
+  depends_on: [a-scratch-estate]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs help demo > "${WORK}/help.txt";
+    grep -q 'demo.engine.account' "${WORK}/help.txt";
+    grep -q 'storage — storage' "${WORK}/help.txt";
+    aoex cfgs help demo.storage.archiver > "${WORK}/key.txt";
+    grep -q 'tar-zstd' "${WORK}/key.txt"
+- name: list-and-get
+  depends_on: [help-by-group-and-key]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs list > "${WORK}/list.txt";
+    grep -q 'demo.engine.account' "${WORK}/list.txt";
+    grep -q '\[default\]' "${WORK}/list.txt";
+    aoex cfgs get demo.engine.account > "${WORK}/get.txt";
+    grep -q 'demo.engine.account = demo' "${WORK}/get.txt"
+- name: an-unknown-key-is-refused-and-nothing-is-written
+  depends_on: [list-and-get]
+  command: >-
+    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs get demo.nope 2> "${WORK}/nope.err" || rc=$?;
+    test "$rc" -ne 0 && grep -q 'unknown setting `demo.nope`' "${WORK}/nope.err"
+    && test -z "$(ls -A "${AO_DATA}")"
+    && test "$(cat "${AO_HOME}/config/ao.env")" = '# the roots'

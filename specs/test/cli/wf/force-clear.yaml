@@ -1,0 +1,62 @@
+# AO workflow — scenario: force-clear
+#
+# FORCING A GLOBAL VALUE in a scratch estate (no accounts): `force` puts the
+# global value over every family — a family's own override is then refused
+# and shown as overruled; `force --clear` lifts it and the family's value is
+# in force again; a whole group can be forced; an estate (not layered)
+# setting cannot be forced.
+name: force-clear
+description: |-
+  Scenario: force a global value over a family override, a set below it refused, --clear lifts it, a group forced and cleared, a non-layered setting refused.
+runner: shell
+variables:
+  WORK: ''   # the scratch for captures. Required.
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-scratch-estate-with-an-override
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    mkdir -p "${WORK}" "${AO_DATA}" "${HOME}" "${AO_HOME}/config" "${AO_HOME}/demo/specs/configs";
+    printf '# the roots\n' > "${AO_HOME}/config/ao.env";
+    printf '%s\n'
+    'family: demo'
+    'settings:'
+    '  - { key: demo.engine.mode, group: engines, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_MODE, label: mode, type: enum, values: [{value: tiny, meaning: "capped"}, {value: enterprise, meaning: "no caps"}], default: tiny, help: "The engine mode." }'
+    '  - { key: demo.storage.archiver, group: storage, scope: instance, store: cfgs, label: archiver, type: enum, values: [{value: tar-zstd}, {value: tar}, {value: zip}], default: tar-zstd, help: "The container archiver." }'
+    > "${AO_HOME}/demo/specs/configs/settings.yaml";
+    aoex cfgs set demo.storage.archiver tar > /dev/null;
+    aoex cfgs set demo.storage.archiver zip --family ctnr > /dev/null;
+    aoex cfgs get ctnr demo.storage.archiver | grep -q '= zip'
+- name: force-overrules-the-family
+  depends_on: [a-scratch-estate-with-an-override]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs force demo.storage.archiver | grep -q 'forced — the global value tar';
+    aoex cfgs get ctnr demo.storage.archiver | grep -q '= tar   \[forced\]';
+    rc=0; aoex cfgs set demo.storage.archiver zip --family ctnr 2> "${WORK}/below.err" || rc=$?;
+    test "$rc" -ne 0; grep -q 'forced by global' "${WORK}/below.err"
+- name: clear-lifts-it
+  depends_on: [force-overrules-the-family]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs force demo.storage.archiver --clear > /dev/null;
+    aoex cfgs get ctnr demo.storage.archiver | grep -q '= zip'
+- name: a-group-and-a-non-layered-setting
+  depends_on: [clear-lifts-it]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs force storage | grep -q 'group storage: forced';
+    aoex cfgs get ctnr demo.storage.archiver | grep -q '\[forced\]';
+    aoex cfgs force storage --clear > /dev/null;
+    aoex cfgs get ctnr demo.storage.archiver | grep -q '= zip';
+    rc=0; aoex cfgs force demo.engine.mode 2> "${WORK}/notlayered.err" || rc=$?;
+    test "$rc" -ne 0; grep -q 'not layered' "${WORK}/notlayered.err"
