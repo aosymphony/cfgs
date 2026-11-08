@@ -98,6 +98,38 @@ commands:
         A family (`fgui`), a group (`tables`), a family's group
         (`fgui.tables`) or a setting (`fgui.tables.max-length`)
       type: string
+  history:
+    about: |-
+      The changes of the settings: who set, reset or forced which,
+      where, when, and from what to what
+    about_long: |-
+      The changes of the settings: who set, reset or forced which,
+      where, when, and from what to what.
+
+      The audit of every change made through cfgs (`set`, `reset`,
+      `force`): `$AO_DATA/state/cfgs/audit.jsonl`, one hash-chained
+      line per change. With a key (or a group), its changes only;
+      `--since` a date or a time (RFC 3339, `2026-11-01`). The chain
+      is checked: a removed or edited line is reported (exit 1).
+    parameters:
+      json:
+        help: |-
+          As JSON
+        value: JSON
+        possible_values:
+        - 'true'
+        - 'false'
+      since:
+        help: |-
+          From this date or time on (RFC 3339 prefix,
+          `2026-11-01`)
+        type: string
+        value: SINCE
+    positionals:
+    - name: key
+      help: |-
+        A setting's key or a group's id; empty: every change
+      type: string
   list:
     about: |-
       List the settings by group with their values in force and where
@@ -208,6 +240,7 @@ commands:
             - set
             - reset
             - force
+            - history
           description:
             help: |-
               What the policy is for — kept with it, shown by
@@ -247,11 +280,19 @@ commands:
             parameters:
             - clear
           get:
-            about: Show the value of one setting in force and where it comes from
+            about: |-
+              Show the value of one setting in force and where it comes from
             parameters:
             - family
             - for
             - json
+          history:
+            about: |-
+              The changes of the settings: who set, reset or forced which,
+              where, when, and from what to what
+            parameters:
+            - json
+            - since
           list:
             about: |-
               List the settings by group with their values in force and where
