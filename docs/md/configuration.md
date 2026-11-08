@@ -250,11 +250,19 @@ setting belongs to the OS user.
    `store`; cfgs shows such a setting and refuses to change it — the store
    joins cfgs-lib's list when cfgs can write it.
 
-The catalogues shipped: 33 families, 138 settings.
+The catalogues shipped: 36 catalogues, 280 settings, 13 groups.
 
-- fgui (35, the GUI's), wfen (15), wlen (14), moni (14), pkmg (5), prvd (1);
+- ao (117: the estate's install settings and the gates' `ao.gate.*`);
+- fgui (41, the GUI's);
+- wfen (22);
+- moni (15);
+- wlen (14);
+- pkmg (6);
+- user (5);
+- migr, obsv, prot (3 each: a correlation setting beside the two below);
+- prvd (1);
 - every other family its `<family>.runs.wl-launch` and `wl-fast`;
-- every one names its group; the gate ao-ao `gate/check-config-groups.py` checks the fleet's.
+- every setting names its group; the gate ao-ao `gate/check-config-groups.py` checks the fleet's.
 
 ## 7. Global and family configuration
 
