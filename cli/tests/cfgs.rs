@@ -315,7 +315,7 @@ fn every_change_is_in_the_audit_and_history_shows_it() {
     ok(&["reset", "demo.storage.archiver", "--family", "ctnr"]);
     let h = ok(&["history"]);
     assert_eq!(h.lines().count(), 5, "{h}");
-    assert!(h.contains("set") && h.contains("demo.storage.archiver") && h.contains("family ctnr") && h.contains("\"zip\""), "{h}");
+    assert!(h.contains("set") && h.contains("demo.storage.archiver") && h.contains("family ctnr") && h.contains("→ zip"), "{h}");
     assert!(h.contains("host") && h.contains("demo.engine.account"), "{h}");
     assert!(h.contains("force"), "{h}");
     let one = ok(&["history", "demo.engine.account"]);
