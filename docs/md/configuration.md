@@ -237,6 +237,13 @@ On an estate with accounts (`aoex user login` first):
 Without accounts (local mode) the files' own permissions are the gate; a user
 setting belongs to the OS user.
 
+## 5.1 The audit of every change
+
+- Every change made through cfgs — `set`, `reset`, `reset --group`, `force`, `force --clear` — is one line of `$AO_DATA/state/cfgs/audit.jsonl` (0600).
+- A line holds the time, the account (the session's, else the OS user), the action, the key (or group), the layer (`global`, `family`, `account`, `host` for an environment file, `daemon` for a GUI daemon's store), the family and the values before and after.
+- Each line carries the SHA-256 of the line before it: a removed or edited line breaks the chain.
+- `aoex cfgs history [<key>] [--since DATE] [--json]` shows the changes and checks the chain; a broken chain is reported with exit 1.
+
 ## 6. Adding a family's settings
 
 1. Write `specs/configs/settings.yaml` in the family's repo (§2), every setting with its `group` (§7.1). Take the

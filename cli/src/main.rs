@@ -144,6 +144,24 @@ enum Top {
         #[arg(long)]
         clear: bool,
     },
+    /// The changes of the settings: who set, reset or forced which, where,
+    /// when, and from what to what.
+    ///
+    /// The audit of every change made through cfgs (`set`, `reset`,
+    /// `force`): `$AO_DATA/state/cfgs/audit.jsonl`, one hash-chained line
+    /// per change. With a key (or a group), its changes only; `--since` a
+    /// date or a time (RFC 3339, `2026-11-01`). The chain is checked: a
+    /// removed or edited line is reported (exit 1).
+    History {
+        /// A setting's key or a group's id; empty: every change.
+        key: Option<String>,
+        /// From this date or time on (RFC 3339 prefix, `2026-11-01`).
+        #[arg(long)]
+        since: Option<String>,
+        /// As JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Write the man pages (`aoex-cfgs.1`, `aoex-cfgs-<verb>.1`).
     #[command(hide = true)]
     GenMan {
@@ -158,7 +176,57 @@ enum Top {
     },
 }
 
+/// An empty `AO_CFGS_CATALOGUE_ROOT` (the setting's default, written into an
+/// environment file) means "not set": clap would refuse it as a value the
+/// option needs.
+fn drop_empty_env() {
+    if std::env::var_os("AO_CFGS_CATALOGUE_ROOT").is_some_and(|v| v.is_empty()) {
+        std::env::remove_var("AO_CFGS_CATALOGUE_ROOT");
+    }
+}
+/// THE FAMILY'S REST API (`aoex cfgs serve [--listen ADDR]`, the fleet's
+/// REST doctrine, ao-ao docs/md/rest-api.md): the activities of the command
+/// spec over HTTP — cfgs is not on the shared router, so it answers `serve`
+/// itself, before its parser.
+fn rest_family() -> command_spec::router::Family {
+    command_spec::router::Family {
+        name: "cfgs",
+        env_prefix: "CFGS",
+        share_dir: "ao-cfgs",
+        spec_path: "specs/run/cli/cli.yaml",
+        routable_verbs: &[],
+        workflow_verbs: &[],
+        mode_defaults: &[],
+        compiled_verbs: &[],
+        restart_verbs: &[],
+        idempotent_verbs: &[],
+        surface: &[],
+        source_wf_dir: Some(concat!(env!("CARGO_MANIFEST_DIR"), "/../specs/run/wf")),
+        inline_flag: None,
+    }
+}
+
+/// `aoex cfgs serve …` → the server, else `None` (the parser's turn).
+fn serve_if_asked() -> Option<ExitCode> {
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    if argv.first().map(String::as_str) != Some(command_spec::rest::SERVE_VERB) {
+        return None;
+    }
+    Some(match command_spec::rest::server::serve_main(&rest_family(), &argv[1..], command_spec::rest::server::Options::default()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::from(1)
+        }
+    })
+}
+
+
 fn main() -> ExitCode {
+    if let Some(code) = serve_if_asked() {
+        return code;
+    }
+    drop_empty_env();
     // the fleet policy: policy set | get, --policy P | none, the default policy
     let cli = command_spec::clap_bridge::parse_with_policy::<Cli>();
     match run(cli) {
@@ -200,6 +268,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Top::Reset { key: Some(key), family, .. } => change(&ctx, &key, None, family.as_deref()),
         Top::Reset { key: None, group, family } => reset_group(&ctx, group.as_deref().unwrap_or_default(), family.as_deref()),
         Top::Force { item, clear } => force(&ctx, &item, !clear),
+        Top::History { key, since, json } => history(&ctx, key.as_deref(), since.as_deref(), json),
         Top::GenMan { .. } | Top::GenSpecsCli { .. } => unreachable!(),
     }
 }
@@ -805,6 +874,7 @@ fn change(ctx: &Ctx, key: &str, value: Option<Value>, family: Option<&str>) -> R
         }
     }
     if !ok.is_empty() {
+        audit(env, if typed.is_some() { "set" } else { "reset" }, &s.key, "daemon", &ok.join(","), None, typed.clone());
         if shared_store(&s.store) {
             println!("{what}   (for the whole estate; through {}'s daemon)", ok[0]);
         } else {
@@ -829,6 +899,50 @@ fn change(ctx: &Ctx, key: &str, value: Option<Value>, family: Option<&str>) -> R
 /// A LAYERED SETTING is written in its layer file here (cfgs-lib, the same
 /// code the GUI daemons write with): an open GUI takes it at its next
 /// read (within 30 s, or on focus).
+/// WHO CHANGED IT, for the audit: the session's account, else the OS user.
+fn audit_account(env: &Env) -> String {
+    caller(env).ok().flatten().unwrap_or_else(stores::local_user)
+}
+
+/// Record one change in the audit ($AO_DATA/state/cfgs/audit.jsonl). A
+/// change that cannot be recorded is said, never silently dropped.
+fn audit(env: &Env, action: &str, key: &str, layer: &str, family: &str, old: Option<Value>, new: Option<Value>) {
+    let Ok(data) = env.data() else {
+        eprintln!("aoex cfgs: warning: AO_DATA is not set — the change of {key} is not in the audit");
+        return;
+    };
+    let c = cfgs_lib::audit::Change {
+        account: audit_account(env),
+        action: action.into(),
+        key: key.into(),
+        layer: layer.into(),
+        family: family.into(),
+        old: old.unwrap_or(Value::Null),
+        new: new.unwrap_or(Value::Null),
+        ..Default::default()
+    };
+    if let Err(e) = cfgs_lib::audit::append(data, c) {
+        eprintln!("aoex cfgs: warning: the change of {key} is not in the audit — {e}");
+    }
+}
+
+fn history(ctx: &Ctx, key: Option<&str>, since: Option<&str>, json: bool) -> Result<(), String> {
+    let data = ctx.env.data()?;
+    let rows = cfgs_lib::audit::read(data, key.filter(|k| !k.is_empty()), since.filter(|s| !s.is_empty()));
+    let chain = cfgs_lib::audit::verify(data);
+    if json {
+        println!("{}", serde_json::to_string_pretty(&json!({ "changes": rows, "chain": chain.as_ref().map(|_| "ok".to_string()).unwrap_or_else(|e| e.clone()) })).unwrap_or_default());
+    } else if rows.is_empty() {
+        println!("no change recorded{}", key.map(|k| format!(" of {k}")).unwrap_or_default());
+    } else {
+        for c in &rows {
+            let at = if c.family.is_empty() { c.layer.clone() } else { format!("{} {}", c.layer, c.family) };
+            println!("{}  {:<12} {:<8} {:<36} {:<14} {} → {}", c.ts, c.account, c.action, c.key, at, shown(&c.old), shown(&c.new));
+        }
+    }
+    chain.map(|_| ()).map_err(|e| format!("the audit {}: {e}", cfgs_lib::audit::path(data).display()))
+}
+
 fn change_layered(ctx: &Ctx, s: &Setting, typed: Option<Value>, family: Option<&str>) -> Result<(), String> {
     let env = ctx.env;
     let data = env.data()?;
@@ -844,7 +958,16 @@ fn change_layered(ctx: &Ctx, s: &Setting, typed: Option<Value>, family: Option<&
         require_on(env, "configure", Some(&layers::rights_object(f))).map_err(|e| format!("{}: {e}", s.key))?;
     }
     let l = Layers { ao_data: data, deps: ctx.deps };
+    let old = match &at {
+        At::Layer(f) => layers::layer_value(data, f, s),
+        At::Account(u) => stores::load_prefs(data, u).get(&s.key).cloned(),
+    };
     l.write(s, &at, typed.as_ref())?;
+    match &at {
+        At::Layer(f) if f == GLOBAL => audit(env, if typed.is_some() { "set" } else { "reset" }, &s.key, "global", "", old, typed.clone()),
+        At::Layer(f) => audit(env, if typed.is_some() { "set" } else { "reset" }, &s.key, "family", f, old, typed.clone()),
+        At::Account(u) => audit(env, if typed.is_some() { "set" } else { "reset" }, &s.key, "account", u, old, typed.clone()),
+    }
     let target = match &at {
         At::Layer(f) => f.clone(),
         At::Account(_) => GLOBAL.to_string(),
@@ -875,7 +998,12 @@ fn reset_group(ctx: &Ctx, group: &str, family: Option<&str>) -> Result<(), Strin
     let data = ctx.env.data()?;
     let l = Layers { ao_data: data, deps: ctx.deps };
     let at = At::Layer(f.to_string());
+    let before: Vec<(String, Option<Value>)> = ctx.cats.all().map(|(_, s)| s).filter(|s| s.group == group).map(|s| (s.key.clone(), layers::layer_value(data, f, s))).collect();
     let done = l.reset_group(ctx.cats.all().map(|(_, s)| s), group, &at)?;
+    for k in &done {
+        let old = before.iter().find(|(b, _)| b == k).and_then(|(_, v)| v.clone());
+        audit(ctx.env, "reset", k, if f == GLOBAL { "global" } else { "family" }, if f == GLOBAL { "" } else { f }, old, None);
+    }
     if done.is_empty() {
         println!("group {group}: {f} holds no value of it — nothing to reset");
     } else {
@@ -901,7 +1029,12 @@ fn force(ctx: &Ctx, item: &str, on: bool) -> Result<(), String> {
     }
     require_on(ctx.env, "configure", Some("ao")).map_err(|e| format!("{item}: forcing is the global configuration's — {e}"))?;
     let data = ctx.env.data()?;
+    let was = match &it {
+        Item::Key(k) => find(ctx.cats, k).map(|s| layers::forced(data, s)).unwrap_or(false),
+        Item::Group(_) => false,
+    };
     layers::set_forced(data, &it, on)?;
+    audit(ctx.env, if on { "force" } else { "unforce" }, item, "global", "", Some(Value::Bool(was)), Some(Value::Bool(on)));
     match (&it, on) {
         (Item::Key(k), true) => {
             let s = find(ctx.cats, k)?;
@@ -924,7 +1057,9 @@ fn change_env(env: &Env, s: &Setting, typed: Option<Value>) -> Result<(), String
         Some(v) => Some(stores::env_text(v).map_err(|e| format!("{}: {e}", s.key))?),
         None => None,
     };
+    let old = stores::env_value(&file, name).map(Value::String);
     stores::set_env_value(&file, name, text.as_deref()).map_err(|e| format!("{}: {e}", s.key))?;
+    audit(env, if typed.is_some() { "set" } else { "reset" }, &s.key, "host", "", old, typed.clone());
     match &typed {
         Some(v) => println!("{} = {}   ({name} in {})", s.key, shown(v), file.display()),
         None => println!("{} reset to its default {}   ({name} removed from {})", s.key, shown(&s.default), file.display()),

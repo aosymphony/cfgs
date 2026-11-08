@@ -18,6 +18,8 @@ topic: commands
 | `aoex cfgs reset <key> [--family F]` | reset to inherited: the value stored at that layer is removed |
 | `aoex cfgs reset --group G [--family F]` | the same for every setting of a group |
 | `aoex cfgs force <key\|group> [--clear]` | force a global value over every family and account; `--clear` lifts it |
+| `aoex cfgs history [<key\|group>] [--since DATE] [--json]` | the changes of the settings: who set, reset or forced which, at which layer, when, from what to what — the hash-chained audit `$AO_DATA/state/cfgs/audit.jsonl`; a broken chain is reported (exit 1) |
+| `aoex cfgs serve [--listen ADDR]` | the family's REST API (ao-ao `docs/md/rest-api.md`): the activities above over HTTP, port = the GUI port + 100; no card, not in `--help` |
 | `aoex cfgs policy set\|get` | the parameter policies of these commands ([`policies.md`](policies.md)) |
 
 - A setting is named `<family>.<section>.<name>` (`fgui.tables.max-length`, `wfen.engine.service-account`).
