@@ -5,7 +5,7 @@ topic: configs
 
 # CFGS configs
 
-*What configures the configuration family cfgs itself. cfgs owns the fleet's settings format, the groups and the stores, but has no settings catalogue of its own: it is configured by the estate's roots, a few environment variables and its group vocabulary. Every other family's settings, and how cfgs reads and writes them, are in [`configuration.md`](configuration.md).*
+*What configures the configuration family cfgs itself. cfgs owns the fleet's settings format, the groups and the stores, and its own settings catalogue holds one setting, where the catalogues are read from; besides, it is configured by the estate's roots, a few environment variables and its group vocabulary. Every other family's settings, and how cfgs reads and writes them, are in [`configuration.md`](configuration.md).*
 
 ## Its own files
 
@@ -15,7 +15,7 @@ topic: configs
 | `specs/msgs/messages.yaml` | the CFGS message catalogue (`CFGS<NNNN><severity>`): the shared policy command (8001–8004) and the dry run (8120–8122) |
 | `specs/deploy/host/repo.conf` | `FAMILY=cfgs`, `BINS="aoex-cfgs"`, `INSTALL_STEPS="bin man docs"`, `CLASS=substrate` |
 
-- cfgs has no `specs/configs/settings.yaml`: nothing of cfgs is a setting.
+- `specs/configs/settings.yaml` holds `cfgs.catalogue.root` (store `ao-env`, `AO_CFGS_CATALOGUE_ROOT`): `aoex cfgs help cfgs` explains it, the Configuration window shows it.
 
 ## Environment
 

@@ -1,0 +1,24 @@
+# THE SETTINGS CATALOGUE of the family cfgs — the fleet's one format for a
+# family's settings (see ao-fgui/specs/configs/settings.yaml for the format
+# in full). cfgs reads every family's catalogue; its own setting says where
+# those catalogues are read from.
+family: cfgs
+settings:
+  - key: cfgs.catalogue.root
+    group: storage
+    scope: estate
+    store: ao-env
+    env: AO_CFGS_CATALOGUE_ROOT
+    label: settings catalogues root
+    type: path
+    default: ""
+    help: >-
+      Read the settings catalogues of a fleet of checkouts
+      (<dir>/ao-*/specs/configs/settings.yaml) instead of the installed
+      families' ($AO_HOME/<family>/specs/configs/settings.yaml). Empty: the
+      installed families — the normal estate. A development host names its
+      fleet root; `--catalogue-root` overrides it for one command.
+    examples:
+      - { value: "", gives: "the installed families' catalogues (the default)" }
+      - { value: /home/dev/work/aomation, gives: "the catalogues of the checkouts under that fleet root" }
+    applies: [next-command]
