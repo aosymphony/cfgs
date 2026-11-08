@@ -14,7 +14,10 @@ variables:
   FAMILY: ''  # The family whose value is removed (ao = global)
   SETTINGS_GROUP: ''  # Every setting of this group
   KEY: ''  # The setting (or name --group)
+  TIME_LIMIT: ''  # the step's time limit (90s, 30m, 2h); empty = none — wlen ends the step at it
+  MEMORY_LIMIT: ''  # the step's memory limit (512MiB, 8GiB); empty = none
 tasks:
 - name: reset
   command: >-
-    aoex cfgs reset --family "${FAMILY}" --group "${SETTINGS_GROUP}" "${KEY}"
+    aoex cfgs reset "${KEY}" --family "${FAMILY}" --group "${SETTINGS_GROUP}"
+  constraints: {time: '${TIME_LIMIT}', memory: '${MEMORY_LIMIT}'}

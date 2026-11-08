@@ -17,7 +17,10 @@ variables:
   RUN_FAMILY: ''  # The family whose command is running (default: AO_RUN_FAMILY)
   JSON: 'false'  # JSON instead of text — true | false
   SETTING: ''  # `<key>`, or `<family> <key>` (several, space-separated)
+  TIME_LIMIT: ''  # the step's time limit (90s, 30m, 2h); empty = none — wlen ends the step at it
+  MEMORY_LIMIT: ''  # the step's memory limit (512MiB, 8GiB); empty = none
 tasks:
 - name: get
   command: >-
-    aoex cfgs get --family "${FAMILY}" --for "${RUN_FAMILY}" --json "${JSON}" ${SETTING}
+    aoex cfgs get ${SETTING} --family "${FAMILY}" --for "${RUN_FAMILY}" --json "${JSON}"
+  constraints: {time: '${TIME_LIMIT}', memory: '${MEMORY_LIMIT}'}

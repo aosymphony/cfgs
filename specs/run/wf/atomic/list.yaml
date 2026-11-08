@@ -17,7 +17,10 @@ variables:
   JSON: 'false'  # JSON instead of text — true | false
   SCOPE: ''  # Only one scope: user | instance | estate
   CATALOGUE: ''  # Only the settings of this family's catalogue
+  TIME_LIMIT: ''  # the step's time limit (90s, 30m, 2h); empty = none — wlen ends the step at it
+  MEMORY_LIMIT: ''  # the step's memory limit (512MiB, 8GiB); empty = none
 tasks:
 - name: list
   command: >-
-    aoex cfgs list --family "${FAMILY}" --for "${RUN_FAMILY}" --group "${SETTINGS_GROUP}" --json "${JSON}" --scope "${SCOPE}" "${CATALOGUE}"
+    aoex cfgs list "${CATALOGUE}" --family "${FAMILY}" --for "${RUN_FAMILY}" --group "${SETTINGS_GROUP}" --json "${JSON}" --scope "${SCOPE}"
+  constraints: {time: '${TIME_LIMIT}', memory: '${MEMORY_LIMIT}'}

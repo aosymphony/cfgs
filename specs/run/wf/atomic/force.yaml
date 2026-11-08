@@ -15,7 +15,10 @@ variables:
   WORKLOAD: 'wlen'  # wlen | slurm — the workload engine that places its work
   CLEAR: 'false'  # Lift the force — true | false
   ITEM: ''  # A setting's key or a group's id
+  TIME_LIMIT: ''  # the step's time limit (90s, 30m, 2h); empty = none — wlen ends the step at it
+  MEMORY_LIMIT: ''  # the step's memory limit (512MiB, 8GiB); empty = none
 tasks:
 - name: force
   command: >-
-    aoex cfgs force --clear "${CLEAR}" "${ITEM}"
+    aoex cfgs force "${ITEM}" --clear "${CLEAR}"
+  constraints: {time: '${TIME_LIMIT}', memory: '${MEMORY_LIMIT}'}
