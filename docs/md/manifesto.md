@@ -14,8 +14,8 @@ area: common
 - **The effective value, explained** over the value alone
 - **Checked before it is written** over corrected after it breaks
 
-*Tools come as guests and leave as friends.*  
-*The work remains: a promise kept.*
+*Tools come as guests, and leave as friends.*  
+*The work stays: our promise.*
 
 **Substance decides; appearance serves.**
 
