@@ -9,14 +9,7 @@ topic: scripts
 
 ## The entry point
 
-- `scripts/aoex.sh` — the family's one shell entry point over every developer verb: `run`, `install`, `uninstall`, `verify`, `generate`, `list`, `example`, `test`.
-- It delegates to the shared fleet driver in `ao-ao/scripts` ([`../../../ao-ao/docs/md/scripts.md`](../../../ao-ao/docs/md/scripts.md)); every argument passes through (`--help` for the surface).
-
-```sh
-scripts/aoex.sh cfgs install host      # install the family on this host
-scripts/aoex.sh cfgs verify host       # every installed file as written
-```
-
+- `scripts/aoex.sh` delegates every verb to the fleet driver: [the entry point](../../../ao-ao/docs/md/scripts.md#the-entry-point).
 - The install steps are `bin man docs` (`specs/deploy/host/repo.conf`): cfgs ships the binary `aoex-cfgs`, its man pages and its documents.
 
 ## The shell forms of the cards
@@ -27,4 +20,4 @@ scripts/aoex.sh cfgs verify host       # every installed file as written
 
 ## No provisioning scripts
 
-- cfgs has no `specs/provision/`: it provisions no provider ([`providers.md`](providers.md)).
+- Generators and provisioning scripts, the same in every family: [the fleet's rule](../../../ao-ao/docs/md/scripts.md#generators-and-provisioning-scripts-in-every-family).

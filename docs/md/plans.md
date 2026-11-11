@@ -9,11 +9,7 @@ topic: plans
 
 ## The plan
 
-```sh
-aoex wfen plan --hours 24              # what runs in the next 24 hours, with its expected end
-```
-
-- GUI: Plans → Definitions (the Gantt), Plans → Schedule map, Plans → Projects, Plans → Work.
+- `aoex wfen plan`, what a planned run shows and the Plans windows: [the plan](../../../ao-ao/docs/md/plans.md#the-plan).
 
 ## Planning a change
 
