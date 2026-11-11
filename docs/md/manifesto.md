@@ -14,8 +14,8 @@ area: common
 - **The effective value, explained** over the value alone
 - **Checked before it is written** over corrected after it breaks
 
-*Tools come and go; we welcome them, and let them go.*  
-*The work is one meal, cooked slow and served once. When the endless crowds the table, the meal decides.*
+*Tools are guests: welcome, and free to leave.*  
+*The work is the house.*
 
 **Substance decides; appearance serves.**
 
