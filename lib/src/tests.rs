@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 /// they are there (a repo built alone has none — those tests then say so
 /// and pass).
 fn sibling(family: &str) -> Option<Catalogue> {
-    let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(format!("ao-{family}")).join(CATALOGUE_REL);
+    let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(family).join(CATALOGUE_REL);
     if !p.is_file() {
         eprintln!("no {} — sibling checkout absent", p.display());
         return None;
@@ -276,7 +276,7 @@ fn installed_and_fleet_catalogues_are_found_and_a_bad_one_is_named() {
     assert!(cs.setting("demo.tables.rule").is_some());
     assert!(cs.problems.iter().any(|p| p.contains("bad/specs/configs/settings.yaml")), "{:?}", cs.problems);
     let fleet_root = t.path().join("fleet");
-    let d = fleet_root.join("ao-demo/specs/configs");
+    let d = fleet_root.join("demo/specs/configs");
     std::fs::create_dir_all(&d).unwrap();
     std::fs::write(d.join("settings.yaml"), MINI).unwrap();
     assert_eq!(fleet(&fleet_root).families.len(), 1);

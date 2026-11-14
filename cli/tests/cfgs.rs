@@ -53,7 +53,7 @@ fn estate() -> Estate {
     std::fs::create_dir_all(home.join("ao/specs/deploy")).unwrap();
     std::fs::write(home.join("ao/specs/deploy/family-deps.yaml"), DEPS).unwrap();
     for f in ["fgui", "wfen", "pkmg"] {
-        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(format!("ao-{f}/specs/configs/settings.yaml"));
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(format!("{f}/specs/configs/settings.yaml"));
         if let Ok(b) = std::fs::read_to_string(src) {
             put(f, &b);
         }

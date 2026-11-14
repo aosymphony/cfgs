@@ -113,9 +113,9 @@ impl Deps {
     pub fn installed(ao_home: &Path) -> Deps {
         Deps::read(&ao_home.join(GLOBAL).join(DEPS_REL))
     }
-    /// A fleet of checkouts' (`<root>/ao-ao/specs/deploy/…`).
+    /// A fleet of checkouts' (`<root>/ao/specs/deploy/…`).
     pub fn fleet(root: &Path) -> Deps {
-        Deps::read(&root.join("ao-ao").join(DEPS_REL))
+        Deps::read(&root.join("ao").join(DEPS_REL))
     }
     pub fn is_empty(&self) -> bool {
         self.rows.is_empty()
