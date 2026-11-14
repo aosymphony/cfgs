@@ -56,9 +56,9 @@ aoex cfgs force tables                           # family ao's table settings ho
 ## The cards
 
 - `specs/run/wf/atomic/` — 8 generated atomic cards, one per command: `help`, `list`, `get`, `set`, `reset`, `force`, `policy.set`, `policy.get`.
-- They are written by `ao-ao/scripts/build/gen-atomic-cards.py` from `specs/run/cli/cli.yaml`; regenerate, never edit.
+- They are written by `ao/scripts/build/gen-atomic-cards.py` from `specs/run/cli/cli.yaml`; regenerate, never edit.
 - cfgs has no workflow (base or compound) card.
 
 ## In the GUI
 
-- The Configuration window (the line-1 ⚙): one window per group, the same code as `aoex cfgs` ([`../../../ao-fgui/docs/md/configs.md`](../../../ao-fgui/docs/md/configs.md) §6).
+- The Configuration window (the line-1 ⚙): one window per group, the same code as `aoex cfgs` ([`../../../fgui/docs/md/configs.md`](../../../fgui/docs/md/configs.md) §6).

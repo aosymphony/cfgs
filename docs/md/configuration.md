@@ -12,7 +12,7 @@ kind: operations
 
 *Guide*
 
-*Companion documents: [README](../../README.md) · ao-ao [configuration](../../../ao-ao/docs/md/configuration.md) (the precedence, for the fleet) · ao-fgui [configs](../../../ao-fgui/docs/md/configs.md) §6 (the Configuration window and `/api/v1/settings`) · ao-wfen [configs](../../../ao-wfen/docs/md/configs.md) · ao-pkmg [configs](../../../ao-pkmg/docs/md/configs.md)*
+*Companion documents: [README](../../README.md) · ao-ao [configuration](../../../ao/docs/md/configuration.md) (the precedence, for the fleet) · ao-fgui [configs](../../../fgui/docs/md/configs.md) §6 (the Configuration window and `/api/v1/settings`) · ao-wfen [configs](../../../wfen/docs/md/configs.md) · ao-pkmg [configs](../../../pkmg/docs/md/configs.md)*
 
 ## 1. What cfgs is
 

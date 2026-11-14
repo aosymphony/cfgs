@@ -5,7 +5,7 @@ topic: schedules
 
 # CFGS schedules
 
-*When the configuration family cfgs's commands run. cfgs ships no schedule and nothing in it runs on its own: a setting is changed when a person changes it. The workflow engine's schedules, calendars and triggers can still run a cfgs card at a set time ([`../../../ao-wfen/docs/md/schedules.md`](../../../ao-wfen/docs/md/schedules.md)).*
+*When the configuration family cfgs's commands run. cfgs ships no schedule and nothing in it runs on its own: a setting is changed when a person changes it. The workflow engine's schedules, calendars and triggers can still run a cfgs card at a set time ([`../../../wfen/docs/md/schedules.md`](../../../wfen/docs/md/schedules.md)).*
 
 ## Scheduling a change
 

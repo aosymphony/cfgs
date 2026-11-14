@@ -5,7 +5,7 @@ topic: policies
 
 # CFGS policies
 
-*The stored, named parameters of the configuration family cfgs's commands. They are the fleet policy (ao-clap `policy-lib`), the same model, store and precedence as in [every family](../../../ao-ao/docs/md/policies.md#parameter-policies-in-every-family); cfgs has no entry policies. A setting is not a policy: settings are what cfgs changes ([`configuration.md`](configuration.md)).*
+*The stored, named parameters of the configuration family cfgs's commands. They are the fleet policy (ao-clap `policy-lib`), the same model, store and precedence as in [every family](../../../ao/docs/md/policies.md#parameter-policies-in-every-family); cfgs has no entry policies. A setting is not a policy: settings are what cfgs changes ([`configuration.md`](configuration.md)).*
 
 ## Parameter policies
 
