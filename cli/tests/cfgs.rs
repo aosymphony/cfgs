@@ -52,8 +52,10 @@ fn estate() -> Estate {
     put("demo", DEMO);
     std::fs::create_dir_all(home.join("ao/specs/deploy")).unwrap();
     std::fs::write(home.join("ao/specs/deploy/family-deps.yaml"), DEPS).unwrap();
+    // the fleet above this checkout's side of the layout (op/, cl/, in/)
+    let fleet = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     for f in ["fgui", "wfen", "pkmg"] {
-        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(format!("{f}/specs/configs/settings.yaml"));
+        let src = ["op", "cl", "in"].iter().map(|s| fleet.join(s).join(f)).find(|d| d.is_dir()).unwrap_or_else(|| fleet.join(f)).join("specs/configs/settings.yaml");
         if let Ok(b) = std::fs::read_to_string(src) {
             put(f, &b);
         }

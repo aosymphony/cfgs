@@ -113,9 +113,11 @@ impl Deps {
     pub fn installed(ao_home: &Path) -> Deps {
         Deps::read(&ao_home.join(GLOBAL).join(DEPS_REL))
     }
-    /// A fleet of checkouts' (`<root>/ao/specs/deploy/…`).
+    /// A fleet of checkouts' (the ao checkout's `specs/deploy/…`,
+    /// `<root>/op/ao`).
     pub fn fleet(root: &Path) -> Deps {
-        Deps::read(&root.join("ao").join(DEPS_REL))
+        let root = crate::discover::fleet_root(root);
+        Deps::read(&crate::discover::checkout_dir(&root, "ao").join(DEPS_REL))
     }
     pub fn is_empty(&self) -> bool {
         self.rows.is_empty()

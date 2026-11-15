@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 /// they are there (a repo built alone has none — those tests then say so
 /// and pass).
 fn sibling(family: &str) -> Option<Catalogue> {
-    let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(family).join(CATALOGUE_REL);
+    let fleet = discover::fleet_root(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    let p = discover::checkout_dir(&fleet, family).join(CATALOGUE_REL);
     if !p.is_file() {
         eprintln!("no {} — sibling checkout absent", p.display());
         return None;
