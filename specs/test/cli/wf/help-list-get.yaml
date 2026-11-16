@@ -52,9 +52,11 @@ tasks:
     aoex cfgs get demo.engine.account > "${WORK}/get.txt";
     grep -q 'demo.engine.account = demo' "${WORK}/get.txt"
 - name: an-unknown-key-is-refused-and-nothing-is-written
+  # nothing of cfgs is written (the family's layer, any cfgs store) — the
+  # data root itself holds the engine's records of the run's own steps
   depends_on: [list-and-get]
   command: >-
     unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs get demo.nope 2> "${WORK}/nope.err" || rc=$?;
     test "$rc" -ne 0 && grep -q 'unknown setting `demo.nope`' "${WORK}/nope.err"
-    && test -z "$(ls -A "${AO_DATA}")"
+    && test ! -e "${AO_DATA}/demo" && test -z "$(find "${AO_DATA}" -path '*/cfgs/*' | head -1)"
     && test "$(cat "${AO_HOME}/config/ao.env")" = '# the roots'
