@@ -407,7 +407,7 @@ impl Layers<'_> {
         if forced(self.ao_data, s) && *at != At::Layer(GLOBAL.into()) {
             let by = if load_layer(self.ao_data, GLOBAL).forced.iter().any(|k| k == &s.key) { "the item".to_string() } else { format!("its group {}", s.group) };
             return Err(format!(
-                "{}: forced by global (family ao, {by}) — only the global value counts; lifting it needs `configure` on ao (`aoex cfgs force {} --clear`)",
+                "{}: forced by global (family ao, {by}) — only the global value counts; lifting it needs `configure` on ao (`aoex cfgs force key {} --clear`)",
                 s.key,
                 if by == "the item" { s.key.clone() } else { s.group.clone() }
             ));

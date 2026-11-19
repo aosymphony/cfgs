@@ -4,9 +4,9 @@ kind: operations
 
 # Configuration
 
-## Every family's settings — explained, checked and changed by the same rules in the GUI and on the command line
+## Every family's key-values — explained, checked and changed by the same rules in the GUI and on the command line
 
-*Consumers: operators changing a setting, family maintainers adding their settings*
+*Consumers: operators changing a key-value, family maintainers adding their key-values*
 
 **aomation GmbH — October 2026**
 
@@ -16,18 +16,18 @@ kind: operations
 
 ## 1. What cfgs is
 
-A setting of the estate lives in one of several places — an account's GUI
+A key-value of the estate lives in one of several places — an account's GUI
 preferences, a family GUI daemon's configuration, an environment file of the
 installation. cfgs gives all of them one description and one command — in
 the browser and on the command line, with an extensive help; configs do not
 only control the GUI:
 
-- every family declares its settings in a **catalogue**,
+- every family declares its key-values in a **catalogue**,
   `specs/configs/settings.yaml`, installed with the family;
 - the library **cfgs-lib** owns the catalogue format: it checks a
-  catalogue, checks a value against its setting, and reads and writes the
+  catalogue, checks a value against its key-value, and reads and writes the
   stores;
-- the command **`aoex cfgs`** explains every setting, shows its value and
+- the command **`aoex cfgs`** explains every key-value, shows its value and
   changes it where it lives.
 
 The fgui daemon's `/api/v1/settings` routes run the same code (the
@@ -83,23 +83,23 @@ settings:
 | `type` | `enum` (with `values`), `int` (with `min`, `max`), `bool`, `string`, `colour` (`#rrggbb`), `path`, `count` (a number or `all`), `map` (name → true/false), `url` (http(s), or empty = off) |
 | `default` | the value when nothing is stored — itself checked against the type |
 | `help`, `examples` | the help text and example values with what they give |
-| `gui` | for a user setting: where the GUI keeps its browser copy |
+| `gui` | for a user key-value: where the GUI keeps its browser copy |
 | `applies` | when a change counts: `now`, `next-command`, `restart:<unit>` (any number); none is `now` |
-| `aliases` | the former keys of a renamed setting, accepted by `get`, `set`, `reset`, `force` and `help` for one release (a note names the new key); the stored value does not move |
+| `aliases` | the former keys of a renamed key-value, accepted by `get key`, `set kv`, `reset key`, `force key` and `help` for one release (a note names the new key); the stored value does not move |
 
 The check (cfgs-lib `check`, run on every catalogue `aoex cfgs` reads) refuses:
 
 - a key outside its family, or a key of fewer than three parts;
-- a setting without a group or with one not in the vocabulary;
+- a key-value without a group or with one not in the vocabulary;
 - a key twice;
-- a former key (`aliases`) outside its family, or one that names another setting too;
+- a former key (`aliases`) outside its family, or one that names another key-value too;
 - an unknown type or scope;
-- a user setting outside `user-prefs` or without its browser copy;
-- an estate setting outside an environment file (and one there that is not an estate setting);
-- an environment setting without its variable or file;
+- a user key-value outside `user-prefs` or without its browser copy;
+- an estate key-value outside an environment file (and one there that is not an estate key-value);
+- an environment key-value without its variable or file;
 - an `applies` it does not know;
 - an enum without values;
-- a setting without help;
+- a key-value without help;
 - a default that is not a valid value.
 
 A catalogue that fails is named and left out; the others stand.
@@ -116,7 +116,7 @@ A catalogue that fails is named and left out; the others stand.
 | `env-file` | a `NAME=value` line of `$AO_HOME/<file>` (`config/wfen.env`) | directly |
 | `cfgs` | `$AO_DATA/<family>/cfgs/layer.json` — a layered value only cfgs-lib reads (§7) | directly |
 
-**The layers of a layered setting** (§7):
+**The layers of a layered key-value** (§7):
 
 - `fgui-config` keeps a family's own value in its `config.json` (family ao's is the global one; a field absent is inherited).
 - `user-prefs` and `cfgs` keep a family's (and the global) value in `$AO_DATA/<family>/cfgs/layer.json` (`values`).
@@ -137,54 +137,54 @@ A catalogue that fails is named and left out; the others stand.
 is there; without it — no installation — the write is refused.
 
 **A value in the process environment wins** over `config/<family>.env`;
-the dispatcher loads ao.env's `AO_*` lines into it. `set` says so when the
+the dispatcher loads ao.env's `AO_*` lines into it. `set kv` says so when the
 shell already carries the variable.
 
 ## 4. The command
 
 ```
 aoex cfgs help [<family>|<group>|<family>.<group>|<key>]
-aoex cfgs list [<catalogue>] [--family F] [--group G] [--scope user|instance|estate] [--for P] [--json]
-aoex cfgs get [<family>] <key> [--for P] [--json]
-aoex cfgs set <key> <value> [--family F]
-aoex cfgs reset <key> [--family F]
-aoex cfgs reset --group G [--family F]
-aoex cfgs force <key|group> [--clear]
+aoex cfgs list kvs [<catalogue>] [--family F] [--group G] [--scope user|instance|estate] [--for P] [--json]
+aoex cfgs get key [<family>] <key> [--for P] [--json]
+aoex cfgs set kv <key> <value> [--family F]
+aoex cfgs reset key <key> [--family F]
+aoex cfgs reset key --group G [--family F]
+aoex cfgs force key <key|group> [--clear]
 ```
 
 - **`help`** — with no topic: the command, the layers, the scopes, who may
   change what, when a change counts, the thirteen groups, then every family's
-  settings by group (scope, values, default). With a family, a group, a
+  key-values by group (scope, values, default). With a family, a group, a
   family's group or a key: that part in full — the help text, every value
   with its meaning, the default, the group and scope, the layers, where it is
   stored, the permission, when it counts, the examples as commands, and the
   current value. `help` reads only the catalogues and the values; it needs no
   running daemon and writes nothing.
-- **`list`** — the settings BY GROUP, in the groups' order, with the value in
+- **`list kvs`** — the key-values BY GROUP, in the groups' order, with the value in
   force, the scope tag and the source: without `--family` the global
-  configuration (family ao: every setting), with `--family F` F's (its own
-  catalogue's settings, every layered one, its GUI daemon's switches). A
+  configuration (family ao: every key-value), with `--family F` F's (its own
+  catalogue's key-values, every layered one, its GUI daemon's switches). A
   family that runs F and holds a value is named as a candidate (`; in a run
   of prot=zip`); `--for P` (default `AO_RUN_FAMILY`) resolves as in P's run.
-- **`get`** — one setting for one family (`get <family> <key>`, without a
+- **`get key`** — one key-value for one family (`get key <family> <key>`, without a
   family the global one): `ctnr: <key> = <value>   [<source>]`, then every
   layer — `global` (FORCED when it is), the running family, `own`, `account`,
-  the candidates — and what **reset to inherited** gives. A setting that is
+  the candidates — and what **reset to inherited** gives. A key-value that is
   not layered says `one value, not inherited` and its source (`host`, the
   daemon's, `default`).
-- **`set`**, **`reset`** — the value is checked against the catalogue first;
-  a refusal names the setting and what it may be. A **layered** setting is
+- **`set kv`**, **`reset key`** — the value is checked against the catalogue first;
+  a refusal names the key-value and what it may be. A **layered** key-value is
   written at a layer: `--family F` F's own value (`--family ao` the global
-  one); without `--family` your account's value (a per-account setting) or
+  one); without `--family` your account's value (a per-account key-value) or
   the global one. A set below a forced global is refused, naming the force.
-  `reset` removes the value of that layer — the next weaker one holds again
-  (**reset to inherited**); `reset --group G` does it for every setting of
-  the group. A setting that is **not layered** is written where it lives
+  `reset key` removes the value of that layer — the next weaker one holds again
+  (**reset to inherited**); `reset key --group G` does it for every key-value of
+  the group. A key-value that is **not layered** is written where it lives
   (§3): a GUI daemon's switch through the daemon (`--family F` names it), an
-  environment setting in its file (no `--family`: one value for the host),
+  environment key-value in its file (no `--family`: one value for the host),
   naming when the change counts and the service to restart.
-- **`force`** — force the global value of a layered setting, or of every
-  layered setting of a group, over every family and every account;
+- **`force key`** — force the global value of a layered key-value, or of every
+  layered key-value of a group, over every family and every account;
   `--clear` lifts it.
 
 **cfgs never restarts anything.** For a running service the command names the
@@ -205,48 +205,48 @@ Where the catalogues come from:
 
 ```
 # user — your own GUI preference, every browser and every family's GUI
-aoex cfgs set fgui.tables.max-length 30
-aoex cfgs reset fgui.tables.max-length
+aoex cfgs set kv fgui.tables.max-length 30
+aoex cfgs reset key fgui.tables.max-length
 
 # instance — one family's GUI for every user; without --family every family's
-aoex cfgs set fgui.general.colour-mode slate
-aoex cfgs set fgui.general.colour-mode forest --family pkmg
-aoex cfgs get fgui.general.colour-mode
+aoex cfgs set kv fgui.general.colour-mode slate
+aoex cfgs set kv fgui.general.colour-mode forest --family pkmg
+aoex cfgs get key fgui.general.colour-mode
 
 # estate — a line of an environment file; the service is named, not restarted
-aoex cfgs set wfen.engine.service-account bs29
+aoex cfgs set kv wfen.engine.service-account bs29
 #   wfen.engine.service-account = bs29   (AO_WFEN_SERVICE_ACCOUNT in /appl/ao/config/ao.env)
 #     takes effect from the next command started; after a restart of ao-wfen.service
 #     a running service reads it at its start — restart ao-wfen.service (cfgs never restarts a service)
-aoex cfgs list wfen --scope estate
+aoex cfgs list kvs wfen --scope estate
 ```
 
 ## 5. Who may change what
 
 On an estate with accounts (`aoex user login` first):
 
-| setting | needs | checked by |
+| key-value | needs | checked by |
 |---|---|---|
-| your account's value of a user setting | your session — each account changes only its own | `aoex cfgs`, the GUI daemon |
+| your account's value of a user key-value | your session — each account changes only its own | `aoex cfgs`, the GUI daemon |
 | a global value (family ao), a force | `configure` on `ao` | `aoex cfgs`, the GUI daemon — the rights table, per object |
 | a family's own value | `configure` on that family (`ao:<family>`) | likewise |
-| a GUI daemon's switch | the `configure` permission | the GUI daemon (the same check as the setting's own route) |
+| a GUI daemon's switch | the `configure` permission | the GUI daemon (the same check as the key-value's own route) |
 | the GUI authorization policy (`fgui.general.auth-errors`) | `admin-users` | the GUI daemon |
-| an estate setting | the `configure` permission | `aoex cfgs`, against the estate's account store and roles |
+| an estate key-value | the `configure` permission | `aoex cfgs`, against the estate's account store and roles |
 
 Without accounts (local mode) the files' own permissions are the gate; a user
-setting belongs to the OS user.
+key-value belongs to the OS user.
 
 ## 5.1 The audit of every change
 
-- Every change made through cfgs — `set`, `reset`, `reset --group`, `force`, `force --clear` — is one line of `$AO_DATA/state/cfgs/audit.jsonl` (0600).
+- Every change made through cfgs — `set kv`, `reset key`, `reset key --group`, `force key`, `force key --clear` — is one line of `$AO_DATA/state/cfgs/audit.jsonl` (0600).
 - A line holds the time, the account (the session's, else the OS user), the action, the key (or group), the layer (`global`, `family`, `account`, `host` for an environment file, `daemon` for a GUI daemon's store), the family and the values before and after.
 - Each line carries the SHA-256 of the line before it: a removed or edited line breaks the chain.
 - `aoex cfgs history [<key>] [--since DATE] [--json]` shows the changes and checks the chain; a broken chain is reported with exit 1.
 
-## 6. Adding a family's settings
+## 6. Adding a family's key-values
 
-1. Write `specs/configs/settings.yaml` in the family's repo (§2), every setting with its `group` (§7.1). Take the
+1. Write `specs/configs/settings.yaml` in the family's repo (§2), every key-value with its `group` (§7.1). Take the
    meaning, the default and the range from the family's `docs/md/configs.md`
    — that document stays the reference; the catalogue makes it changeable.
 2. Keep the family's `INSTALL_STEPS` with `specs` (`specs/deploy/host/
@@ -254,22 +254,22 @@ setting belongs to the OS user.
 3. Check it: `aoex cfgs --catalogue-root <fleet> help <family>` reads the
    checkout; a catalogue that fails the check is named on stderr.
 4. A store of the family's own (a file only it reads) may be named in
-   `store`; cfgs shows such a setting and refuses to change it — the store
+   `store`; cfgs shows such a key-value and refuses to change it — the store
    joins cfgs-lib's list when cfgs can write it.
 
-The catalogues shipped: 36 catalogues, 280 settings, 13 groups.
+The catalogues shipped: 36 catalogues, 280 key-values, 13 groups.
 
-- ao (117: the estate's install settings and the gates' `ao.gate.*`);
+- ao (117: the estate's install key-values and the gates' `ao.gate.*`);
 - fgui (41, the GUI's);
 - wfen (22);
 - moni (15);
 - wlen (14);
 - pkmg (6);
 - user (5);
-- migr, obsv, prot (3 each: a correlation setting beside the two below);
+- migr, obsv, prot (3 each: a correlation key-value beside the two below);
 - prvd (1);
 - every other family its `<family>.runs.wl-launch` and `wl-fast`;
-- every setting names its group; the gate ao-ao `gate/check-config-groups.py` checks the fleet's.
+- every key-value names its group; the gate ao-ao `gate/check-config-groups.py` checks the fleet's.
 
 ## 7. Global and family configuration
 
@@ -281,8 +281,8 @@ item. The config items are grouped.
 ### 7.1 The groups
 
 ONE vocabulary for the fleet, owned here: `specs/configs/groups.yaml`, embedded
-in cfgs-lib (`groups`). Every setting names exactly one; the order is the order
-of the Configuration window's windows, of `list` and of `help`:
+in cfgs-lib (`groups`). Every key-value names exactly one; the order is the order
+of the Configuration window's windows, of `list kvs` and of `help`:
 
 | group | holds |
 |---|---|
@@ -302,7 +302,7 @@ of the Configuration window's windows, of `list` and of `help`:
 
 ### 7.2 The layers
 
-A **layered** setting — store `user-prefs`, `fgui-config` or `cfgs` — has a
+A **layered** key-value — store `user-prefs`, `fgui-config` or `cfgs` — has a
 value per layer. For a family (the TARGET: the family whose GUI shows it, or
 whose code reads it) the value in force is, from the weakest to the strongest:
 
@@ -312,9 +312,9 @@ whose code reads it) the value in force is, from the weakest to the strongest:
 | 2 | **global** — family ao's value | ao's layer |
 | 3 | **the running product or suite** — the family whose command is running (`AO_RUN_FAMILY`, which wfen sets for every run), when its install closure (ao-ao `specs/deploy/family-deps.yaml`, `require-all`) holds the target: the default it gives the substrates it runs | that family's layer |
 | 4 | **own** — the target's own value: a substrate's own value beats the product's | the target's layer |
-| 5 | **account** — an account's own value, for a per-account setting (appearance, tables, messages) | the account's preferences |
+| 5 | **account** — an account's own value, for a per-account key-value (appearance, tables, messages) | the account's preferences |
 
-and over all of them a **forced global**: family ao forces a setting, or a
+and over all of them a **forced global**: family ao forces a key-value, or a
 whole group, and its value holds for every family and every account; below it
 the item is read-only ("forced by global") and a set is refused, naming the
 forcing layer (`… forced by global (family ao, its group tables) — only the
@@ -324,14 +324,14 @@ is allowed: it removes a value that does not count while the force holds.
 **A substrate run by two products** takes the value of the one whose command is
 running: ctnr in a pkmg run takes pkmg's value, in a prot run prot's. **Outside
 a run** the families that could be the caller and hold a value are shown as
-**candidates** and none is used — `get ctnr <key>` prints `candidates  prot =
+**candidates** and none is used — `get key ctnr <key>` prints `candidates  prot =
 zip (in a run of that family; outside a run none is used)`. The caller layer is
 any family whose closure holds the target, whatever its class (pkmg is
 `CLASS=substrate` in its repo.conf and still gives ctnr its value in a pkmg
 run); the global family ao is never a caller.
 
 **Every value says its source**: `default` · `global` · `<family>` (the running
-one) · `own` · `account` · `forced` — and, for a setting that is not layered,
+one) · `own` · `account` · `forced` — and, for a key-value that is not layered,
 `host` (an environment file), `estate`, the daemon's `own` or `start flag`.
 **Reset to inherited** removes one layer's value: the account's (back to the
 family's value), a family's own (back to the running product's, else global,
@@ -339,18 +339,18 @@ else the default), the global one (back to the default).
 
 **Not layered** — one value, not inherited, never forced:
 
-- the environment settings of the installation (store `ao-env`, `env-file`: one value for the host, read by the services from their environment);
+- the environment key-values of the installation (store `ao-env`, `env-file`: one value for the host, read by the services from their environment);
 - the estate's authorization policy (`fgui-auth`);
 - a GUI daemon's running switches (`fgui-settings`: auto-spawn, the document engine).
 
 ### 7.3 The views
 
-**Family ao's GUI shows the GLOBAL configuration** — every setting of every
+**Family ao's GUI shows the GLOBAL configuration** — every key-value of every
 installed catalogue (the host's, the estate's, the accounts' and the values
-every family inherits); `aoex cfgs list` without `--family` is the same view.
+every family inherits); `aoex cfgs list kvs` without `--family` is the same view.
 **Every other family's GUI shows that family's configuration** — its own
-catalogue's settings, every layered setting and its daemon's switches, each
-value with its source; `aoex cfgs list --family F` is the same view. The GUI and
+catalogue's key-values, every layered key-value and its daemon's switches, each
+value with its source; `aoex cfgs list kvs --family F` is the same view. The GUI and
 the command line resolve with the same code (cfgs-lib `layers`), so they cannot
 disagree.
 

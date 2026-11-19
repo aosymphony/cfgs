@@ -11,18 +11,18 @@ topic: results
 
 | Command | Result | Where |
 |---|---|---|
-| `help`, `list`, `get` | **the explanation, the list, the value** with its source — printed (`--json` for `list` and `get`) | stdout |
-| `set`, `reset` | **the changed value** in its store | the setting's store ([`configuration.md`](configuration.md) §3) |
-| `force` | **the force** (or, with `--clear`, its removal) | family ao's layer, `$AO_DATA/ao/cfgs/layer.json` |
+| `help`, `list kvs`, `get key` | **the explanation, the list, the value** with its source — printed (`--json` for `list kvs` and `get key`) | stdout |
+| `set kv`, `reset key` | **the changed value** in its store | the key-value's store ([`configuration.md`](configuration.md) §3) |
+| `force key` | **the force** (or, with `--clear`, its removal) | family ao's layer, `$AO_DATA/ao/cfgs/layer.json` |
 | `policy set` | **the policy's next version** | `$AO_DATA/cfgs/policies/` |
 
-- A changed value is not a recorded output: the store holds it; `aoex cfgs get` shows it with its source.
+- A changed value is not a recorded output: the store holds it; `aoex cfgs get key` shows it with its source.
 
 ## Statuses
 
 - A change: exit 0 when it was made everywhere it was asked for, 1 otherwise, with `aoex cfgs: <reason>`.
-- A refused value names the setting and what it may be.
-- A setting that counts only after a restart names the unit (`restart ao-wfen.service`).
+- A refused value names the key-value and what it may be.
+- A key-value that counts only after a restart names the unit (`restart ao-wfen.service`).
 - A catalogue that fails its check is named on stderr and left out; the others stand.
 
 ## Events

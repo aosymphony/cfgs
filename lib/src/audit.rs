@@ -3,8 +3,8 @@
 //! to what. One JSON line per change in `$AO_DATA/state/cfgs/audit.jsonl`
 //! (0600), each carrying the SHA-256 of the line before it (`prev`) — a
 //! removed or edited line breaks the chain ([`verify`]). Written by every
-//! writer of a setting that uses this library (`aoex cfgs set | reset |
-//! force`); read by `aoex cfgs history`.
+//! writer of a setting that uses this library (`aoex cfgs set kv | reset key |
+//! force key`); read by `aoex cfgs history`.
 
 use std::path::{Path, PathBuf};
 

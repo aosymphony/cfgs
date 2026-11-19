@@ -5,7 +5,7 @@ topic: policies
 
 # CFGS policies
 
-*The stored, named parameters of the configuration family cfgs's commands. They are the fleet policy (ao-clap `policy-lib`), the same model, store and precedence as in [every family](../../../ao/docs/md/policies.md#parameter-policies-in-every-family); cfgs has no entry policies. A setting is not a policy: settings are what cfgs changes ([`configuration.md`](configuration.md)).*
+*The stored, named parameters of the configuration family cfgs's commands. They are the fleet policy (ao-clap `policy-lib`), the same model, store and precedence as in [every family](../../../ao/docs/md/policies.md#parameter-policies-in-every-family); cfgs has no entry policies. A key-value is not a policy: key-values are what cfgs changes ([`configuration.md`](configuration.md)).*
 
 ## Parameter policies
 
@@ -15,7 +15,7 @@ topic: policies
 ```sh
 # list pkmg's configuration, storage group, as JSON — under a name
 aoex cfgs policy set --command list --name pkmg-storage --family pkmg --group storage --json true
-aoex cfgs list --policy pkmg-storage
+aoex cfgs list kvs --policy pkmg-storage
 
 aoex cfgs policy get --name pkmg-storage     # one, as yaml
 ```
@@ -24,8 +24,8 @@ aoex cfgs policy get --name pkmg-storage     # one, as yaml
 - Store: `$AO_DATA/cfgs/policies/`.
 - The messages of the policy command: CFGS8001E (none stored), CFGS8002E (a needed parameter missing), CFGS8003W (a policy value overridden), CFGS8004E (`policy define` is gone).
 
-## What decides a setting's value instead
+## What decides a key-value's value instead
 
 - The layers: the catalogue's default, the global value (family ao), the running product's, the family's own, the account's ([`configuration.md`](configuration.md) §7.2).
-- A **force**: family ao's value held over every family and account, for one setting or a whole group (`aoex cfgs force`).
+- A **force**: family ao's value held over every family and account, for one key-value or a whole group (`aoex cfgs force key`).
 - Who may change which value: [`configuration.md`](configuration.md) §5.

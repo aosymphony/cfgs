@@ -6,7 +6,7 @@
 # catalogue with an unknown group or a setting without one, and the gate
 # ao-ao/gate/check-config-groups.py checks the fleet's catalogues. The
 # order here is the order of the Configuration window's windows and of
-# `aoex cfgs list` / `aoex cfgs help`. A group may be FORCED from the
+# `aoex cfgs list kvs` / `aoex cfgs help`. A group may be FORCED from the
 # global configuration (family ao) as a whole, and reset to inherited as a
 # whole (ao-cfgs docs/md/configuration.md §7).
 groups:

@@ -4,7 +4,7 @@
 //! setting of every catalogue names exactly one group (`group: <id>`); the
 //! catalogue check refuses an unknown one and a setting without one. The
 //! order of the file is the order of the Configuration window's windows
-//! and of `aoex cfgs list` / `help`.
+//! and of `aoex cfgs list kvs` / `help`.
 
 use serde::{Deserialize, Serialize};
 

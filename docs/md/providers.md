@@ -21,10 +21,10 @@ topic: providers
 
 ## What it reads
 
-- The settings catalogues of the installed families, or of a fleet of checkouts (`--catalogue-root`).
+- The key-value catalogues of the installed families, or of a fleet of checkouts (`--catalogue-root`).
 - The account store and the roles (`$AO_DATA/ao/users.toml`, `$AO_HOME/config/roles.yaml`) for the permission check — family user's ([`../../../user/docs/md/configs.md`](../../../user/docs/md/configs.md)).
 
 ## Where providers are configured
 
 - A family's providers are declared and controlled by that family (`specs/provision/providers.yaml`, `aoex <family> prvd …`).
-- Their settings, where a family has made them changeable, are settings like any other and are changed with `aoex cfgs set`.
+- Their key-values, where a family has made them changeable, are key-values like any other and are changed with `aoex cfgs set kv`.

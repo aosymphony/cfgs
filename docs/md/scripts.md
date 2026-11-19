@@ -14,7 +14,7 @@ topic: scripts
 
 ## The shell forms of the cards
 
-- `scripts/wf/atomic/<command>.sh` — one standalone shell form per atomic card of `specs/run/wf/atomic/` (8 of them): `help.sh`, `list.sh`, `get.sh`, `set.sh`, `reset.sh`, `force.sh`, `policy.set.sh`, `policy.get.sh`.
+- `scripts/wf/atomic/<command>.sh` — one standalone shell form per atomic card of `specs/run/wf/atomic/` (9 of them): `help.sh`, `history.sh`, `list.kvs.sh`, `get.key.sh`, `set.kv.sh`, `reset.key.sh`, `force.key.sh`, `policy.set.sh`, `policy.get.sh`.
 - Each runs the compiled command as plain shell, for a host without the workflow engine; the card's variables are given as environment variables.
 - They are written by `ao/scripts/build/gen-wf-scripts.py` from the cards and are never edited by hand; the card is the source.
 

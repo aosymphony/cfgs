@@ -5,13 +5,13 @@ topic: configs
 
 # CFGS configs
 
-*What configures the configuration family cfgs itself. cfgs owns the fleet's settings format, the groups and the stores, and its own settings catalogue holds one setting, where the catalogues are read from; besides, it is configured by the estate's roots, a few environment variables and its group vocabulary. Every other family's settings, and how cfgs reads and writes them, are in [`configuration.md`](configuration.md).*
+*What configures the configuration family cfgs itself. cfgs owns the fleet's key-value format, the groups and the stores, and its own key-value catalogue holds one key-value, where the catalogues are read from; besides, it is configured by the estate's roots, a few environment variables and its group vocabulary. Every other family's key-values, and how cfgs reads and writes them, are in [`configuration.md`](configuration.md).*
 
 ## Its own files
 
 | File | What it holds |
 |---|---|
-| `specs/configs/groups.yaml` | the fleet's 13 setting groups, in the order of the Configuration window, `list` and `help`: engines · runs · resources · storage · connections · security · ai · documents · integration · appearance · tables · messages · gates; embedded in cfgs-lib |
+| `specs/configs/groups.yaml` | the fleet's 13 key-value groups, in the order of the Configuration window, `list kvs` and `help`: engines · runs · resources · storage · connections · security · ai · documents · integration · appearance · tables · messages · gates; embedded in cfgs-lib |
 | `specs/msgs/messages.yaml` | the CFGS message catalogue (`CFGS<NNNN><severity>`): the shared policy command (8001–8004) and the dry run (8120–8122) |
 | `specs/deploy/host/repo.conf` | `FAMILY=cfgs`, `BINS="aoex-cfgs"`, `INSTALL_STEPS="bin man docs"`, `CLASS=substrate` |
 

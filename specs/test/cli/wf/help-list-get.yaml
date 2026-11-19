@@ -3,7 +3,7 @@
 # READING THE SETTINGS in a scratch estate (AO_HOME and AO_DATA under the
 # case's own directory — never the operator's): one catalogue `demo` is
 # installed; `help` explains every setting by group, `help <key>` one in
-# full; `list` shows every value in force with its layer; `get` one value;
+# full; `list kvs` shows every value in force with its layer; `get key` one value;
 # an unknown key is refused. Nothing is written by reading.
 name: help-list-get
 description: |-
@@ -46,17 +46,17 @@ tasks:
   depends_on: [help-by-group-and-key]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT;
-    aoex cfgs list > "${WORK}/list.txt";
+    aoex cfgs list kvs > "${WORK}/list.txt";
     grep -q 'demo.engine.account' "${WORK}/list.txt";
     grep -q '\[default\]' "${WORK}/list.txt";
-    aoex cfgs get demo.engine.account > "${WORK}/get.txt";
+    aoex cfgs get key demo.engine.account > "${WORK}/get.txt";
     grep -q 'demo.engine.account = demo' "${WORK}/get.txt"
 - name: an-unknown-key-is-refused-and-nothing-is-written
   # nothing of cfgs is written (the family's layer, any cfgs store) — the
   # data root itself holds the engine's records of the run's own steps
   depends_on: [list-and-get]
   command: >-
-    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs get demo.nope 2> "${WORK}/nope.err" || rc=$?;
+    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs get key demo.nope 2> "${WORK}/nope.err" || rc=$?;
     test "$rc" -ne 0 && grep -q 'unknown setting `demo.nope`' "${WORK}/nope.err"
     && test ! -e "${AO_DATA}/demo" && test -z "$(find "${AO_DATA}" -path '*/cfgs/*' | head -1)"
     && test "$(cat "${AO_HOME}/config/ao.env")" = '# the roots'

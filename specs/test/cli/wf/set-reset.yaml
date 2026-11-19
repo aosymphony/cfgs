@@ -5,7 +5,7 @@
 # environment file and the command names the service to restart (cfgs never
 # restarts one); a value outside the catalogue's values is refused and
 # nothing is written; a layered setting set globally is seen by every
-# family, a family's override wins for that family; `reset` removes the
+# family, a family's override wins for that family; `reset key` removes the
 # value stored at that layer and the inherited one is in force again.
 name: set-reset
 description: |-
@@ -40,33 +40,33 @@ tasks:
   depends_on: [a-scratch-estate]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT;
-    aoex cfgs set demo.engine.account anna > "${WORK}/set.txt";
+    aoex cfgs set kv demo.engine.account anna > "${WORK}/set.txt";
     grep -q 'restart ao-demo.service' "${WORK}/set.txt";
     grep -qx 'AO_DEMO_ACCOUNT=anna' "${AO_HOME}/config/ao.env";
-    aoex cfgs get demo.engine.account | grep -q 'demo.engine.account = anna';
-    aoex cfgs set demo.engine.mode enterprise > /dev/null;
+    aoex cfgs get key demo.engine.account | grep -q 'demo.engine.account = anna';
+    aoex cfgs set kv demo.engine.mode enterprise > /dev/null;
     grep -qx 'AO_DEMO_MODE=enterprise' "${AO_HOME}/config/demo.env"
 - name: a-wrong-value-is-refused
   depends_on: [an-estate-setting-into-its-environment-file]
   command: >-
-    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs set demo.engine.mode turbo 2> "${WORK}/turbo.err" || rc=$?;
+    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs set kv demo.engine.mode turbo 2> "${WORK}/turbo.err" || rc=$?;
     test "$rc" -ne 0 && grep -q 'is not one of its values' "${WORK}/turbo.err"
     && grep -qx 'AO_DEMO_MODE=enterprise' "${AO_HOME}/config/demo.env"
 - name: global-and-a-family-override
   depends_on: [a-wrong-value-is-refused]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT;
-    aoex cfgs set demo.storage.archiver tar | grep -q 'global (family ao)';
-    aoex cfgs get ctnr demo.storage.archiver | grep -q '= tar   \[global\]';
-    aoex cfgs set demo.storage.archiver zip --family ctnr > /dev/null;
-    aoex cfgs get ctnr demo.storage.archiver | grep -q '= zip';
-    aoex cfgs get pkmg demo.storage.archiver | grep -q '= tar   \[global\]'
+    aoex cfgs set kv demo.storage.archiver tar | grep -q 'global (family ao)';
+    aoex cfgs get key ctnr demo.storage.archiver | grep -q '= tar   \[global\]';
+    aoex cfgs set kv demo.storage.archiver zip --family ctnr > /dev/null;
+    aoex cfgs get key ctnr demo.storage.archiver | grep -q '= zip';
+    aoex cfgs get key pkmg demo.storage.archiver | grep -q '= tar   \[global\]'
 - name: reset-to-inherited
   depends_on: [global-and-a-family-override]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT;
-    aoex cfgs reset demo.storage.archiver --family ctnr > /dev/null;
-    aoex cfgs get ctnr demo.storage.archiver | grep -q '= tar   \[global\]';
-    aoex cfgs reset demo.engine.account > /dev/null;
+    aoex cfgs reset key demo.storage.archiver --family ctnr > /dev/null;
+    aoex cfgs get key ctnr demo.storage.archiver | grep -q '= tar   \[global\]';
+    aoex cfgs reset key demo.engine.account > /dev/null;
     ! grep -q 'AO_DEMO_ACCOUNT' "${AO_HOME}/config/ao.env";
-    aoex cfgs get demo.engine.account | grep -q '\[default\]'
+    aoex cfgs get key demo.engine.account | grep -q '\[default\]'
