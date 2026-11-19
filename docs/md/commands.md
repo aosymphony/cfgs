@@ -26,6 +26,7 @@ topic: commands
 - `--catalogue-root <dir>` (every command; `AO_CFGS_CATALOGUE_ROOT`) reads the catalogues of a fleet of checkouts instead of the installed families.
 - `--for P` (`AO_RUN_FAMILY`) resolves a value as it holds in a run of family P.
 - `help`, `list` and `get` only read; `set`, `reset` and `force` write.
+- `get policy` and `set policy` are `policy get` and `policy set` (the other word order); a setting's key is never the word `policy`.
 - cfgs never restarts a service: a change that needs a restart names the unit.
 
 ## Examples
