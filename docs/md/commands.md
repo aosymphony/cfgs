@@ -18,7 +18,7 @@ topic: commands
 | `aoex cfgs reset key <key> [--family F]` | reset to inherited: the value stored at that layer is removed |
 | `aoex cfgs reset key --group G [--family F]` | the same for every key-value of a group |
 | `aoex cfgs force key <key\|group> [--clear]` | force a global value over every family and account; `--clear` lifts it |
-| `aoex cfgs history [<key\|group>] [--since DATE] [--json]` | the changes of the key-values: who set, reset or forced which, at which layer, when, from what to what — the hash-chained audit `$AO_DATA/state/cfgs/audit.jsonl`; a broken chain is reported (exit 1) |
+| `aoex cfgs list changes [<key\|group>] [--since DATE] [--json]` | the changes of the key-values: who set, reset or forced which, at which layer, when, from what to what — the hash-chained audit `$AO_DATA/state/cfgs/audit.jsonl`; a broken chain is reported (exit 1) |
 | `aoex cfgs serve [--listen ADDR]` | the family's REST API (ao-ao `docs/md/rest-api.md`): the activities above over HTTP, port = the GUI port + 100; no card, not in `--help` |
 | `aoex cfgs policy set\|get` | the parameter policies of these commands ([`policies.md`](policies.md)) |
 
@@ -27,8 +27,8 @@ topic: commands
 - `--for P` (`AO_RUN_FAMILY`) resolves a value as it holds in a run of family P.
 - `help`, `list kvs` and `get key` only read; `set kv`, `reset key` and `force key` write.
 - Each command names its object by what it takes: `key` (a key), `kv` (a key and a value), `kvs` (the keys with their values).
-- The other order is the same command: `aoex cfgs key get <key>`, `aoex cfgs kv set <key> <value>`, `aoex cfgs kvs list`.
-- The forms without the object (`aoex cfgs get <key>`, `set <key> <value>`, `list`, `reset <key>`, `force <key>`) are refused with the command to type instead (exit 2).
+- The other order is the same command: `aoex cfgs key get <key>`, `aoex cfgs kv set <key> <value>`, `aoex cfgs kvs list`, `aoex cfgs changes list`.
+- The forms without the object (`aoex cfgs get <key>`, `set <key> <value>`, `list`, `reset <key>`, `force <key>`) and `history` (now `list changes`) are refused with the command to type instead (exit 2).
 - `get policy` and `set policy` are `policy get` and `policy set` (the other word order); a key-value's key is never the word `policy`.
 - cfgs never restarts a service: a change that needs a restart names the unit.
 
@@ -59,7 +59,7 @@ aoex cfgs force key tables                           # family ao's table setting
 
 ## The cards
 
-- `specs/run/wf/atomic/` — 9 generated atomic cards, one per command: `help`, `history`, `list.kvs`, `get.key`, `set.kv`, `reset.key`, `force.key`, `policy.set`, `policy.get`.
+- `specs/run/wf/atomic/` — 9 generated atomic cards, one per command: `help`, `list.kvs`, `list.changes`, `get.key`, `set.kv`, `reset.key`, `force.key`, `policy.set`, `policy.get`.
 - They are written by `ao/scripts/build/gen-atomic-cards.py` from `specs/run/cli/cli.yaml`; regenerate, never edit.
 - cfgs has no workflow (base or compound) card.
 

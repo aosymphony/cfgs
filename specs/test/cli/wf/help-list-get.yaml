@@ -57,6 +57,6 @@ tasks:
   depends_on: [list-and-get]
   command: >-
     unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs get key demo.nope 2> "${WORK}/nope.err" || rc=$?;
-    test "$rc" -ne 0 && grep -q 'unknown setting `demo.nope`' "${WORK}/nope.err"
+    test "$rc" -ne 0 && grep -q 'unknown key-value `demo.nope`' "${WORK}/nope.err"
     && test ! -e "${AO_DATA}/demo" && test -z "$(find "${AO_DATA}" -path '*/cfgs/*' | head -1)"
     && test "$(cat "${AO_HOME}/config/ao.env")" = '# the roots'

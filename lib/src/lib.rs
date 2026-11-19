@@ -22,7 +22,7 @@
 //!   account; a forced global over all), resolved identically for the
 //!   GUI and `aoex cfgs`;
 //! - [`audit`] — the hash-chained record of every change made through
-//!   this library's writers (`aoex cfgs history`);
+//!   this library's writers (`aoex cfgs list changes`);
 //! - [`exits`] — the attachments of user exits: at an exit point, the
 //!   activity to run, in the same layers (global < product < family,
 //!   forced; all matching fire).

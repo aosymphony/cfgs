@@ -4,7 +4,7 @@
 //! (0600), each carrying the SHA-256 of the line before it (`prev`) — a
 //! removed or edited line breaks the chain ([`verify`]). Written by every
 //! writer of a setting that uses this library (`aoex cfgs set kv | reset key |
-//! force key`); read by `aoex cfgs history`.
+//! force key`); read by `aoex cfgs list changes`.
 
 use std::path::{Path, PathBuf};
 

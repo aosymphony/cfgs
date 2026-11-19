@@ -157,7 +157,7 @@ fn a_bad_value_or_key_is_refused_by_name() {
     assert_eq!(o.status.code(), Some(1));
     assert!(err(&o).contains("demo.engine.mode: `turbo` is not one of its values — allowed: tiny | enterprise"), "{}", err(&o));
     let o = e.cfgs(&["get", "key", "demo.nope"]);
-    assert!(!o.status.success() && err(&o).contains("unknown setting `demo.nope`"), "{}", err(&o));
+    assert!(!o.status.success() && err(&o).contains("unknown key-value `demo.nope`"), "{}", err(&o));
     // a value no environment file can hold alike for every reader
     let o = e.cfgs(&["set", "kv", "demo.engine.account", "a$b"]);
     assert!(!o.status.success() && err(&o).contains("cannot stand in an environment file"), "{}", err(&o));
@@ -246,7 +246,7 @@ fn global_and_family_configuration_on_the_command_line() {
     ok(&["force", "key", "tables", "--clear"]);
     assert!(ok(&["get", "key", "pkmg", "demo.tables.max-length"]).contains("= 30   [account]"));
     // reset a whole group at a layer
-    assert!(ok(&["reset", "key", "--group", "tables", "--family", "pkmg"]).contains("1 setting(s): demo.tables.max-length"));
+    assert!(ok(&["reset", "key", "--group", "tables", "--family", "pkmg"]).contains("1 key-value(s): demo.tables.max-length"));
     assert!(ok(&["reset", "key", "--group", "tables", "--family", "pkmg"]).contains("nothing to reset"));
     // an estate setting has no family layer; nothing not layered is forced
     assert!(err(&e.cfgs(&["set", "kv", "demo.engine.mode", "tiny", "--family", "pkmg"])).contains("drop --family"));
@@ -299,7 +299,7 @@ fn an_empty_catalogue_root_means_the_installed_catalogues() {
     assert!(out(&o).contains("demo.engine.account = demo"), "{}", out(&o));
 }
 
-/// THE AUDIT (`aoex cfgs history`): set, reset and force are recorded with
+/// THE AUDIT (`aoex cfgs list changes`): set, reset and force are recorded with
 /// the account, the layer and the values before and after, hash-chained;
 /// an edited line is reported.
 #[test]
@@ -315,14 +315,14 @@ fn every_change_is_in_the_audit_and_history_shows_it() {
     ok(&["set", "kv", "demo.engine.account", "anna"]);
     ok(&["force", "key", "demo.storage.archiver"]);
     ok(&["reset", "key", "demo.storage.archiver", "--family", "ctnr"]);
-    let h = ok(&["history"]);
+    let h = ok(&["list", "changes"]);
     assert_eq!(h.lines().count(), 5, "{h}");
     assert!(h.contains("set") && h.contains("demo.storage.archiver") && h.contains("family ctnr") && h.contains("→ zip"), "{h}");
     assert!(h.contains("host") && h.contains("demo.engine.account"), "{h}");
     assert!(h.contains("force"), "{h}");
-    let one = ok(&["history", "demo.engine.account"]);
+    let one = ok(&["list", "changes", "demo.engine.account"]);
     assert_eq!(one.lines().count(), 1, "{one}");
-    let j: serde_json::Value = serde_json::from_str(&ok(&["history", "--json"])).unwrap();
+    let j: serde_json::Value = serde_json::from_str(&ok(&["list", "changes", "--json"])).unwrap();
     assert_eq!(j["chain"], "ok");
     let ch = &j["changes"][4];
     assert_eq!((ch["action"].as_str(), ch["layer"].as_str(), ch["family"].as_str()), (Some("reset"), Some("family"), Some("ctnr")));
@@ -332,7 +332,7 @@ fn every_change_is_in_the_audit_and_history_shows_it() {
     let f = e.data.join("state/cfgs/audit.jsonl");
     let t = std::fs::read_to_string(&f).unwrap().replacen("\"tar\"", "\"tar-zstd\"", 1);
     std::fs::write(&f, t).unwrap();
-    let o = e.cfgs(&["history"]);
+    let o = e.cfgs(&["list", "changes"]);
     assert!(!o.status.success() && err(&o).contains("chain is broken"), "{}", err(&o));
 }
 
@@ -352,6 +352,8 @@ fn the_released_forms_are_refused_and_the_other_order_is_the_command() {
         (&["list"], "aoex cfgs list kvs"),
         (&["reset", "--group", "tables"], "aoex cfgs reset key --group tables"),
         (&["force", "tables", "--clear"], "aoex cfgs force key tables --clear"),
+        (&["history", "demo.engine.account"], "aoex cfgs list changes demo.engine.account"),
+        (&["history"], "aoex cfgs list changes"),
     ] {
         let o = e.cfgs(old);
         assert_eq!(o.status.code(), Some(2), "{old:?}: {}", err(&o));
@@ -368,6 +370,8 @@ fn the_released_forms_are_refused_and_the_other_order_is_the_command() {
     assert!(e.cfgs(&["kv", "set", "demo.engine.account", "anna"]).status.success());
     assert!(std::fs::read_to_string(e.home.join("config/ao.env")).unwrap().contains("AO_DEMO_ACCOUNT=anna"));
     assert!(e.cfgs(&["keys", "reset", "demo.engine.account"]).status.success());
+    let o = e.cfgs(&["changes", "list", "--json"]);
+    assert!(o.status.success() && out(&o).contains("\"chain\""), "{}", err(&o));
     // the help of a verb is no released form
     assert!(e.cfgs(&["get", "--help"]).status.success());
 }
