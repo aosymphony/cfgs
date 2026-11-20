@@ -331,7 +331,7 @@ fn main() -> ExitCode {
         eprintln!("{m}");
         return ExitCode::from(2);
     }
-    // the fleet policy: policy set | get, --policy P | none, the default policy
+    // the fleet policy: set | get policy, --policy P | none, the default policy
     let cli = command_spec::clap_bridge::parse_with_policy::<Cli>();
     match run(cli) {
         Ok(()) => ExitCode::SUCCESS,

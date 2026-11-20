@@ -12,7 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 # THE FLEET POLICY (user-ruled 2026-10-23: "policies can be defined for all families
-# which have a cli"): policy set | get, --policy P | none, the default policy
+# which have a cli"): set | get policy, --policy P | none, the default policy
 command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.0.77", features = ["clap-bridge", "rest"] }
 cfgs-lib = { path = "../lib" }
 # the caller's session and its permission (an estate with accounts)
