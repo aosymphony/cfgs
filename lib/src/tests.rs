@@ -512,7 +512,7 @@ fn a_whole_group_is_forced_and_reset() {
     assert_eq!(l.resolve(rule, "pkmg", None, None).value, json!("average"));
     assert_eq!(l.resolve(firm, "pkmg", None, None).source, "own");
     let e = l.write(rule, &at("pkmg"), Some(&json!("maximum"))).unwrap_err();
-    assert!(e.contains("its group tables") && e.contains("force tables --clear"), "{e}");
+    assert!(e.contains("its group tables") && e.contains("force key tables --clear"), "{e}");
     assert!(layers::set_forced(&x.data, &layers::Item::Group("colours".into()), true).is_err());
     layers::set_forced(&x.data, &layers::Item::Group("tables".into()), false).unwrap();
     assert_eq!(l.resolve(mx, "pkmg", None, None).value, json!(60));
