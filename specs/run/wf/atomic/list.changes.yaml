@@ -2,23 +2,22 @@
 # — do not edit; regenerate. An ATOMIC command's card (user-ruled 2026-10-01):
 # one step, the compiled command itself, so it runs under a workflow engine
 # (and a workload engine's resource control) like every other command.
-name: force
+name: list changes
 kind: atomic
 group: execute
 description: |-
-  FORCE a global value over every family and account — one setting or a whole group; `--clear` lifts it. Needs `configure` on ao
+  The changes of the key-values: who set, reset or forced which, where, when, and from what to what
 runner: shell
-parameters:
-  ITEM: {required: true}
 variables:
   WORKFLOW: 'wfen'  # wfen | queue — the workflow engine that runs this card
   WORKLOAD: 'wlen'  # wlen | slurm — the workload engine that places its work
-  CLEAR: 'false'  # Lift the force — true | false
-  ITEM: ''  # A setting's key or a group's id
+  JSON: 'false'  # As JSON — true | false
+  SINCE: ''  # From this date or time on (RFC 3339 prefix, `2026-11-01`)
+  KEY: ''  # A key or a group's id; empty: every change
   TIME_LIMIT: ''  # the step's time limit (90s, 30m, 2h); empty = none — wlen ends the step at it
   MEMORY_LIMIT: ''  # the step's memory limit (512MiB, 8GiB); empty = none
 tasks:
-- name: force
+- name: changes
   command: >-
-    aoex cfgs force "${ITEM}" --clear "${CLEAR}"
+    aoex cfgs list changes "${KEY}" --json "${JSON}" --since "${SINCE}"
   constraints: {time: '${TIME_LIMIT}', memory: '${MEMORY_LIMIT}'}

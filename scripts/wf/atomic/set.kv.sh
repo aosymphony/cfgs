@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# force.sh — standalone shell form of ../../../specs/run/wf/atomic/force.yaml.
-# FORCE a global value over every family and account — one setting or
-# a whole group; `--clear` lifts it. Needs `configure` on ao
+# set kv.sh — standalone shell form of ../../../specs/run/wf/atomic/set.kv.yaml.
+# Change one key-value where it lives
 # 1 step(s).
-# Required (export as environment variables): ITEM
+# Required (export as environment variables): KEY, VALUE
 # Optional (--flag, or environment variable): --workflow, --workload,
-# --clear, --time-limit, --memory-limit
+# --family, --time-limit, --memory-limit
 # Generated from the wfen workflow by ao/gen-wf-scripts.py — edit the yaml.
 
 set -euo pipefail
 
-: "${ITEM:?required — set the ITEM environment variable}"
+: "${KEY:?required — set the KEY environment variable}"
+: "${VALUE:?required — set the VALUE environment variable}"
 
 WORKFLOW="${WORKFLOW:-wfen}"
 WORKLOAD="${WORKLOAD:-wlen}"
-CLEAR="${CLEAR:-false}"
+FAMILY="${FAMILY:-}"
 TIME_LIMIT="${TIME_LIMIT:-}"
 MEMORY_LIMIT="${MEMORY_LIMIT:-}"
 
@@ -22,7 +22,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --workflow) WORKFLOW="$2"; shift 2 ;;
     --workload) WORKLOAD="$2"; shift 2 ;;
-    --clear) CLEAR="$2"; shift 2 ;;
+    --family) FAMILY="$2"; shift 2 ;;
     --time-limit) TIME_LIMIT="$2"; shift 2 ;;
     --memory-limit) MEMORY_LIMIT="$2"; shift 2 ;;
     -h | --help) grep "^# " "$0" | sed "s/^# //"; exit 0 ;;
@@ -32,7 +32,7 @@ done
 
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
-log "Step 1/1: force"
-${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs force "${ITEM}" --clear "${CLEAR}"
+log "Step 1/1: kv"
+${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs set kv "${KEY}" "${VALUE}" --family "${FAMILY}"
 
-log "force complete."
+log "set kv complete."

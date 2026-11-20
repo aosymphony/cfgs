@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# history.sh — standalone shell form of ../../../specs/run/wf/atomic/history.yaml.
-# The changes of the settings: who set, reset or forced which, where,
-# when, and from what to what
+# reset key.sh — standalone shell form of ../../../specs/run/wf/atomic/reset.key.yaml.
+# Reset to inherited: the value stored at that layer is removed (an
+# estate key-value: back to its default). `--group <SETTINGS_GROUP>`
+# resets every key-value of the group at that layer
 # 1 step(s).
 # Optional (--flag, or environment variable): --workflow, --workload,
-# --json, --since, --key, --time-limit, --memory-limit
+# --family, --settings-group, --key, --time-limit, --memory-limit
 # Generated from the wfen workflow by ao/gen-wf-scripts.py — edit the yaml.
 
 set -euo pipefail
 
 WORKFLOW="${WORKFLOW:-wfen}"
 WORKLOAD="${WORKLOAD:-wlen}"
-JSON="${JSON:-false}"
-SINCE="${SINCE:-}"
+FAMILY="${FAMILY:-}"
+SETTINGS_GROUP="${SETTINGS_GROUP:-}"
 KEY="${KEY:-}"
 TIME_LIMIT="${TIME_LIMIT:-}"
 MEMORY_LIMIT="${MEMORY_LIMIT:-}"
@@ -21,8 +22,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --workflow) WORKFLOW="$2"; shift 2 ;;
     --workload) WORKLOAD="$2"; shift 2 ;;
-    --json) JSON="$2"; shift 2 ;;
-    --since) SINCE="$2"; shift 2 ;;
+    --family) FAMILY="$2"; shift 2 ;;
+    --settings-group) SETTINGS_GROUP="$2"; shift 2 ;;
     --key) KEY="$2"; shift 2 ;;
     --time-limit) TIME_LIMIT="$2"; shift 2 ;;
     --memory-limit) MEMORY_LIMIT="$2"; shift 2 ;;
@@ -33,7 +34,7 @@ done
 
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
-log "Step 1/1: history"
-${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs history "${KEY}" --json "${JSON}" --since "${SINCE}"
+log "Step 1/1: key"
+${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs reset key "${KEY}" --family "${FAMILY}" --group "${SETTINGS_GROUP}"
 
-log "history complete."
+log "reset key complete."

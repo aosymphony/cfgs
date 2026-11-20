@@ -1,23 +1,21 @@
 #!/usr/bin/env bash
-# list.sh — standalone shell form of ../../../specs/run/wf/atomic/list.yaml.
-# List the settings by group with their values in force and where each
-# comes from
+# get key.sh — standalone shell form of ../../../specs/run/wf/atomic/get.key.yaml.
+# Show the value of one key-value in force and where it comes from
 # 1 step(s).
+# Required (export as environment variables): SETTING
 # Optional (--flag, or environment variable): --workflow, --workload,
-# --family, --run-family, --settings-group, --json, --scope,
-# --catalogue, --time-limit, --memory-limit
+# --family, --run-family, --json, --time-limit, --memory-limit
 # Generated from the wfen workflow by ao/gen-wf-scripts.py — edit the yaml.
 
 set -euo pipefail
+
+: "${SETTING:?required — set the SETTING environment variable}"
 
 WORKFLOW="${WORKFLOW:-wfen}"
 WORKLOAD="${WORKLOAD:-wlen}"
 FAMILY="${FAMILY:-}"
 RUN_FAMILY="${RUN_FAMILY:-}"
-SETTINGS_GROUP="${SETTINGS_GROUP:-}"
 JSON="${JSON:-false}"
-SCOPE="${SCOPE:-}"
-CATALOGUE="${CATALOGUE:-}"
 TIME_LIMIT="${TIME_LIMIT:-}"
 MEMORY_LIMIT="${MEMORY_LIMIT:-}"
 
@@ -27,10 +25,7 @@ while [ $# -gt 0 ]; do
     --workload) WORKLOAD="$2"; shift 2 ;;
     --family) FAMILY="$2"; shift 2 ;;
     --run-family) RUN_FAMILY="$2"; shift 2 ;;
-    --settings-group) SETTINGS_GROUP="$2"; shift 2 ;;
     --json) JSON="$2"; shift 2 ;;
-    --scope) SCOPE="$2"; shift 2 ;;
-    --catalogue) CATALOGUE="$2"; shift 2 ;;
     --time-limit) TIME_LIMIT="$2"; shift 2 ;;
     --memory-limit) MEMORY_LIMIT="$2"; shift 2 ;;
     -h | --help) grep "^# " "$0" | sed "s/^# //"; exit 0 ;;
@@ -40,7 +35,7 @@ done
 
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
-log "Step 1/1: list"
-${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs list "${CATALOGUE}" --family "${FAMILY}" --for "${RUN_FAMILY}" --group "${SETTINGS_GROUP}" --json "${JSON}" --scope "${SCOPE}"
+log "Step 1/1: key"
+${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs get key ${SETTING} --family "${FAMILY}" --for "${RUN_FAMILY}" --json "${JSON}"
 
-log "list complete."
+log "get key complete."

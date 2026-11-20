@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # help.sh — standalone shell form of ../../../specs/run/wf/atomic/help.yaml.
-# Explain the settings, or one family, group or key in full
+# Explain the key-values, or one family, group or key in full
 # 1 step(s).
 # Optional (--flag, or environment variable): --workflow, --workload,
 # --topic, --time-limit, --memory-limit

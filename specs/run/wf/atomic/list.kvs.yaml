@@ -2,11 +2,11 @@
 # — do not edit; regenerate. An ATOMIC command's card (user-ruled 2026-10-01):
 # one step, the compiled command itself, so it runs under a workflow engine
 # (and a workload engine's resource control) like every other command.
-name: list
+name: list kvs
 kind: atomic
 group: execute
 description: |-
-  List the settings by group with their values in force and where each comes from
+  List the key-values by group with their values in force and where each comes from
 runner: shell
 variables:
   WORKFLOW: 'wfen'  # wfen | queue — the workflow engine that runs this card
@@ -16,11 +16,11 @@ variables:
   SETTINGS_GROUP: ''  # Only one group (`aoex cfgs help` lists them)
   JSON: 'false'  # JSON instead of text — true | false
   SCOPE: ''  # Only one scope: user | instance | estate
-  CATALOGUE: ''  # Only the settings of this family's catalogue
+  CATALOGUE: ''  # Only the key-values of this family's catalogue
   TIME_LIMIT: ''  # the step's time limit (90s, 30m, 2h); empty = none — wlen ends the step at it
   MEMORY_LIMIT: ''  # the step's memory limit (512MiB, 8GiB); empty = none
 tasks:
-- name: list
+- name: kvs
   command: >-
-    aoex cfgs list "${CATALOGUE}" --family "${FAMILY}" --for "${RUN_FAMILY}" --group "${SETTINGS_GROUP}" --json "${JSON}" --scope "${SCOPE}"
+    aoex cfgs list kvs "${CATALOGUE}" --family "${FAMILY}" --for "${RUN_FAMILY}" --group "${SETTINGS_GROUP}" --json "${JSON}" --scope "${SCOPE}"
   constraints: {time: '${TIME_LIMIT}', memory: '${MEMORY_LIMIT}'}
