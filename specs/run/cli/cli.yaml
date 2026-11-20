@@ -91,6 +91,38 @@ commands:
           type: string
           required: true
           repeatable: true
+      policy:
+        about: Show the stored policies, or one of them by name
+        about_long: |-
+          Show the stored policies, or one of them by name.
+
+          Show the stored policies — every one (name, command, version,
+          the parameters it sets), or one with --name (`name`, or
+          `name@version` for a kept version). None stored is an error.
+        parameters:
+          command:
+            help: |-
+              One command's policies (a policy is keyed by command and
+              name): with --name the one policy, alone every policy of
+              the command
+            type: string
+            value: COMMAND
+          json:
+            help: |-
+              Machine-readable: one JSON object (`{family, policies:
+              […]}`)
+            value: JSON
+            possible_values:
+            - 'true'
+            - 'false'
+          name:
+            help: |-
+              One policy: `name`, or `name@version` for a kept version
+              (none = every stored policy; without --command every
+              command's of that name — `--name default` shows every
+              command's default policy, each named like its command)
+            type: string
+            value: NAME
   help:
     about: Explain the key-values, or one family, group or key in full
     about_long: |-
@@ -197,113 +229,6 @@ commands:
           help: |-
             Only the key-values of this family's catalogue
           type: string
-  policy:
-    about: |-
-      Set a parameter policy (one command's parameters with their
-      values), or get the stored ones
-    compiled: true
-    commands:
-      get:
-        about: Show the stored policies, or one of them by name
-        about_long: |-
-          Show the stored policies, or one of them by name.
-
-          Show the stored policies — every one (name, command, version,
-          the parameters it sets), or one with --name (`name`, or
-          `name@version` for a kept version). None stored is an error.
-        parameters:
-          command:
-            help: |-
-              One command's policies (a policy is keyed by command and
-              name): with --name the one policy, alone every policy of
-              the command
-            type: string
-            value: COMMAND
-          json:
-            help: |-
-              Machine-readable: one JSON object (`{family, policies:
-              […]}`)
-            value: JSON
-            possible_values:
-            - 'true'
-            - 'false'
-          name:
-            help: |-
-              One policy: `name`, or `name@version` for a kept version
-              (none = every stored policy; without --command every
-              command's of that name — `--name default` shows every
-              command's default policy, each named like its command)
-            type: string
-            value: NAME
-      set:
-        about: Set a parameter policy as its next version
-        about_long: |-
-          Set a parameter policy as its next version.
-
-          Set a parameter policy — its next version: the command
-          (--command) and every parameter of it given a value; a parameter
-          left out or given empty is not stored. `--help` lists every
-          parameter a policy of each command may hold.
-        parameters:
-          command:
-            help: |-
-              The command whose parameters the policy holds — the
-              parameters after it are that command's own flags (listed
-              below per command)
-            type: enum
-            value: COMMAND
-            required: true
-            possible_values:
-            - list
-            - get
-            - set
-            - reset
-            - force
-          description:
-            help: |-
-              What the policy is for — kept with it, shown by
-              `policy get`
-            type: string
-            value: DESCRIPTION
-          dry-run:
-            help: |-
-              true = a DRY RUN: the policy checked as a set checks it,
-              the version it would write and every parameter it would
-              change reported — nothing written (`--dry-run`,
-              `--dry-run true|false`)
-            type: enum
-            value: DRY_RUN
-            default: 'false'
-            possible_values:
-            - 'true'
-            - 'false'
-          name:
-            help: |-
-              The policy's name (the next version is written; a set
-              replaces it). The command's own name (`pack`, `restore
-              drill`) is its default policy — changed, never
-              replaced: the parameters given are merged into it
-              (`--<param> ""` takes one back to its built-in default);
-              `default` is an alias of it. `none` is reserved
-              (`--policy none` uses no stored policy)
-            type: string
-            value: NAME
-            required: true
-        by_command:
-          force:
-            about: 'Force a global value: key — one key, or a whole group'
-          get:
-            about: |-
-              Show: key — one key's value in force and where it comes from
-          list:
-            about: |-
-              List: kvs — every key with its value in force, by group;
-              changes — who changed which
-          reset:
-            about: |-
-              Reset to inherited: key — one key, or every key of a group
-          set:
-            about: 'Change: kv — one key-value where it lives'
   reset:
     about: 'Reset to inherited: key — one key, or every key of a group'
     compiled: true
@@ -360,3 +285,108 @@ commands:
         - name: value
           type: string
           required: true
+      policy:
+        about: Set a parameter policy as its next version
+        about_long: |-
+          Set a parameter policy as its next version.
+
+          Set a parameter policy — its next version: the command
+          (--command) and every parameter of it given a value; a parameter
+          left out or given empty is not stored. `--help` lists every
+          parameter a policy of each command may hold.
+        parameters:
+          command:
+            help: |-
+              The command whose parameters the policy holds — the
+              parameters after it are that command's own flags (listed
+              below per command)
+            type: enum
+            value: COMMAND
+            required: true
+            possible_values:
+            - list changes
+            - list kvs
+            - get key
+            - set kv
+            - reset key
+            - force key
+          description:
+            help: |-
+              What the policy is for — kept with it, shown by `get
+              policy`
+            type: string
+            value: DESCRIPTION
+          dry-run:
+            help: |-
+              true = a DRY RUN: the policy checked as a set checks it,
+              the version it would write and every parameter it would
+              change reported — nothing written (`--dry-run`,
+              `--dry-run true|false`)
+            type: enum
+            value: DRY_RUN
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
+          name:
+            help: |-
+              The policy's name (the next version is written; a set
+              replaces it). The command's own name (`pack`, `restore
+              drill`) is its default policy — changed, never
+              replaced: the parameters given are merged into it
+              (`--<param> ""` takes one back to its built-in default);
+              `default` is an alias of it. `none` is reserved
+              (`--policy none` uses no stored policy)
+            type: string
+            value: NAME
+            required: true
+        by_command:
+          force key:
+            about: |-
+              FORCE a global value over every family and account — one
+              key-value or a whole group; `--clear` lifts it. Needs
+              `configure` on ao
+            parameters:
+            - clear
+          get key:
+            about: |-
+              Show the value of one key-value in force and where it comes from
+            parameters:
+            - family
+            - for
+            - json
+          get policy:
+            about: Show the stored policies, or one of them by name
+            parameters:
+            - json
+          list changes:
+            about: |-
+              The changes of the key-values: who set, reset or forced which,
+              where, when, and from what to what
+            parameters:
+            - json
+            - since
+          list kvs:
+            about: |-
+              List the key-values by group with their values in force and
+              where each comes from
+            parameters:
+            - family
+            - for
+            - group
+            - json
+          reset key:
+            about: |-
+              Reset to inherited: the value stored at that layer is removed
+              (an estate key-value: back to its default). `--group
+              <SETTINGS_GROUP>` resets every key-value of the group at that
+              layer
+            parameters:
+            - family
+            - group
+          set kv:
+            about: Change one key-value where it lives
+            parameters:
+            - family
+          set policy:
+            about: Set a parameter policy as its next version
