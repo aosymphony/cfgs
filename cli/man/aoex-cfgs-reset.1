@@ -2,21 +2,19 @@
 .el .ds Aq '
 .TH aoex-cfgs-reset 1  "aoex-cfgs-reset " 
 .SH NAME
-aoex\-cfgs\-reset \- Reset to inherited: the value stored at that layer is removed (an estate setting: back to its default). `\-\-group <SETTINGS_GROUP>` resets every setting of the group at that layer
+aoex\-cfgs\-reset \- Reset to inherited: key — one key, or every key of a group
 .SH SYNOPSIS
-\fBaoex\-cfgs\-reset\fR [\fB\-\-group\fR] [\fB\-\-family\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIKEY\fR] 
+\fBaoex\-cfgs\-reset\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-Reset to inherited: the value stored at that layer is removed (an estate setting: back to its default). `\-\-group <SETTINGS_GROUP>` resets every setting of the group at that layer
+Reset to inherited: key — one key, or every key of a group
 .SH OPTIONS
-.TP
-\fB\-\-group\fR \fI<SETTINGS_GROUP>\fR
-Every setting of this group
-.TP
-\fB\-\-family\fR \fI<FAMILY>\fR
-The family whose value is removed (ao = global)
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help
+.SH SUBCOMMANDS
 .TP
-[\fIKEY\fR]
-The setting (or name \-\-group)
+aoex\-cfgs\-reset\-key(1)
+Reset to inherited: the value stored at that layer is removed (an estate key\-value: back to its default). `\-\-group <SETTINGS_GROUP>` resets every key\-value of the group at that layer
+.TP
+aoex\-cfgs\-reset\-help(1)
+Print this message or the help of the given subcommand(s)

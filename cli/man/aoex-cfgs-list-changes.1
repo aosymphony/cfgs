@@ -1,0 +1,24 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH aoex-cfgs-list-changes 1  "aoex-cfgs-list-changes " 
+.SH NAME
+aoex\-cfgs\-list\-changes \- The changes of the key\-values: who set, reset or forced which, where, when, and from what to what
+.SH SYNOPSIS
+\fBaoex\-cfgs\-list\-changes\fR [\fB\-\-since\fR] [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIKEY\fR] 
+.SH DESCRIPTION
+The changes of the key\-values: who set, reset or forced which, where, when, and from what to what.
+.PP
+The audit of every change made through cfgs (`set kv`, `reset key`, `force key`): `$AO_DATA/state/cfgs/audit.jsonl`, one hash\-chained line per change. With a key (or a group), its changes only; `\-\-since` a date or a time (RFC 3339, `2026\-11\-01`). The chain is checked: a removed or edited line is reported (exit 1).
+.SH OPTIONS
+.TP
+\fB\-\-since\fR \fI<SINCE>\fR
+From this date or time on (RFC 3339 prefix, `2026\-11\-01`)
+.TP
+\fB\-\-json\fR
+As JSON
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)
+.TP
+[\fIKEY\fR]
+A key or a group\*(Aqs id; empty: every change

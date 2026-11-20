@@ -1,0 +1,36 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH aoex-cfgs-list-kvs 1  "aoex-cfgs-list-kvs " 
+.SH NAME
+aoex\-cfgs\-list\-kvs \- List the key\-values by group with their values in force and where each comes from
+.SH SYNOPSIS
+\fBaoex\-cfgs\-list\-kvs\fR [\fB\-\-family\fR] [\fB\-\-group\fR] [\fB\-\-scope\fR] [\fB\-\-for\fR] [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fICATALOGUE\fR] 
+.SH DESCRIPTION
+List the key\-values by group with their values in force and where each comes from.
+.PP
+The key\-values by group, with their values in force and where each comes from (global · <product> · own · forced · account).
+.SH OPTIONS
+.TP
+\fB\-\-family\fR \fI<FAMILY>\fR
+The Configuration of this family: every value as it holds for it (its own, inherited from global, or forced). Without it the global Configuration (family ao)
+.TP
+\fB\-\-group\fR \fI<SETTINGS_GROUP>\fR
+Only one group (`aoex cfgs help` lists them)
+.TP
+\fB\-\-scope\fR \fI<SCOPE>\fR
+Only one scope: user | instance | estate
+.TP
+\fB\-\-for\fR \fI<RUN_FAMILY>\fR
+The family whose command is running — its values are the defaults it gives the families it runs (default: AO_RUN_FAMILY)
+.RS
+May also be specified with the \fBAO_RUN_FAMILY\fR environment variable. 
+.RE
+.TP
+\fB\-\-json\fR
+JSON instead of text
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)
+.TP
+[\fICATALOGUE\fR]
+Only the key\-values of this family\*(Aqs catalogue

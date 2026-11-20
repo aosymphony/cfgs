@@ -2,23 +2,19 @@
 .el .ds Aq '
 .TH aoex-cfgs-set 1  "aoex-cfgs-set " 
 .SH NAME
-aoex\-cfgs\-set \- Change one setting where it lives
+aoex\-cfgs\-set \- Change: kv — one key\-value where it lives
 .SH SYNOPSIS
-\fBaoex\-cfgs\-set\fR [\fB\-\-family\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIKEY\fR> <\fIVALUE\fR> 
+\fBaoex\-cfgs\-set\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-Change one setting where it lives.
-.PP
-A layered setting: without \-\-family your account\*(Aqs own value (a per\-account setting) or the GLOBAL value (family ao); with \-\-family F that family\*(Aqs override (`\-\-family ao` is the global one). A setting forced by global is refused below it. An estate setting goes into its environment file, and the command names the service that must restart; a GUI daemon\*(Aqs switch to its daemon.
+Change: kv — one key\-value where it lives
 .SH OPTIONS
 .TP
-\fB\-\-family\fR \fI<FAMILY>\fR
-The family whose value is written (its override; ao = global)
-.TP
 \fB\-h\fR, \fB\-\-help\fR
-Print help (see a summary with \*(Aq\-h\*(Aq)
+Print help
+.SH SUBCOMMANDS
 .TP
-<\fIKEY\fR>
-
+aoex\-cfgs\-set\-kv(1)
+Change one key\-value where it lives
 .TP
-<\fIVALUE\fR>
-
+aoex\-cfgs\-set\-help(1)
+Print this message or the help of the given subcommand(s)

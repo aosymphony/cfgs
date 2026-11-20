@@ -2,13 +2,13 @@
 .el .ds Aq '
 .TH aoex-cfgs 1  "aoex-cfgs 1.0.0" 
 .SH NAME
-aoex\-cfgs \- Every family\*(Aqs settings: what each one does, its value, and changing it
+aoex\-cfgs \- Every family\*(Aqs key\-values: what each one does, its value, and changing it
 .SH SYNOPSIS
 \fBaoex cfgs\fR [\fB\-\-catalogue\-root\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-Every family\*(Aqs settings: what each one does, its value, and changing it.
+Every family\*(Aqs key\-values: what each one does, its value, and changing it.
 .PP
-A setting is named `<family>.<section>.<name>` (fgui.tables.max\-length, wfen.engine.service\-account). `aoex cfgs help` explains every one; `aoex cfgs help <family|section|key>` one part in full.
+A key\-value is named `<family>.<section>.<name>` (fgui.tables.max\-length, wfen.engine.service\-account). `aoex cfgs help` explains every one; `aoex cfgs help <family|section|key>` one part in full.
 .SH OPTIONS
 .TP
 \fB\-\-catalogue\-root\fR \fI<DIR>\fR
@@ -25,25 +25,22 @@ Print version
 .SH SUBCOMMANDS
 .TP
 aoex\-cfgs\-help(1)
-Explain the settings, or one family, group or key in full
+Explain the key\-values, or one family, group or key in full
 .TP
 aoex\-cfgs\-list(1)
-List the settings by group with their values in force and where each comes from
+List: kvs — every key with its value in force, by group; changes — who changed which
 .TP
 aoex\-cfgs\-get(1)
-Show the value of one setting in force and where it comes from
+Show: key — one key\*(Aqs value in force and where it comes from
 .TP
 aoex\-cfgs\-set(1)
-Change one setting where it lives
+Change: kv — one key\-value where it lives
 .TP
 aoex\-cfgs\-reset(1)
-Reset to inherited: the value stored at that layer is removed (an estate setting: back to its default). `\-\-group <SETTINGS_GROUP>` resets every setting of the group at that layer
+Reset to inherited: key — one key, or every key of a group
 .TP
 aoex\-cfgs\-force(1)
-FORCE a global value over every family and account — one setting or a whole group; `\-\-clear` lifts it. Needs `configure` on ao
-.TP
-aoex\-cfgs\-history(1)
-The changes of the settings: who set, reset or forced which, where, when, and from what to what
+Force a global value: key — one key, or a whole group
 .TP
 aoex\-cfgs\-policy(1)
 Set a parameter policy (one command\*(Aqs parameters with their values), or get the stored ones

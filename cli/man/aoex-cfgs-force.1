@@ -2,18 +2,19 @@
 .el .ds Aq '
 .TH aoex-cfgs-force 1  "aoex-cfgs-force " 
 .SH NAME
-aoex\-cfgs\-force \- FORCE a global value over every family and account — one setting or a whole group; `\-\-clear` lifts it. Needs `configure` on ao
+aoex\-cfgs\-force \- Force a global value: key — one key, or a whole group
 .SH SYNOPSIS
-\fBaoex\-cfgs\-force\fR [\fB\-\-clear\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIITEM\fR> 
+\fBaoex\-cfgs\-force\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-FORCE a global value over every family and account — one setting or a whole group; `\-\-clear` lifts it. Needs `configure` on ao
+Force a global value: key — one key, or a whole group
 .SH OPTIONS
-.TP
-\fB\-\-clear\fR
-Lift the force
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help
+.SH SUBCOMMANDS
 .TP
-<\fIITEM\fR>
-A setting\*(Aqs key or a group\*(Aqs id
+aoex\-cfgs\-force\-key(1)
+FORCE a global value over every family and account — one key\-value or a whole group; `\-\-clear` lifts it. Needs `configure` on ao
+.TP
+aoex\-cfgs\-force\-help(1)
+Print this message or the help of the given subcommand(s)

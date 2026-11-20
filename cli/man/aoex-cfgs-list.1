@@ -2,35 +2,22 @@
 .el .ds Aq '
 .TH aoex-cfgs-list 1  "aoex-cfgs-list " 
 .SH NAME
-aoex\-cfgs\-list \- List the settings by group with their values in force and where each comes from
+aoex\-cfgs\-list \- List: kvs — every key with its value in force, by group; changes — who changed which
 .SH SYNOPSIS
-\fBaoex\-cfgs\-list\fR [\fB\-\-family\fR] [\fB\-\-group\fR] [\fB\-\-scope\fR] [\fB\-\-for\fR] [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fICATALOGUE\fR] 
+\fBaoex\-cfgs\-list\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-List the settings by group with their values in force and where each comes from.
-.PP
-The settings by group, with their values in force and where each comes from (global · <product> · own · forced · account).
+List: kvs — every key with its value in force, by group; changes — who changed which
 .SH OPTIONS
 .TP
-\fB\-\-family\fR \fI<FAMILY>\fR
-The Configuration of this family: every value as it holds for it (its own, inherited from global, or forced). Without it the global Configuration (family ao)
-.TP
-\fB\-\-group\fR \fI<SETTINGS_GROUP>\fR
-Only one group (`aoex cfgs help` lists them)
-.TP
-\fB\-\-scope\fR \fI<SCOPE>\fR
-Only one scope: user | instance | estate
-.TP
-\fB\-\-for\fR \fI<RUN_FAMILY>\fR
-The family whose command is running — its values are the defaults it gives the families it runs (default: AO_RUN_FAMILY)
-.RS
-May also be specified with the \fBAO_RUN_FAMILY\fR environment variable. 
-.RE
-.TP
-\fB\-\-json\fR
-JSON instead of text
-.TP
 \fB\-h\fR, \fB\-\-help\fR
-Print help (see a summary with \*(Aq\-h\*(Aq)
+Print help
+.SH SUBCOMMANDS
 .TP
-[\fICATALOGUE\fR]
-Only the settings of this family\*(Aqs catalogue
+aoex\-cfgs\-list\-changes(1)
+The changes of the key\-values: who set, reset or forced which, where, when, and from what to what
+.TP
+aoex\-cfgs\-list\-kvs(1)
+List the key\-values by group with their values in force and where each comes from
+.TP
+aoex\-cfgs\-list\-help(1)
+Print this message or the help of the given subcommand(s)

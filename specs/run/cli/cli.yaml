@@ -7,13 +7,13 @@
 family: cfgs
 binary: aoex-cfgs
 about: |-
-  Every family's settings: what each one does, its value, and
+  Every family's key-values: what each one does, its value, and
   changing it
 about_long: |-
-  Every family's settings: what each one does, its value, and
+  Every family's key-values: what each one does, its value, and
   changing it.
 
-  A setting is named `<family>.<section>.<name>`
+  A key-value is named `<family>.<section>.<name>`
   (fgui.tables.max-length, wfen.engine.service-account). `aoex
   cfgs help` explains every one; `aoex cfgs help
   <family|section|key>` one part in full.
@@ -29,155 +29,174 @@ parameters:
     global: true
 commands:
   force:
-    about: |-
-      FORCE a global value over every family and account — one
-      setting or a whole group; `--clear` lifts it. Needs `configure`
-      on ao
-    parameters:
-      clear:
-        help: |-
-          Lift the force
-        value: CLEAR
-        possible_values:
-        - 'true'
-        - 'false'
-    positionals:
-    - name: item
-      help: |-
-        A setting's key or a group's id
-      type: string
-      required: true
+    about: 'Force a global value: key — one key, or a whole group'
+    compiled: true
+    commands:
+      key:
+        about: |-
+          FORCE a global value over every family and account — one
+          key-value or a whole group; `--clear` lifts it. Needs
+          `configure` on ao
+        parameters:
+          clear:
+            help: |-
+              Lift the force
+            value: CLEAR
+            possible_values:
+            - 'true'
+            - 'false'
+        positionals:
+        - name: item
+          help: |-
+            A key-value's key or a group's id
+          type: string
+          required: true
   get:
-    about: Show the value of one setting in force and where it comes from
-    about_long: |-
-      Show the value of one setting in force and where it comes from.
+    about: 'Show: key — one key''s value in force and where it comes from'
+    compiled: true
+    commands:
+      key:
+        about: Show the value of one key-value in force and where it comes from
+        about_long: |-
+          Show the value of one key-value in force and where it comes
+          from.
 
-      One setting's value in force for a family, where it comes from
-      and every layer behind it: `get <key>` (the global one) or `get
-      <family> <key>`.
-    parameters:
-      family:
-        help: |-
-          The family (as the first argument)
-        type: string
-        value: FAMILY
-      for:
-        help: |-
-          The family whose command is running (default:
-          AO_RUN_FAMILY)
-        type: string
-        value: RUN_FAMILY
-        env: AO_RUN_FAMILY
-      json:
-        help: |-
-          JSON instead of text
-        value: JSON
-        possible_values:
-        - 'true'
-        - 'false'
-    positionals:
-    - name: setting
-      help: |-
-        `<key>`, or `<family> <key>`
-      type: string
-      required: true
-      repeatable: true
+          One key-value's value in force for a family, where it comes from
+          and every layer behind it: `get key <key>` (the global one) or
+          `get key <family> <key>`.
+        parameters:
+          family:
+            help: |-
+              The family (as the first argument)
+            type: string
+            value: FAMILY
+          for:
+            help: |-
+              The family whose command is running (default:
+              AO_RUN_FAMILY)
+            type: string
+            value: RUN_FAMILY
+            env: AO_RUN_FAMILY
+          json:
+            help: |-
+              JSON instead of text
+            value: JSON
+            possible_values:
+            - 'true'
+            - 'false'
+        positionals:
+        - name: setting
+          help: |-
+            `<key>`, or `<family> <key>`
+          type: string
+          required: true
+          repeatable: true
   help:
-    about: Explain the settings, or one family, group or key in full
+    about: Explain the key-values, or one family, group or key in full
     about_long: |-
-      Explain the settings, or one family, group or key in full.
+      Explain the key-values, or one family, group or key in full.
 
-      Explain the settings: with no topic the command, the scopes, the
-      layers, the stores, the permissions and every family's settings
-      by group; with a family, a group or a key, that part in full —
-      values with their meanings, default, where it is stored, who may
-      change it, when a change counts, examples and the current value.
+      Explain the key-values: with no topic the command, the scopes,
+      the layers, the stores, the permissions and every family's
+      key-values by group; with a family, a group or a key, that part
+      in full — values with their meanings, default, where it is
+      stored, who may change it, when a change counts, examples and
+      the current value.
     positionals:
     - name: topic
       help: |-
         A family (`fgui`), a group (`tables`), a family's group
-        (`fgui.tables`) or a setting (`fgui.tables.max-length`)
-      type: string
-  history:
-    about: |-
-      The changes of the settings: who set, reset or forced which,
-      where, when, and from what to what
-    about_long: |-
-      The changes of the settings: who set, reset or forced which,
-      where, when, and from what to what.
-
-      The audit of every change made through cfgs (`set`, `reset`,
-      `force`): `$AO_DATA/state/cfgs/audit.jsonl`, one hash-chained
-      line per change. With a key (or a group), its changes only;
-      `--since` a date or a time (RFC 3339, `2026-11-01`). The chain
-      is checked: a removed or edited line is reported (exit 1).
-    parameters:
-      json:
-        help: |-
-          As JSON
-        value: JSON
-        possible_values:
-        - 'true'
-        - 'false'
-      since:
-        help: |-
-          From this date or time on (RFC 3339 prefix,
-          `2026-11-01`)
-        type: string
-        value: SINCE
-    positionals:
-    - name: key
-      help: |-
-        A setting's key or a group's id; empty: every change
+        (`fgui.tables`) or a key-value
+        (`fgui.tables.max-length`)
       type: string
   list:
     about: |-
-      List the settings by group with their values in force and where
-      each comes from
-    about_long: |-
-      List the settings by group with their values in force and where
-      each comes from.
+      List: kvs — every key with its value in force, by group;
+      changes — who changed which
+    compiled: true
+    commands:
+      changes:
+        about: |-
+          The changes of the key-values: who set, reset or forced which,
+          where, when, and from what to what
+        about_long: |-
+          The changes of the key-values: who set, reset or forced which,
+          where, when, and from what to what.
 
-      The settings by group, with their values in force and where each
-      comes from (global · <product> · own · forced · account).
-    parameters:
-      family:
-        help: |-
-          The Configuration of this family: every value as it
-          holds for it (its own, inherited from global, or
-          forced). Without it the global Configuration (family ao)
-        type: string
-        value: FAMILY
-      for:
-        help: |-
-          The family whose command is running — its values are
-          the defaults it gives the families it runs (default:
-          AO_RUN_FAMILY)
-        type: string
-        value: RUN_FAMILY
-        env: AO_RUN_FAMILY
-      group:
-        help: |-
-          Only one group (`aoex cfgs help` lists them)
-        type: string
-        value: SETTINGS_GROUP
-      json:
-        help: |-
-          JSON instead of text
-        value: JSON
-        possible_values:
-        - 'true'
-        - 'false'
-      scope:
-        help: |-
-          Only one scope: user | instance | estate
-        type: string
-        value: SCOPE
-    positionals:
-    - name: catalogue
-      help: |-
-        Only the settings of this family's catalogue
-      type: string
+          The audit of every change made through cfgs (`set kv`, `reset
+          key`, `force key`): `$AO_DATA/state/cfgs/audit.jsonl`, one
+          hash-chained line per change. With a key (or a group), its
+          changes only; `--since` a date or a time (RFC 3339,
+          `2026-11-01`). The chain is checked: a removed or edited line is
+          reported (exit 1).
+        parameters:
+          json:
+            help: |-
+              As JSON
+            value: JSON
+            possible_values:
+            - 'true'
+            - 'false'
+          since:
+            help: |-
+              From this date or time on (RFC 3339 prefix,
+              `2026-11-01`)
+            type: string
+            value: SINCE
+        positionals:
+        - name: key
+          help: |-
+            A key or a group's id; empty: every change
+          type: string
+      kvs:
+        about: |-
+          List the key-values by group with their values in force and
+          where each comes from
+        about_long: |-
+          List the key-values by group with their values in force and
+          where each comes from.
+
+          The key-values by group, with their values in force and where
+          each comes from (global · <product> · own · forced ·
+          account).
+        parameters:
+          family:
+            help: |-
+              The Configuration of this family: every value as it
+              holds for it (its own, inherited from global, or
+              forced). Without it the global Configuration (family ao)
+            type: string
+            value: FAMILY
+          for:
+            help: |-
+              The family whose command is running — its values are
+              the defaults it gives the families it runs (default:
+              AO_RUN_FAMILY)
+            type: string
+            value: RUN_FAMILY
+            env: AO_RUN_FAMILY
+          group:
+            help: |-
+              Only one group (`aoex cfgs help` lists them)
+            type: string
+            value: SETTINGS_GROUP
+          json:
+            help: |-
+              JSON instead of text
+            value: JSON
+            possible_values:
+            - 'true'
+            - 'false'
+          scope:
+            help: |-
+              Only one scope: user | instance | estate
+            type: string
+            value: SCOPE
+        positionals:
+        - name: catalogue
+          help: |-
+            Only the key-values of this family's catalogue
+          type: string
   policy:
     about: |-
       Set a parameter policy (one command's parameters with their
@@ -240,7 +259,6 @@ commands:
             - set
             - reset
             - force
-            - history
           description:
             help: |-
               What the policy is for — kept with it, shown by
@@ -273,93 +291,72 @@ commands:
             required: true
         by_command:
           force:
-            about: |-
-              FORCE a global value over every family and account — one
-              setting or a whole group; `--clear` lifts it. Needs `configure`
-              on ao
-            parameters:
-            - clear
+            about: 'Force a global value: key — one key, or a whole group'
           get:
             about: |-
-              Show the value of one setting in force and where it comes from
-            parameters:
-            - family
-            - for
-            - json
-          history:
-            about: |-
-              The changes of the settings: who set, reset or forced which,
-              where, when, and from what to what
-            parameters:
-            - json
-            - since
+              Show: key — one key's value in force and where it comes from
           list:
             about: |-
-              List the settings by group with their values in force and where
-              each comes from
-            parameters:
-            - family
-            - for
-            - group
-            - json
+              List: kvs — every key with its value in force, by group;
+              changes — who changed which
           reset:
             about: |-
-              Reset to inherited: the value stored at that layer is removed
-              (an estate setting: back to its default). `--group
-              <SETTINGS_GROUP>` resets every setting of the group at that
-              layer
-            parameters:
-            - family
-            - group
+              Reset to inherited: key — one key, or every key of a group
           set:
-            about: Change one setting where it lives
-            parameters:
-            - family
+            about: 'Change: kv — one key-value where it lives'
   reset:
-    about: |-
-      Reset to inherited: the value stored at that layer is removed
-      (an estate setting: back to its default). `--group
-      <SETTINGS_GROUP>` resets every setting of the group at that
-      layer
-    parameters:
-      family:
-        help: |-
-          The family whose value is removed (ao = global)
-        type: string
-        value: FAMILY
-      group:
-        help: |-
-          Every setting of this group
-        type: string
-        value: SETTINGS_GROUP
-    positionals:
-    - name: key
-      help: |-
-        The setting (or name --group)
-      type: string
+    about: 'Reset to inherited: key — one key, or every key of a group'
+    compiled: true
+    commands:
+      key:
+        about: |-
+          Reset to inherited: the value stored at that layer is removed
+          (an estate key-value: back to its default). `--group
+          <SETTINGS_GROUP>` resets every key-value of the group at that
+          layer
+        parameters:
+          family:
+            help: |-
+              The family whose value is removed (ao = global)
+            type: string
+            value: FAMILY
+          group:
+            help: |-
+              Every key-value of this group
+            type: string
+            value: SETTINGS_GROUP
+        positionals:
+        - name: key
+          help: |-
+            The key-value (or name --group)
+          type: string
   set:
-    about: Change one setting where it lives
-    about_long: |-
-      Change one setting where it lives.
+    about: 'Change: kv — one key-value where it lives'
+    compiled: true
+    commands:
+      kv:
+        about: Change one key-value where it lives
+        about_long: |-
+          Change one key-value where it lives.
 
-      A layered setting: without --family your account's own value (a
-      per-account setting) or the GLOBAL value (family ao); with
-      --family F that family's override (`--family ao` is the global
-      one). A setting forced by global is refused below it. An estate
-      setting goes into its environment file, and the command names
-      the service that must restart; a GUI daemon's switch to its
-      daemon.
-    parameters:
-      family:
-        help: |-
-          The family whose value is written (its override; ao =
-          global)
-        type: string
-        value: FAMILY
-    positionals:
-    - name: key
-      type: string
-      required: true
-    - name: value
-      type: string
-      required: true
+          A layered key-value: without --family your account's own value
+          (a per-account key-value) or the GLOBAL value (family ao); with
+          --family F that family's override (`--family ao` is the global
+          one). A key-value forced by global is refused below it. An
+          estate key-value goes into its environment file, and the command
+          names the service that must restart; a GUI daemon's switch to
+          its daemon.
+        parameters:
+          family:
+            help: |-
+              The family whose value is written (its override; ao =
+              global)
+            type: string
+            value: FAMILY
+        positionals:
+        - name: key
+          type: string
+          required: true
+        - name: value
+          type: string
+          required: true

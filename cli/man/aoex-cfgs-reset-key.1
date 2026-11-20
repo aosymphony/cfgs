@@ -1,0 +1,22 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH aoex-cfgs-reset-key 1  "aoex-cfgs-reset-key " 
+.SH NAME
+aoex\-cfgs\-reset\-key \- Reset to inherited: the value stored at that layer is removed (an estate key\-value: back to its default). `\-\-group <SETTINGS_GROUP>` resets every key\-value of the group at that layer
+.SH SYNOPSIS
+\fBaoex\-cfgs\-reset\-key\fR [\fB\-\-group\fR] [\fB\-\-family\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIKEY\fR] 
+.SH DESCRIPTION
+Reset to inherited: the value stored at that layer is removed (an estate key\-value: back to its default). `\-\-group <SETTINGS_GROUP>` resets every key\-value of the group at that layer
+.SH OPTIONS
+.TP
+\fB\-\-group\fR \fI<SETTINGS_GROUP>\fR
+Every key\-value of this group
+.TP
+\fB\-\-family\fR \fI<FAMILY>\fR
+The family whose value is removed (ao = global)
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+[\fIKEY\fR]
+The key\-value (or name \-\-group)

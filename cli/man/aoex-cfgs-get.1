@@ -2,29 +2,19 @@
 .el .ds Aq '
 .TH aoex-cfgs-get 1  "aoex-cfgs-get " 
 .SH NAME
-aoex\-cfgs\-get \- Show the value of one setting in force and where it comes from
+aoex\-cfgs\-get \- Show: key — one key\*(Aqs value in force and where it comes from
 .SH SYNOPSIS
-\fBaoex\-cfgs\-get\fR [\fB\-\-family\fR] [\fB\-\-for\fR] [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fI[FAMILY] KEY\fR> 
+\fBaoex\-cfgs\-get\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-Show the value of one setting in force and where it comes from.
-.PP
-One setting\*(Aqs value in force for a family, where it comes from and every layer behind it: `get <key>` (the global one) or `get <family> <key>`.
+Show: key — one key\*(Aqs value in force and where it comes from
 .SH OPTIONS
 .TP
-\fB\-\-family\fR \fI<FAMILY>\fR
-The family (as the first argument)
-.TP
-\fB\-\-for\fR \fI<RUN_FAMILY>\fR
-The family whose command is running (default: AO_RUN_FAMILY)
-.RS
-May also be specified with the \fBAO_RUN_FAMILY\fR environment variable. 
-.RE
-.TP
-\fB\-\-json\fR
-JSON instead of text
-.TP
 \fB\-h\fR, \fB\-\-help\fR
-Print help (see a summary with \*(Aq\-h\*(Aq)
+Print help
+.SH SUBCOMMANDS
 .TP
-<\fI[FAMILY] KEY\fR>
-`<key>`, or `<family> <key>`
+aoex\-cfgs\-get\-key(1)
+Show the value of one key\-value in force and where it comes from
+.TP
+aoex\-cfgs\-get\-help(1)
+Print this message or the help of the given subcommand(s)
