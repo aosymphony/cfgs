@@ -192,6 +192,11 @@ enum SetCmd {
         /// The family whose value is written (its override; ao = global).
         #[arg(long)]
         family: Option<String>,
+        /// true = a DRY RUN: the value checked and the change it would make
+        /// reported (where, old → new) — nothing written.
+        #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+              action = clap::ArgAction::Set, default_value_t = false)]
+        dry_run: bool,
     },
 }
 
@@ -211,6 +216,11 @@ enum ResetCmd {
         /// The family whose value is removed (ao = global).
         #[arg(long)]
         family: Option<String>,
+        /// true = a DRY RUN: the value checked and the change it would make
+        /// reported (where, old → new) — nothing written.
+        #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+              action = clap::ArgAction::Set, default_value_t = false)]
+        dry_run: bool,
     },
 }
 
@@ -225,6 +235,11 @@ enum ForceCmd {
         /// Lift the force.
         #[arg(long)]
         clear: bool,
+        /// true = a DRY RUN: the value checked and the change it would make
+        /// reported (where, old → new) — nothing written.
+        #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+              action = clap::ArgAction::Set, default_value_t = false)]
+        dry_run: bool,
     },
 }
 
@@ -355,7 +370,7 @@ fn run(cli: Cli) -> Result<(), String> {
         eprintln!("aoex cfgs: warning: {p}");
     }
     let deps = deps(&env, cli.catalogue_root.as_deref());
-    let ctx = Ctx { env: &env, cats: &cats, deps: &deps };
+    let ctx = Ctx { env: &env, cats: &cats, deps: &deps, dry: false };
     match cli.command {
         Top::Help { topic } => help(&ctx, topic.as_deref()),
         Top::List { cmd: ListCmd::Kvs { catalogue, family, group, scope, caller, json } } => list(&ctx, catalogue.as_deref(), family.as_deref(), group.as_deref(), scope.as_deref(), caller.as_deref(), json),
@@ -368,10 +383,10 @@ fn run(cli: Cli) -> Result<(), String> {
             };
             get(&ctx, &key, fam.as_deref(), caller.as_deref(), json)
         }
-        Top::Set { cmd: SetCmd::Kv { key, value, family } } => change(&ctx, &key, Some(Value::String(value)), family.as_deref()),
-        Top::Reset { cmd: ResetCmd::Key { key: Some(key), family, .. } } => change(&ctx, &key, None, family.as_deref()),
-        Top::Reset { cmd: ResetCmd::Key { key: None, group, family } } => reset_group(&ctx, group.as_deref().unwrap_or_default(), family.as_deref()),
-        Top::Force { cmd: ForceCmd::Key { item, clear } } => force(&ctx, &item, !clear),
+        Top::Set { cmd: SetCmd::Kv { key, value, family, dry_run } } => change(&Ctx { dry: dry_run, ..ctx }, &key, Some(Value::String(value)), family.as_deref()),
+        Top::Reset { cmd: ResetCmd::Key { key: Some(key), family, dry_run, .. } } => change(&Ctx { dry: dry_run, ..ctx }, &key, None, family.as_deref()),
+        Top::Reset { cmd: ResetCmd::Key { key: None, group, family, dry_run } } => reset_group(&Ctx { dry: dry_run, ..ctx }, group.as_deref().unwrap_or_default(), family.as_deref()),
+        Top::Force { cmd: ForceCmd::Key { item, clear, dry_run } } => force(&Ctx { dry: dry_run, ..ctx }, &item, !clear),
         Top::List { cmd: ListCmd::Changes { key, since, json } } => history(&ctx, key.as_deref(), since.as_deref(), json),
         Top::GenMan { .. } | Top::GenSpecsCli { .. } => unreachable!(),
     }
@@ -382,6 +397,8 @@ struct Ctx<'a> {
     env: &'a Env,
     cats: &'a Catalogues,
     deps: &'a Deps,
+    /// A DRY RUN: every check made, the change reported, nothing written.
+    dry: bool,
 }
 
 /// THE INSTALL CLOSURE (ao-ao specs/deploy/family-deps.yaml): of the fleet
@@ -947,7 +964,7 @@ fn change(ctx: &Ctx, key: &str, value: Option<Value>, family: Option<&str>) -> R
         if family.is_some() {
             return Err(format!("{}: one value for the host (scope host) — it has no family layer; drop --family", s.key));
         }
-        return change_env(env, s, typed);
+        return change_env(env, s, typed, ctx.dry);
     }
     if !daemon_store(&s.store) {
         return Err(format!("{}: it lives in `{}`, a store cfgs does not write — change it the way its family documents", s.key, s.store));
@@ -969,6 +986,10 @@ fn change(ctx: &Ctx, key: &str, value: Option<Value>, family: Option<&str>) -> R
         Some(v) => format!("{} = {}", s.key, shown(v)),
         None => format!("{} reset to its default {}", s.key, shown(&s.default)),
     };
+    if ctx.dry {
+        dry_said(&format!("{what}   ({method} {path} to the GUI daemon(s): {})", targets.join(", ")));
+        return Ok(());
+    }
     let (mut ok, mut refused, mut gone) = (Vec::new(), Vec::new(), Vec::new());
     for f in &targets {
         match d.call(f, method, &path, body.clone()) {
@@ -1066,6 +1087,17 @@ fn change_layered(ctx: &Ctx, s: &Setting, typed: Option<Value>, family: Option<&
         At::Layer(f) => layers::layer_value(data, f, s),
         At::Account(u) => stores::load_prefs(data, u).get(&s.key).cloned(),
     };
+    if ctx.dry {
+        if typed.is_some() {
+            l.refuse_if_forced(s, &at)?;
+        }
+        let new = match &typed {
+            Some(v) => shown(v),
+            None => "(inherited)".into(),
+        };
+        dry_said(&format!("{} {} → {}   ({})", s.key, old.as_ref().map(shown).unwrap_or_else(|| "(not set)".into()), new, layer_words(&at)));
+        return Ok(());
+    }
     l.write(s, &at, typed.as_ref())?;
     match &at {
         At::Layer(f) if f == GLOBAL => audit(env, if typed.is_some() { "set" } else { "reset" }, &s.key, "global", "", old, typed.clone()),
@@ -1103,6 +1135,11 @@ fn reset_group(ctx: &Ctx, group: &str, family: Option<&str>) -> Result<(), Strin
     let l = Layers { ao_data: data, deps: ctx.deps };
     let at = At::Layer(f.to_string());
     let before: Vec<(String, Option<Value>)> = ctx.cats.all().map(|(_, s)| s).filter(|s| s.group == group).map(|s| (s.key.clone(), layers::layer_value(data, f, s))).collect();
+    if ctx.dry {
+        let held: Vec<String> = before.iter().filter(|(_, v)| v.is_some()).map(|(k, v)| format!("{k} {} → (inherited)", v.as_ref().map(shown).unwrap_or_default())).collect();
+        dry_said(&format!("group {group} at {}: {} key-value(s) would be reset{}{}", layer_words(&at), held.len(), if held.is_empty() { "" } else { " — " }, held.join(", ")));
+        return Ok(());
+    }
     let done = l.reset_group(ctx.cats.all().map(|(_, s)| s), group, &at)?;
     for k in &done {
         let old = before.iter().find(|(b, _)| b == k).and_then(|(_, v)| v.clone());
@@ -1137,6 +1174,10 @@ fn force(ctx: &Ctx, item: &str, on: bool) -> Result<(), String> {
         Item::Key(k) => find(ctx.cats, k).map(|s| layers::forced(data, s)).unwrap_or(false),
         Item::Group(_) => false,
     };
+    if ctx.dry {
+        dry_said(&format!("{item}: forced {was} → {on} (global)"));
+        return Ok(());
+    }
     layers::set_forced(data, &it, on)?;
     audit(ctx.env, if on { "force" } else { "unforce" }, item, "global", "", Some(Value::Bool(was)), Some(Value::Bool(on)));
     match (&it, on) {
@@ -1152,7 +1193,13 @@ fn force(ctx: &Ctx, item: &str, on: bool) -> Result<(), String> {
     Ok(())
 }
 
-fn change_env(env: &Env, s: &Setting, typed: Option<Value>) -> Result<(), String> {
+/// THE DRY RUN'S REPORT: what the change would be, on stdout; nothing
+/// written, no audit line.
+fn dry_said(what: &str) {
+    println!("DRY RUN — would change: {what}; nothing changed");
+}
+
+fn change_env(env: &Env, s: &Setting, typed: Option<Value>, dry: bool) -> Result<(), String> {
     let perm = permission_for(s).unwrap_or("configure");
     require_on(env, perm, Some("ao")).map_err(|e| format!("{}: {e}", s.key))?;
     let file = stores::env_file_path(&env.ao_home, s).ok_or_else(|| format!("{}: no file named for store {}", s.key, s.store))?;
@@ -1162,6 +1209,11 @@ fn change_env(env: &Env, s: &Setting, typed: Option<Value>) -> Result<(), String
         None => None,
     };
     let old = stores::env_value(&file, name).map(Value::String);
+    if dry {
+        let new = typed.clone().unwrap_or_else(|| s.default.clone());
+        dry_said(&format!("{} {} → {}   ({name} in {})", s.key, old.as_ref().map(shown).unwrap_or_else(|| "(unset)".into()), shown(&new), file.display()));
+        return Ok(());
+    }
     stores::set_env_value(&file, name, text.as_deref()).map_err(|e| format!("{}: {e}", s.key))?;
     audit(env, if typed.is_some() { "set" } else { "reset" }, &s.key, "host", "", old, typed.clone());
     match &typed {

@@ -4,7 +4,7 @@
 .SH NAME
 aoex\-cfgs\-set\-kv \- Change one key\-value where it lives
 .SH SYNOPSIS
-\fBaoex\-cfgs\-set\-kv\fR [\fB\-\-family\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIKEY\fR> <\fIVALUE\fR> 
+\fBaoex\-cfgs\-set\-kv\fR [\fB\-\-family\fR] [\fB\-\-dry\-run\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIKEY\fR> <\fIVALUE\fR> 
 .SH DESCRIPTION
 Change one key\-value where it lives.
 .PP
@@ -13,6 +13,19 @@ A layered key\-value: without \-\-family your account\*(Aqs own value (a per\-ac
 .TP
 \fB\-\-family\fR \fI<FAMILY>\fR
 The family whose value is written (its override; ao = global)
+.TP
+\fB\-\-dry\-run\fR [\fI<DRY_RUN>\fR] [default: false]
+true = a DRY RUN: the value checked and the change it would make reported (where, old → new) — nothing written
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+true
+.IP \(bu 2
+false
+.RE
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)

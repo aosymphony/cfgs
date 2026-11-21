@@ -375,3 +375,32 @@ fn the_released_forms_are_refused_and_the_other_order_is_the_command() {
     // the help of a verb is no released form
     assert!(e.cfgs(&["get", "--help"]).status.success());
 }
+
+/// THE DRY RUN of set, reset and force: every check made, the change said,
+/// nothing written — no layer file, no env file line, no audit line.
+#[test]
+fn a_dry_run_says_the_change_and_writes_nothing() {
+    let e = estate();
+    let ok = |args: &[&str]| {
+        let o = e.cfgs(args);
+        assert!(o.status.success(), "{args:?}: {}", err(&o));
+        out(&o)
+    };
+    let said = ok(&["set", "kv", "demo.storage.archiver", "tar", "--dry-run"]);
+    assert!(said.starts_with("DRY RUN — would change: demo.storage.archiver (not set) → tar   (global (family ao)"), "{said}");
+    assert!(ok(&["set", "kv", "demo.engine.account", "anna", "--dry-run", "true"]).contains("demo.engine.account (unset) → anna"));
+    assert!(ok(&["force", "key", "demo.storage.archiver", "--dry-run"]).contains("forced false → true"));
+    assert!(ok(&["reset", "key", "--group", "tables", "--family", "pkmg", "--dry-run"]).contains("0 key-value(s) would be reset"));
+    // a refusal is the real run's
+    let o = e.cfgs(&["set", "kv", "demo.engine.mode", "turbo", "--dry-run"]);
+    assert_eq!(o.status.code(), Some(1));
+    // nothing written: no data, ao.env unchanged
+    assert_eq!(std::fs::read_dir(&e.data).unwrap().count(), 0);
+    assert_eq!(std::fs::read_to_string(e.home.join("config/ao.env")).unwrap(), "# the roots\nAO_HOME=/appl/ao\n");
+    // a real value, then its dry reset: it stays
+    ok(&["set", "kv", "demo.storage.archiver", "tar"]);
+    let layer = std::fs::read_to_string(e.data.join("ao/cfgs/layer.json")).unwrap();
+    assert!(ok(&["reset", "key", "demo.storage.archiver", "--dry-run"]).contains("demo.storage.archiver tar → (inherited)"));
+    assert_eq!(std::fs::read_to_string(e.data.join("ao/cfgs/layer.json")).unwrap(), layer);
+    assert!(ok(&["get", "key", "ctnr", "demo.storage.archiver"]).contains("= tar   [global]"));
+}
