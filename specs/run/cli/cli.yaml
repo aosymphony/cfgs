@@ -22,7 +22,8 @@ parameters:
     help: |-
       Read the catalogues of a fleet of checkouts
       (`<dir>/ao-*/specs/ configs/settings.yaml`) instead of
-      the installed families (a development host)
+      the installed families (a development host). Empty = the
+      installed families' catalogues
     type: path
     value: DIR
     env: AO_CFGS_CATALOGUE_ROOT
@@ -78,7 +79,9 @@ commands:
         parameters:
           family:
             help: |-
-              The family (as the first argument)
+              The family (as the first argument). Empty = the family
+              the first argument names, else the global value (family
+              ao)
             type: string
             value: FAMILY
           for:
@@ -207,7 +210,7 @@ commands:
             help: |-
               The Configuration of this family: every value as it
               holds for it (its own, inherited from global, or
-              forced). Without it the global Configuration (family ao)
+              forced). Empty = the global Configuration (family ao)
             type: string
             value: FAMILY
           for:
@@ -264,7 +267,10 @@ commands:
             - 'false'
           family:
             help: |-
-              The family whose value is removed (ao = global)
+              The family whose value is removed (ao = global). Empty =
+              your account's own value (a per-account key-value), else
+              the global value (family ao); a GUI daemon's key-value:
+              every daemon's
             type: string
             value: FAMILY
           group:
@@ -275,7 +281,8 @@ commands:
         positionals:
         - name: key
           help: |-
-            The key-value (or name --group)
+            The key-value (or name --group). Empty = --group names
+            the key-values (one of the two is given)
           type: string
           required_when:
           - group:
@@ -311,7 +318,9 @@ commands:
           family:
             help: |-
               The family whose value is written (its override; ao =
-              global)
+              global). Empty = your account's own value (a per-account
+              key-value), else the global value (family ao); a GUI
+              daemon's key-value: every daemon's
             type: string
             value: FAMILY
         positionals:
