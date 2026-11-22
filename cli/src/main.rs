@@ -336,6 +336,8 @@ fn serve_if_asked() -> Option<ExitCode> {
 
 
 fn main() -> ExitCode {
+    // the release this binary was built from: `--version`, `info`, the GUI
+    command_spec::release_main!();
     if let Some(code) = serve_if_asked() {
         return code;
     }
