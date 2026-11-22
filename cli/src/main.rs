@@ -40,7 +40,7 @@ use serde_json::{json, Value};
 struct Cli {
     /// Read the catalogues of a fleet of checkouts (`<dir>/ao-*/specs/
     /// configs/settings.yaml`) instead of the installed families (a
-    /// development host).
+    /// development host). Empty = the installed families' catalogues.
     #[arg(long, global = true, env = "AO_CFGS_CATALOGUE_ROOT", value_name = "DIR")]
     catalogue_root: Option<PathBuf>,
     #[command(subcommand)]
@@ -131,7 +131,7 @@ enum ListCmd {
         /// Only the key-values of this family's catalogue.
         catalogue: Option<String>,
         /// The Configuration of this family: every value as it holds for
-        /// it (its own, inherited from global, or forced). Without it the
+        /// it (its own, inherited from global, or forced). Empty = the
         /// global Configuration (family ao).
         #[arg(long, value_name = "FAMILY")]
         family: Option<String>,
@@ -163,7 +163,8 @@ enum GetCmd {
         /// `<key>`, or `<family> <key>`.
         #[arg(num_args = 1..=2, required = true, value_name = "[FAMILY] KEY")]
         setting: Vec<String>,
-        /// The family (as the first argument).
+        /// The family (as the first argument). Empty = the family the
+        /// first argument names, else the global value (family ao).
         #[arg(long)]
         family: Option<String>,
         /// The family whose command is running (default: AO_RUN_FAMILY).
@@ -190,6 +191,9 @@ enum SetCmd {
         key: String,
         value: String,
         /// The family whose value is written (its override; ao = global).
+        /// Empty = your account's own value (a per-account key-value), else
+        /// the global value (family ao); a GUI daemon's key-value: every
+        /// daemon's.
         #[arg(long)]
         family: Option<String>,
         /// true = a DRY RUN: the value checked and the change it would make
@@ -207,13 +211,16 @@ enum ResetCmd {
     /// key-value of the group at that layer.
     #[command(name = "key")]
     Key {
-        /// The key-value (or name --group).
+        /// The key-value (or name --group). Empty = --group names the
+        /// key-values (one of the two is given).
         #[arg(required_unless_present = "group")]
         key: Option<String>,
         /// Every key-value of this group.
         #[arg(long, value_name = "SETTINGS_GROUP", conflicts_with = "key")]
         group: Option<String>,
-        /// The family whose value is removed (ao = global).
+        /// The family whose value is removed (ao = global). Empty = your
+        /// account's own value (a per-account key-value), else the global
+        /// value (family ao); a GUI daemon's key-value: every daemon's.
         #[arg(long)]
         family: Option<String>,
         /// true = a DRY RUN: the value checked and the change it would make
