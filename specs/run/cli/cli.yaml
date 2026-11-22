@@ -277,6 +277,9 @@ commands:
           help: |-
             The key-value (or name --group)
           type: string
+          required_when:
+          - group:
+            - ''
   set:
     about: 'Change: kv — one key-value where it lives'
     compiled: true
