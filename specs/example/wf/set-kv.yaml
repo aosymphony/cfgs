@@ -17,7 +17,6 @@ runner: shell
 variables:
   KEY: 'demo.engine.account'  # the estate key-value of the first steps (stored in ao.env)
   VALUE: 'svc-demo'           # its new value
-  DRY_RUN: 'true'             # --dry-run: the first step only reports the change
   WORK: ''                    # the run's scratch (bound by the sandbox)
 sandbox:
   env:
@@ -37,7 +36,7 @@ tasks:
 - name: a-dry-run
   depends_on: [a-scratch-estate]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv "${KEY}" "${VALUE}" --dry-run "${DRY_RUN}" | tee "${WORK}/dry.txt";
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv "${KEY}" "${VALUE}" --dry-run true | tee "${WORK}/dry.txt";
     grep -q 'DRY RUN' "${WORK}/dry.txt"; ! grep -q 'AO_DEMO_ACCOUNT' "${AO_HOME}/config/ao.env"
 - name: an-estate-key-value-into-its-file
   depends_on: [a-dry-run]
