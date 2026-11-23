@@ -11,13 +11,13 @@ runner: shell
 variables:
   WORKFLOW: 'wfen'  # wfen | queue — the workflow engine that runs this card
   WORKLOAD: 'wlen'  # wlen | slurm — the workload engine that places its work
-  JSON: 'false'  # As JSON — true | false
   SINCE: ''  # From this date or time on (RFC 3339 prefix, `2026-11-01`)
+  JSON: 'false'  # As JSON — true | false
   KEY: ''  # A key or a group's id; empty: every change
   TIME_LIMIT: ''  # the step's time limit (90s, 30m, 2h); empty = none — wlen ends the step at it
   MEMORY_LIMIT: ''  # the step's memory limit (512MiB, 8GiB); empty = none
 tasks:
 - name: changes
   command: >-
-    aoex cfgs list changes "${KEY}" --json "${JSON}" --since "${SINCE}"
+    aoex cfgs list changes "${KEY}" --since "${SINCE}" --json "${JSON}"
   constraints: {time: '${TIME_LIMIT}', memory: '${MEMORY_LIMIT}'}

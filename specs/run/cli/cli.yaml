@@ -114,6 +114,14 @@ commands:
           the parameters it sets), or one with --name (`name`, or
           `name@version` for a kept version). None stored is an error.
         parameters:
+          name:
+            help: |-
+              One policy: `name`, or `name@version` for a kept version
+              (none = every stored policy; without --command every
+              command's of that name — `--name default` shows every
+              command's default policy, each named like its command)
+            type: string
+            value: NAME
           command:
             help: |-
               One command's policies (a policy is keyed by command and
@@ -129,14 +137,6 @@ commands:
             possible_values:
             - 'true'
             - 'false'
-          name:
-            help: |-
-              One policy: `name`, or `name@version` for a kept version
-              (none = every stored policy; without --command every
-              command's of that name — `--name default` shows every
-              command's default policy, each named like its command)
-            type: string
-            value: NAME
   help:
     about: Explain the key-values, or one family, group or key in full
     about_long: |-
@@ -176,6 +176,12 @@ commands:
           `2026-11-01`). The chain is checked: a removed or edited line is
           reported (exit 1).
         parameters:
+          since:
+            help: |-
+              From this date or time on (RFC 3339 prefix,
+              `2026-11-01`)
+            type: string
+            value: SINCE
           json:
             help: |-
               As JSON
@@ -183,12 +189,6 @@ commands:
             possible_values:
             - 'true'
             - 'false'
-          since:
-            help: |-
-              From this date or time on (RFC 3339 prefix,
-              `2026-11-01`)
-            type: string
-            value: SINCE
         positionals:
         - name: key
           help: |-
@@ -213,6 +213,16 @@ commands:
               forced). Empty = the global Configuration (family ao)
             type: string
             value: FAMILY
+          group:
+            help: |-
+              Only one group (`aoex cfgs help` lists them)
+            type: string
+            value: SETTINGS_GROUP
+          scope:
+            help: |-
+              Only one scope: user | instance | estate
+            type: string
+            value: SCOPE
           for:
             help: |-
               The family whose command is running — its values are
@@ -221,11 +231,6 @@ commands:
             type: string
             value: RUN_FAMILY
             env: AO_RUN_FAMILY
-          group:
-            help: |-
-              Only one group (`aoex cfgs help` lists them)
-            type: string
-            value: SETTINGS_GROUP
           json:
             help: |-
               JSON instead of text
@@ -233,11 +238,6 @@ commands:
             possible_values:
             - 'true'
             - 'false'
-          scope:
-            help: |-
-              Only one scope: user | instance | estate
-            type: string
-            value: SCOPE
         positionals:
         - name: catalogue
           help: |-
@@ -254,6 +254,19 @@ commands:
           <SETTINGS_GROUP>` resets every key-value of the group at that
           layer
         parameters:
+          group:
+            help: |-
+              Every key-value of this group
+            type: string
+            value: SETTINGS_GROUP
+          family:
+            help: |-
+              The family whose value is removed (ao = global). Empty =
+              your account's own value (a per-account key-value), else
+              the global value (family ao); a GUI daemon's key-value:
+              every daemon's
+            type: string
+            value: FAMILY
           dry-run:
             help: |-
               true = a DRY RUN: the value checked and the change it
@@ -265,19 +278,6 @@ commands:
             possible_values:
             - 'true'
             - 'false'
-          family:
-            help: |-
-              The family whose value is removed (ao = global). Empty =
-              your account's own value (a per-account key-value), else
-              the global value (family ao); a GUI daemon's key-value:
-              every daemon's
-            type: string
-            value: FAMILY
-          group:
-            help: |-
-              Every key-value of this group
-            type: string
-            value: SETTINGS_GROUP
         positionals:
         - name: key
           help: |-
@@ -304,6 +304,14 @@ commands:
           names the service that must restart; a GUI daemon's switch to
           its daemon.
         parameters:
+          family:
+            help: |-
+              The family whose value is written (its override; ao =
+              global). Empty = your account's own value (a per-account
+              key-value), else the global value (family ao); a GUI
+              daemon's key-value: every daemon's
+            type: string
+            value: FAMILY
           dry-run:
             help: |-
               true = a DRY RUN: the value checked and the change it
@@ -315,14 +323,6 @@ commands:
             possible_values:
             - 'true'
             - 'false'
-          family:
-            help: |-
-              The family whose value is written (its override; ao =
-              global). Empty = your account's own value (a per-account
-              key-value), else the global value (family ao); a GUI
-              daemon's key-value: every daemon's
-            type: string
-            value: FAMILY
         positionals:
         - name: key
           type: string
@@ -355,24 +355,6 @@ commands:
             - set kv
             - reset key
             - force key
-          description:
-            help: |-
-              What the policy is for — kept with it, shown by `get
-              policy`
-            type: string
-            value: DESCRIPTION
-          dry-run:
-            help: |-
-              true = a DRY RUN: the policy checked as a set checks it,
-              the version it would write and every parameter it would
-              change reported — nothing written (`--dry-run`,
-              `--dry-run true|false`)
-            type: enum
-            value: DRY_RUN
-            default: 'false'
-            possible_values:
-            - 'true'
-            - 'false'
           name:
             help: |-
               The policy's name (the next version is written; a set
@@ -385,6 +367,24 @@ commands:
             type: string
             value: NAME
             required: true
+          dry-run:
+            help: |-
+              true = a DRY RUN: the policy checked as a set checks it,
+              the version it would write and every parameter it would
+              change reported — nothing written (`--dry-run`,
+              `--dry-run true|false`)
+            type: enum
+            value: DRY_RUN
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
+          description:
+            help: |-
+              What the policy is for — kept with it, shown by `get
+              policy`
+            type: string
+            value: DESCRIPTION
         by_command:
           force key:
             about: |-
@@ -409,16 +409,16 @@ commands:
               The changes of the key-values: who set, reset or forced which,
               where, when, and from what to what
             parameters:
-            - json
             - since
+            - json
           list kvs:
             about: |-
               List the key-values by group with their values in force and
               where each comes from
             parameters:
             - family
-            - for
             - group
+            - for
             - json
           reset key:
             about: |-
@@ -427,8 +427,8 @@ commands:
               <SETTINGS_GROUP>` resets every key-value of the group at that
               layer
             parameters:
-            - family
             - group
+            - family
           set kv:
             about: Change one key-value where it lives
             parameters:

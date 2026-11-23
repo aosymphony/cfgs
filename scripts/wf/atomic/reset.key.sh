@@ -5,7 +5,7 @@
 # resets every key-value of the group at that layer
 # 1 step(s).
 # Optional (--flag, or environment variable): --workflow, --workload,
-# --dry-run, --family, --settings-group, --key, --time-limit,
+# --settings-group, --family, --dry-run, --key, --time-limit,
 # --memory-limit
 # Generated from the wfen workflow by ao/gen-wf-scripts.py — edit the yaml.
 
@@ -13,9 +13,9 @@ set -euo pipefail
 
 WORKFLOW="${WORKFLOW:-wfen}"
 WORKLOAD="${WORKLOAD:-wlen}"
-DRY_RUN="${DRY_RUN:-false}"
-FAMILY="${FAMILY:-}"
 SETTINGS_GROUP="${SETTINGS_GROUP:-}"
+FAMILY="${FAMILY:-}"
+DRY_RUN="${DRY_RUN:-false}"
 KEY="${KEY:-}"
 TIME_LIMIT="${TIME_LIMIT:-}"
 MEMORY_LIMIT="${MEMORY_LIMIT:-}"
@@ -24,9 +24,9 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --workflow) WORKFLOW="$2"; shift 2 ;;
     --workload) WORKLOAD="$2"; shift 2 ;;
-    --dry-run) DRY_RUN="$2"; shift 2 ;;
-    --family) FAMILY="$2"; shift 2 ;;
     --settings-group) SETTINGS_GROUP="$2"; shift 2 ;;
+    --family) FAMILY="$2"; shift 2 ;;
+    --dry-run) DRY_RUN="$2"; shift 2 ;;
     --key) KEY="$2"; shift 2 ;;
     --time-limit) TIME_LIMIT="$2"; shift 2 ;;
     --memory-limit) MEMORY_LIMIT="$2"; shift 2 ;;
@@ -38,6 +38,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: key"
-${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs reset key "${KEY}" --dry-run "${DRY_RUN}" --family "${FAMILY}" --group "${SETTINGS_GROUP}"
+${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs reset key "${KEY}" --group "${SETTINGS_GROUP}" --family "${FAMILY}" --dry-run "${DRY_RUN}"
 
 log "reset key complete."
