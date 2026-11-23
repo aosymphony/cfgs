@@ -11,12 +11,12 @@ runner: shell
 variables:
   WORKFLOW: 'wfen'  # wfen | queue — the workflow engine that runs this card
   WORKLOAD: 'wlen'  # wlen | slurm — the workload engine that places its work
+  CATALOGUE: ''  # Only the key-values of this family's catalogue
   FAMILY: ''  # The Configuration of this family: every value as it holds for it (its own, inherited from global, or forced). Empty = the global Configuration (family ao)
   SETTINGS_GROUP: ''  # Only one group (`aoex cfgs help` lists them)
   SCOPE: ''  # Only one scope: user | instance | estate
   RUN_FAMILY: ''  # The family whose command is running — its values are the defaults it gives the families it runs (default: AO_RUN_FAMILY)
   JSON: 'false'  # JSON instead of text — true | false
-  CATALOGUE: ''  # Only the key-values of this family's catalogue
   TIME_LIMIT: ''  # the step's time limit (90s, 30m, 2h); empty = none — wlen ends the step at it
   MEMORY_LIMIT: ''  # the step's memory limit (512MiB, 8GiB); empty = none
 tasks:
