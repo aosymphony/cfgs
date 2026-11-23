@@ -1,0 +1,58 @@
+# AO example workflow — the example IS this file.
+# Run it with: scripts/aoex.sh cfgs example list-kvs
+#
+# `aoex cfgs list kvs`: every key-value by group with the value in force and
+# the layer it comes from (default · global · <product> · own · forced ·
+# account). Narrowed to one catalogue, one group or one scope; as one family
+# sees it (--family); as JSON for the GUI's Configuration window.
+
+name: list-kvs
+kind: atomic
+group: execute
+card: list kvs
+description: |-
+  The key-values of a scratch estate by group with their layers; one catalogue, one group, one scope, one family's view and the JSON.
+runner: shell
+variables:
+  SETTINGS_GROUP: 'storage'  # --group: the group of the narrowed listing (aoex cfgs help lists the groups)
+  SCOPE: 'estate'            # --scope: user | instance | estate
+  FAMILY: 'ctnr'             # --family: the family whose view the fourth step shows
+  WORK: ''                   # the run's scratch (bound by the sandbox)
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-scratch-estate
+  # the run's own AO_HOME/AO_DATA with cfgs's catalogue and the fictitious family demo's
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; bash "${FIXTURES}/scratch-estate.sh"
+- name: every-key-value
+  depends_on: [a-scratch-estate]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs list kvs | tee "${WORK}/all.txt";
+    grep -q 'STORAGE' "${WORK}/all.txt" && grep -q 'demo.engine.account .*\[default\]' "${WORK}/all.txt"
+- name: one-catalogue-one-group-one-scope
+  depends_on: [every-key-value]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs list kvs demo | tee "${WORK}/demo.txt"; ! grep -q 'cfgs.catalogue.root' "${WORK}/demo.txt" || exit 1;
+    aoex cfgs list kvs --group "${SETTINGS_GROUP}" | tee "${WORK}/group.txt"; ! grep -q 'demo.engine.mode' "${WORK}/group.txt" || exit 1;
+    aoex cfgs list kvs --scope "${SCOPE}" | tee "${WORK}/scope.txt"; grep -q 'demo.engine.mode' "${WORK}/scope.txt"; ! grep -q 'demo.storage.archiver' "${WORK}/scope.txt"
+- name: one-familys-view
+  depends_on: [one-catalogue-one-group-one-scope]
+  # a global value and one family's own: the family sees its own, every other family the global
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv demo.storage.archiver tar > /dev/null; aoex cfgs set kv demo.storage.archiver zip --family "${FAMILY}" > /dev/null;
+    aoex cfgs list kvs demo --family "${FAMILY}" | tee "${WORK}/family.txt"; grep -q 'demo.storage.archiver .*zip' "${WORK}/family.txt";
+    aoex cfgs list kvs demo | grep -q 'demo.storage.archiver .*tar .*\[global\]'
+- name: as-json
+  depends_on: [one-familys-view]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs list kvs demo --group "${SETTINGS_GROUP}" --json > "${WORK}/kvs.json";
+    python3 -c 'import json,sys; [print(s["key"], s["value"], s["source"]) for s in json.load(open(sys.argv[1]))["settings"]]' "${WORK}/kvs.json"

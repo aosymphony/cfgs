@@ -1,0 +1,54 @@
+# AO example workflow — the example IS this file.
+# Run it with: scripts/aoex.sh cfgs example help
+#
+# `aoex cfgs help`: what a key-value is, its scopes, layers and stores, and
+# every installed family's key-values by group; with a topic one part in full —
+# a family, a group, a family's group or one key with its values, default,
+# store and the value in force. Reading only: nothing is written.
+
+name: help
+kind: atomic
+group: execute
+card: help
+description: |-
+  Explain the key-values of a scratch estate: the whole text, one family, one group and one key in full; an unknown topic refused.
+runner: shell
+variables:
+  TOPIC: 'demo.storage.archiver'  # the topic of the last step: a family, a group, family.group or a key
+  WORK: ''                        # the run's scratch (bound by the sandbox)
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-scratch-estate
+  # the run's own AO_HOME/AO_DATA with cfgs's catalogue and the fictitious family demo's
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; bash "${FIXTURES}/scratch-estate.sh"
+- name: the-whole-text
+  depends_on: [a-scratch-estate]
+  # the layers from weakest to strongest, then every family's key-values by group
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs help > "${WORK}/help.txt"; head -20 "${WORK}/help.txt";
+    grep -q 'GLOBAL AND FAMILY CONFIGURATION' "${WORK}/help.txt" && grep -q 'demo.engine.mode' "${WORK}/help.txt"
+- name: one-family-and-one-group
+  depends_on: [the-whole-text]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs help demo | tee "${WORK}/demo.txt";
+    grep -q 'demo.storage.retention-days' "${WORK}/demo.txt";
+    aoex cfgs help storage | tee "${WORK}/storage.txt"; grep -q 'demo.storage.archiver' "${WORK}/storage.txt"
+- name: one-key-in-full
+  depends_on: [one-family-and-one-group]
+  # every value with its meaning, the default, where it is stored, the value in force
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs help "${TOPIC}" | tee "${WORK}/key.txt"; grep -q 'tar-zstd' "${WORK}/key.txt"
+- name: an-unknown-topic-is-refused
+  depends_on: [one-key-in-full]
+  command: >-
+    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs help demo.nope > "${WORK}/nope.txt" 2>&1 || rc=$?; cat "${WORK}/nope.txt"; test "$rc" -ne 0

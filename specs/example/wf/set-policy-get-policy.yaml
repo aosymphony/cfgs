@@ -1,0 +1,55 @@
+# AO example workflow — the example IS this file.
+# Run it with: scripts/aoex.sh cfgs example set-policy-get-policy
+#
+# `aoex cfgs set policy` / `get policy`: a PARAMETER POLICY is a named set of
+# a command's parameter values, stored in versions under $AO_DATA/cfgs/policies.
+# Here a policy `storage-view` of `list kvs` (only the storage group, as one
+# family sees it), shown with `get policy`, used with `--policy`; a second set
+# writes version 2. Every command also has its default policy, named like it.
+
+name: set-policy-get-policy
+kind: atomic
+group: govern
+card: set policy
+description: |-
+  A parameter policy of list kvs set, shown, used with --policy and set again as version 2; the commands' default policies shown.
+runner: shell
+variables:
+  COMMAND: 'list kvs'      # --command: the command whose parameters the policy holds
+  NAME: 'storage-view'     # --name: the policy's name
+  SETTINGS_GROUP: 'storage'  # --group: the parameter the policy stores
+  WORK: ''                 # the run's scratch (bound by the sandbox)
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-scratch-estate
+  # the run's own AO_HOME/AO_DATA with cfgs's catalogue and the fictitious family demo's
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; bash "${FIXTURES}/scratch-estate.sh"
+- name: set-a-policy
+  depends_on: [a-scratch-estate]
+  command: >-
+    set -e; aoex cfgs set policy --command "${COMMAND}" --name "${NAME}" --group "${SETTINGS_GROUP}" --description 'the storage key-values only' | tee "${WORK}/set.txt";
+    grep -q 'version 1' "${WORK}/set.txt"
+- name: get-it
+  depends_on: [set-a-policy]
+  command: >-
+    set -e; aoex cfgs get policy --command "${COMMAND}" --name "${NAME}" | tee "${WORK}/get.txt"; grep -q -- '--group  *storage' "${WORK}/get.txt"
+- name: use-it
+  depends_on: [get-it]
+  # the policy supplies --group; nothing else is given
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs list kvs --policy "${NAME}" | tee "${WORK}/use.txt"; grep -q 'STORAGE' "${WORK}/use.txt"; ! grep -q 'ENGINES' "${WORK}/use.txt"
+- name: version-two-and-the-defaults
+  depends_on: [use-it]
+  command: >-
+    set -e; aoex cfgs set policy --command "${COMMAND}" --name "${NAME}" --group "${SETTINGS_GROUP}" --family ctnr | tee "${WORK}/v2.txt"; grep -q 'version 2' "${WORK}/v2.txt";
+    ls "${AO_DATA}/cfgs/policies/list.kvs/versions"; aoex cfgs get policy --name default --json | head -c 600; echo

@@ -1,0 +1,12 @@
+# A FICTITIOUS family's settings catalogue — the examples install it into their
+# scratch estate as $AO_HOME/demo/specs/configs/settings.yaml. Same format as
+# every shipped catalogue (ao-fgui/specs/configs/settings.yaml has it in full):
+# one estate key-value in ao.env, one in its own environment file, three
+# layered (instance) key-values cfgs stores itself.
+family: demo
+settings:
+  - { key: demo.engine.account, group: security, scope: estate, store: ao-env, env: AO_DEMO_ACCOUNT, label: service account, type: string, default: demo, help: "The account scheduled work of demo runs as.", applies: [next-command, "restart:ao-demo.service"] }
+  - { key: demo.engine.mode, group: engines, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_MODE, label: mode, type: enum, values: [{value: tiny, meaning: "capped: one worker, small queues"}, {value: enterprise, meaning: "no caps"}], default: tiny, help: "The engine mode of demo." }
+  - { key: demo.storage.archiver, group: storage, scope: instance, store: cfgs, label: archiver, type: enum, values: [{value: tar-zstd, meaning: "tar compressed with zstd"}, {value: tar, meaning: "plain tar"}, {value: zip, meaning: "zip"}], default: tar-zstd, help: "The container archiver demo writes." }
+  - { key: demo.storage.retention-days, group: storage, scope: instance, store: cfgs, label: retention, type: int, default: "30", help: "Days a demo container is kept before it is pruned." }
+  - { key: demo.notify.endpoint, group: integration, scope: instance, store: cfgs, label: notify endpoint, type: string, default: "https://hooks.example.org/demo", help: "Where demo posts its run reports (a documentation address)." }

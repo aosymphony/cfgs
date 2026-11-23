@@ -1,0 +1,60 @@
+# AO example workflow — the example IS this file.
+# Run it with: scripts/aoex.sh cfgs example set-kv
+#
+# `aoex cfgs set kv`: change one key-value WHERE IT LIVES. A dry run first
+# (the change reported, nothing written); an estate key-value goes into its
+# environment file and the command names the service that must restart (cfgs
+# never restarts one); a layered key-value is stored by cfgs, globally or as a
+# family's override; a value outside the catalogue is refused, nothing written.
+
+name: set-kv
+kind: atomic
+group: execute
+card: set kv
+description: |-
+  Change key-values of a scratch estate: a dry run, an estate key-value into ao.env and its own environment file, a layered one globally and per family, a wrong value refused.
+runner: shell
+variables:
+  KEY: 'demo.engine.account'  # the estate key-value of the first steps (stored in ao.env)
+  VALUE: 'svc-demo'           # its new value
+  DRY_RUN: 'true'             # --dry-run: the first step only reports the change
+  WORK: ''                    # the run's scratch (bound by the sandbox)
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-scratch-estate
+  # the run's own AO_HOME/AO_DATA with cfgs's catalogue and the fictitious family demo's
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; bash "${FIXTURES}/scratch-estate.sh"
+- name: a-dry-run
+  depends_on: [a-scratch-estate]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv "${KEY}" "${VALUE}" --dry-run "${DRY_RUN}" | tee "${WORK}/dry.txt";
+    grep -q 'DRY RUN' "${WORK}/dry.txt"; ! grep -q 'AO_DEMO_ACCOUNT' "${AO_HOME}/config/ao.env"
+- name: an-estate-key-value-into-its-file
+  depends_on: [a-dry-run]
+  # ao.env gets the line; the output names the service to restart
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv "${KEY}" "${VALUE}" | tee "${WORK}/set.txt"; grep -q 'restart ao-demo.service' "${WORK}/set.txt";
+    grep -qx "AO_DEMO_ACCOUNT=${VALUE}" "${AO_HOME}/config/ao.env";
+    aoex cfgs set kv demo.engine.mode enterprise > /dev/null; cat "${AO_HOME}/config/demo.env"; grep -qx 'AO_DEMO_MODE=enterprise' "${AO_HOME}/config/demo.env"
+- name: a-layered-key-value
+  depends_on: [an-estate-key-value-into-its-file]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv demo.storage.archiver tar | tee "${WORK}/global.txt"; grep -q 'global (family ao)' "${WORK}/global.txt";
+    aoex cfgs set kv demo.notify.endpoint https://hooks.example.org/ctnr --family ctnr | tee "${WORK}/own.txt";
+    aoex cfgs get key ctnr demo.notify.endpoint | grep -q 'hooks.example.org/ctnr'
+- name: a-wrong-value-is-refused
+  depends_on: [a-layered-key-value]
+  # the refusal names what is allowed; the file keeps its value
+  command: >-
+    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs set kv demo.engine.mode turbo 2> "${WORK}/turbo.err" || rc=$?; cat "${WORK}/turbo.err";
+    test "$rc" -ne 0 && grep -q 'is not one of its values' "${WORK}/turbo.err" && grep -qx 'AO_DEMO_MODE=enterprise' "${AO_HOME}/config/demo.env"

@@ -1,0 +1,60 @@
+# AO example workflow — the example IS this file.
+# Run it with: scripts/aoex.sh cfgs example reset-key
+#
+# `aoex cfgs reset key`: RESET TO INHERITED — the value stored at one layer is
+# removed and the next weaker one holds again: a family's override falls back
+# to the global value, the global value to the catalogue's default, an estate
+# key-value's line leaves its environment file. `--group` resets a whole group.
+
+name: reset-key
+kind: atomic
+group: execute
+card: reset key
+description: |-
+  Reset to inherited: a family override back to the global value, the global value back to the default, an estate key-value out of ao.env, a whole group at once.
+runner: shell
+variables:
+  KEY: 'demo.storage.archiver'  # the layered key-value of the first steps
+  FAMILY: 'ctnr'                # --family: the layer reset first
+  SETTINGS_GROUP: 'storage'     # --group: the group reset in the last step
+  WORK: ''                      # the run's scratch (bound by the sandbox)
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-scratch-estate
+  # the run's own AO_HOME/AO_DATA with cfgs's catalogue and the fictitious family demo's
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; bash "${FIXTURES}/scratch-estate.sh"
+- name: three-layers
+  depends_on: [a-scratch-estate]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv "${KEY}" tar > /dev/null; aoex cfgs set kv "${KEY}" zip --family "${FAMILY}" > /dev/null;
+    aoex cfgs set kv demo.engine.account svc-demo > /dev/null; aoex cfgs get key "${FAMILY}" "${KEY}"
+- name: the-family-falls-back-to-global
+  depends_on: [three-layers]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs reset key "${KEY}" --family "${FAMILY}" | tee "${WORK}/r1.txt";
+    aoex cfgs get key "${FAMILY}" "${KEY}" | grep -q '= tar .*\[global\]'
+- name: global-falls-back-to-the-default
+  depends_on: [the-family-falls-back-to-global]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs reset key "${KEY}" | tee "${WORK}/r2.txt"; aoex cfgs get key "${KEY}" | grep -q '= tar-zstd .*\[default\]'
+- name: an-estate-key-value-leaves-its-file
+  depends_on: [global-falls-back-to-the-default]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs reset key demo.engine.account; ! grep -q AO_DEMO_ACCOUNT "${AO_HOME}/config/ao.env" || exit 1;
+    aoex cfgs get key demo.engine.account | grep -q '\[default\]'
+- name: a-whole-group
+  depends_on: [an-estate-key-value-leaves-its-file]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv demo.storage.archiver zip > /dev/null; aoex cfgs set kv demo.storage.retention-days 7 > /dev/null;
+    aoex cfgs reset key --group "${SETTINGS_GROUP}" | tee "${WORK}/group.txt";
+    aoex cfgs list kvs demo --group "${SETTINGS_GROUP}" | tee "${WORK}/after.txt"; ! grep -q '\[global\]' "${WORK}/after.txt"
