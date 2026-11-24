@@ -38,8 +38,9 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use crate::catalogue::{validate, Setting};
 use crate::stores;
@@ -369,33 +370,121 @@ pub enum At {
     Layer(String),
 }
 
-/// THE LAYERS ON DISK: the data root and the install closure.
+/// WHAT ONE RESOLUTION READ (when on, [`Layers::cached`]): each layer file, each account's preferences
+/// and each family's GUI configuration file read and parsed ONCE for as
+/// long as the [`Layers`] lives (one request, one command). A whole view
+/// resolves hundreds of settings, each of them against the global layer,
+/// the forcing list, the family's layer and the account's values — read
+/// per setting, that was thousands of reads and parses of the same files.
+/// A write through the [`Layers`] drops what was read.
+#[derive(Default)]
+pub struct Reads {
+    /// on only for a read that must not see its own writes or another's
+    /// meanwhile ([`Layers::cached`]); off, every read goes to the file
+    on: bool,
+    layers: Mutex<HashMap<String, Arc<LayerFile>>>,
+    prefs: Mutex<HashMap<String, Arc<Map<String, Value>>>>,
+    gui: Mutex<HashMap<String, Arc<Option<Value>>>>,
+}
+
+impl Reads {
+    fn layer(&self, ao_data: &Path, family: &str) -> Arc<LayerFile> {
+        if !self.on {
+            return Arc::new(load_layer(ao_data, family));
+        }
+        let mut m = self.layers.lock().unwrap_or_else(|e| e.into_inner());
+        m.entry(family.to_string()).or_insert_with(|| Arc::new(load_layer(ao_data, family))).clone()
+    }
+
+    fn prefs(&self, ao_data: &Path, user: &str) -> Arc<Map<String, Value>> {
+        if !self.on {
+            return Arc::new(stores::load_prefs(ao_data, user));
+        }
+        let mut m = self.prefs.lock().unwrap_or_else(|e| e.into_inner());
+        m.entry(user.to_string()).or_insert_with(|| Arc::new(stores::load_prefs(ao_data, user))).clone()
+    }
+
+    fn gui(&self, ao_data: &Path, family: &str) -> Arc<Option<Value>> {
+        if !self.on {
+            return Arc::new(std::fs::read(gui_config(ao_data, family)).ok().and_then(|b| serde_json::from_slice(&b).ok()));
+        }
+        let mut m = self.gui.lock().unwrap_or_else(|e| e.into_inner());
+        m.entry(family.to_string())
+            .or_insert_with(|| Arc::new(std::fs::read(gui_config(ao_data, family)).ok().and_then(|b| serde_json::from_slice(&b).ok())))
+            .clone()
+    }
+
+    /// Forget every read (after a write).
+    pub fn clear(&self) {
+        self.layers.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.prefs.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.gui.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+}
+
+/// THE LAYERS ON DISK: the data root and the install closure, and what was
+/// read of them ([`Reads`]).
 pub struct Layers<'a> {
     pub ao_data: &'a Path,
     pub deps: &'a Deps,
+    pub reads: Reads,
 }
 
-impl Layers<'_> {
+impl<'a> Layers<'a> {
+    /// Every read from the files (a command that writes and reads again).
+    pub fn new(ao_data: &'a Path, deps: &'a Deps) -> Self {
+        Layers { ao_data, deps, reads: Reads::default() }
+    }
+
+    /// Each file read ONCE while it lives — one request's view of many
+    /// settings (a write through it drops what was read; a write beside it
+    /// is not seen).
+    pub fn cached(ao_data: &'a Path, deps: &'a Deps) -> Self {
+        Layers { ao_data, deps, reads: Reads { on: true, ..Reads::default() } }
+    }
+
+    /// A layer's own value of a setting, as [`layer_value`] — read once.
+    pub fn layer_value(&self, family: &str, s: &Setting) -> Option<Value> {
+        let v = match s.store.as_str() {
+            "fgui-config" => self.reads.gui(self.ao_data, family).as_ref().as_ref().and_then(|v| v.get(s.store_field().as_str()).cloned()),
+            _ => self.reads.layer(self.ao_data, family).values.get(&s.key).cloned(),
+        }?;
+        validate(s, &v).ok()
+    }
+
+    /// Is the setting forced by the global configuration, as [`forced`] —
+    /// read once.
+    pub fn forced(&self, s: &Setting) -> bool {
+        layered(s) && {
+            let g = self.reads.layer(self.ao_data, GLOBAL);
+            g.forced.iter().any(|k| k == &s.key) || g.forced_groups.iter().any(|x| x == &s.group)
+        }
+    }
+
+    /// An account's stored values, as [`stores::load_prefs`] — read once.
+    pub fn prefs(&self, user: &str) -> Arc<Map<String, Value>> {
+        self.reads.prefs(self.ao_data, user)
+    }
+
     /// Every layer's value of `s` for `target`, with `caller` the family
     /// whose command is running (if any) and `user` the account.
     pub fn inputs(&self, s: &Setting, target: &str, caller: Option<&str>, user: Option<&str>) -> Inputs {
-        let d = self.ao_data;
         let account = match (s.is_user(), user) {
-            (true, Some(u)) => stores::load_prefs(d, u).get(&s.key).and_then(|v| validate(s, v).ok()),
+            (true, Some(u)) => self.prefs(u).get(&s.key).and_then(|v| validate(s, v).ok()),
             _ => None,
         };
         if !layered(s) {
             return Inputs { account, ..Default::default() };
         }
-        let global = layer_value(d, GLOBAL, s);
-        let own = if target == GLOBAL { None } else { layer_value(d, target, s) };
-        let caller = caller.filter(|c| self.deps.runs(c, target)).and_then(|c| layer_value(d, c, s).map(|v| (c.to_string(), v)));
+        let global = self.layer_value(GLOBAL, s);
+        let own = if target == GLOBAL { None } else { self.layer_value(target, s) };
+        let caller = caller.filter(|c| self.deps.runs(c, target)).and_then(|c| self.layer_value(c, s).map(|v| (c.to_string(), v)));
         let candidates = if caller.is_none() && target != GLOBAL {
-            self.deps.callers_of(target).into_iter().filter_map(|f| layer_value(d, &f, s).map(|value| Candidate { family: f, value })).collect()
+            self.deps.callers_of(target).into_iter().filter_map(|f| self.layer_value(&f, s).map(|value| Candidate { family: f, value })).collect()
         } else {
             Vec::new()
         };
-        Inputs { global, caller, own, account, forced: forced(d, s), candidates }
+        Inputs { global, caller, own, account, forced: self.forced(s), candidates }
     }
 
     pub fn resolve(&self, s: &Setting, target: &str, caller: Option<&str>, user: Option<&str>) -> Resolved {
@@ -404,8 +493,8 @@ impl Layers<'_> {
 
     /// A WRITE IS REFUSED BELOW A FORCED GLOBAL, naming the forcing layer.
     pub fn refuse_if_forced(&self, s: &Setting, at: &At) -> Result<(), String> {
-        if forced(self.ao_data, s) && *at != At::Layer(GLOBAL.into()) {
-            let by = if load_layer(self.ao_data, GLOBAL).forced.iter().any(|k| k == &s.key) { "the item".to_string() } else { format!("its group {}", s.group) };
+        if self.forced(s) && *at != At::Layer(GLOBAL.into()) {
+            let by = if self.reads.layer(self.ao_data, GLOBAL).forced.iter().any(|k| k == &s.key) { "the item".to_string() } else { format!("its group {}", s.group) };
             return Err(format!(
                 "{}: forced by global (family ao, {by}) — only the global value counts; lifting it needs `configure` on ao (`aoex cfgs force key {} --clear`)",
                 s.key,
@@ -436,6 +525,8 @@ impl Layers<'_> {
             }
             At::Layer(f) => set_layer_value(self.ao_data, f, s, typed.clone())?,
         }
+        // what was read is no longer what is on disk
+        self.reads.clear();
         Ok(typed)
     }
 
@@ -448,8 +539,8 @@ impl Layers<'_> {
         let mut done = Vec::new();
         for s in settings.into_iter().filter(|s| s.group == group && layered(s)) {
             let holds = match at {
-                At::Account(u) => s.is_user() && stores::load_prefs(self.ao_data, u).contains_key(&s.key),
-                At::Layer(f) => layer_value(self.ao_data, f, s).is_some() || (s.store != "fgui-config" && load_layer(self.ao_data, f).values.contains_key(&s.key)),
+                At::Account(u) => s.is_user() && self.prefs(u).contains_key(&s.key),
+                At::Layer(f) => self.layer_value(f, s).is_some() || (s.store != "fgui-config" && self.reads.layer(self.ao_data, f).values.contains_key(&s.key)),
             };
             if !holds {
                 continue;

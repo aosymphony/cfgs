@@ -722,7 +722,7 @@ fn shown_value(ctx: &Ctx, d: &Daemons, s: &Setting, target: &str, run: Option<&s
     if layered(s) {
         let data = ctx.env.data()?;
         let user = if s.is_user() { caller(ctx.env)? } else { None };
-        let l = Layers { ao_data: data, deps: ctx.deps };
+        let l = Layers::new(data, ctx.deps);
         return Ok(Shown::Layered(l.resolve(s, target, run, user.as_deref())));
     }
     let only = (target != GLOBAL && !shared_store(&s.store) && daemon_store(&s.store)).then_some(target);
@@ -1091,7 +1091,7 @@ fn change_layered(ctx: &Ctx, s: &Setting, typed: Option<Value>, family: Option<&
     if let At::Layer(f) = &at {
         require_on(env, "configure", Some(&layers::rights_object(f))).map_err(|e| format!("{}: {e}", s.key))?;
     }
-    let l = Layers { ao_data: data, deps: ctx.deps };
+    let l = Layers::new(data, ctx.deps);
     let old = match &at {
         At::Layer(f) => layers::layer_value(data, f, s),
         At::Account(u) => stores::load_prefs(data, u).get(&s.key).cloned(),
@@ -1141,7 +1141,7 @@ fn reset_group(ctx: &Ctx, group: &str, family: Option<&str>) -> Result<(), Strin
     known_family(ctx, f)?;
     require_on(ctx.env, "configure", Some(&layers::rights_object(f)))?;
     let data = ctx.env.data()?;
-    let l = Layers { ao_data: data, deps: ctx.deps };
+    let l = Layers::new(data, ctx.deps);
     let at = At::Layer(f.to_string());
     let before: Vec<(String, Option<Value>)> = ctx.cats.all().map(|(_, s)| s).filter(|s| s.group == group).map(|s| (s.key.clone(), layers::layer_value(data, f, s))).collect();
     if ctx.dry {
@@ -1192,7 +1192,7 @@ fn force(ctx: &Ctx, item: &str, on: bool) -> Result<(), String> {
     match (&it, on) {
         (Item::Key(k), true) => {
             let s = find(ctx.cats, k)?;
-            let l = Layers { ao_data: data, deps: ctx.deps };
+            let l = Layers::new(data, ctx.deps);
             let r = l.resolve(s, GLOBAL, None, None);
             println!("{k}: forced — the global value {} [{}] holds for every family and every account", shown(&r.value), r.global.as_ref().map(|_| "global").unwrap_or("default"));
         }

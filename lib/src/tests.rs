@@ -365,7 +365,7 @@ fn scratch() -> Scratch {
 
 impl Scratch {
     fn layers(&self) -> Layers<'_> {
-        Layers { ao_data: &self.data, deps: &self.deps }
+        Layers::new(&self.data, &self.deps)
     }
 }
 
@@ -494,6 +494,24 @@ fn a_forced_global_beats_substrate_product_and_account() {
     assert_eq!(l.resolve(m, "pkmg", None, Some("anna")).source, "account");
     // a setting that is not layered is never forced
     assert!(!layers::forced(&x.data, c.get("demo.engine.mode").unwrap()));
+}
+
+/// ONE REQUEST READS EACH FILE ONCE: a cached view resolves from what it
+/// read first — a change beside it is not seen until a new view, a write
+/// through it is.
+#[test]
+fn a_cached_view_reads_each_file_once() {
+    let x = scratch();
+    let c = mini();
+    let m = c.get("demo.tables.max-length").unwrap();
+    x.layers().write(m, &at("ao"), Some(&json!(70))).unwrap();
+    let view = Layers::cached(&x.data, &x.deps);
+    assert_eq!(view.resolve(m, "pkmg", None, None).value, json!(70));
+    x.layers().write(m, &at("ao"), Some(&json!(71))).unwrap();
+    assert_eq!(view.resolve(m, "pkmg", None, None).value, json!(70), "read once");
+    assert_eq!(x.layers().resolve(m, "pkmg", None, None).value, json!(71), "a plain view reads the file");
+    view.write(m, &at("ao"), Some(&json!(72))).unwrap();
+    assert_eq!(view.resolve(m, "pkmg", None, None).value, json!(72), "its own write drops what it read");
 }
 
 /// FORCE AND RESET PER GROUP: forcing a group forces each layered item of
