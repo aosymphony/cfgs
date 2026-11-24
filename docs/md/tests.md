@@ -15,19 +15,19 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 |---|---|---|
 | CLI scenarios | `specs/test/cli/scenarios.tab` | 3 cases in 3 scenario files |
 | CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 3 |
-| unit tests | `#[test]` in the crates' `src/` | 33 |
+| unit tests | `#[test]` in the crates' `src/` | 36 |
 | integration tests | `#[test]` in the crates' `tests/` | 12 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex-cfgs` | 0 | 12 | 0 |
+| `aoex-cfgs` | 3 | 12 | 0 |
 | `cfgs-lib` | 33 | 0 | 0 |
 
 ## 2. The commands and their tests
 
-8 commands; 1 have every test kind their class requires.
+8 commands; 6 have every test kind their class requires.
 One row per command and test: the kind, the test, what it proves.
 A scenario with cases names them; `exit` in the check column means only the exit code is checked, `asserted` that the outcome is.
 `<family>:<scenario>` is a scenario of another family that calls the command.
@@ -44,6 +44,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `get key` | cli | `force-clear` | asserted | force a global value over a family override, a set below it refused, --clear lifts it, a group forced and cleared, a non-layered setting refused. |
 | `get key` | cli | `help-list-get` | asserted | a scratch estate with one catalogue — help by group and by key, list with layers, get one value, an unknown key refused, nothing written. |
 | `get key` | cli | `set-reset` | asserted | an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited |
+| `get key` | unit | `aoex-cfgs` `set_writes_a_setting_where_it_lives_and_get_reads_it_back` | test | set writes a setting where it lives and get reads it back |
 | `get key` | integration | `aoex-cfgs` `an_estate_setting_is_set_read_and_reset_in_its_file` | test | an estate setting is set read and reset in its file |
 | `get key` | integration | `aoex-cfgs` `a_bad_value_or_key_is_refused_by_name` | test | a bad value or key is refused by name |
 | `get key` | integration | `aoex-cfgs` `global_and_family_configuration_on_the_command_line` | test | global and family configuration on the command line |
@@ -52,13 +53,16 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `get key` | integration | `aoex-cfgs` `a_dry_run_says_the_change_and_writes_nothing` | test | a dry run says the change and writes nothing |
 | `get policy` | — | — | — | excluded by the test plan |
 | `list changes` | cli | `set-reset` | asserted | an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited |
+| `list changes` | unit | `aoex-cfgs` `reset_returns_to_the_inherited_value_and_the_audit_lists_every_change` | test | reset returns to the inherited value and the audit lists every change |
 | `list changes` | integration | `aoex-cfgs` `every_change_is_in_the_audit_and_history_shows_it` | test | every change is in the audit and history shows it |
 | `list changes` | integration | `aoex-cfgs` `the_released_forms_are_refused_and_the_other_order_is_the_command` | test | the released forms are refused and the other order is the command |
 | `list kvs` | cli | `help-list-get` | asserted | a scratch estate with one catalogue — help by group and by key, list with layers, get one value, an unknown key refused, nothing written. |
+| `list kvs` | unit | `aoex-cfgs` `list_shows_the_catalogue_by_family_group_and_scope` | test | list shows the catalogue by family group and scope |
 | `list kvs` | integration | `aoex-cfgs` `an_estate_setting_is_set_read_and_reset_in_its_file` | test | an estate setting is set read and reset in its file |
 | `list kvs` | integration | `aoex-cfgs` `the_listing_follows_the_groups` | test | the listing follows the groups |
 | `list kvs` | integration | `aoex-cfgs` `the_released_forms_are_refused_and_the_other_order_is_the_command` | test | the released forms are refused and the other order is the command |
 | `reset key` | cli | `set-reset` | exit | an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited |
+| `reset key` | unit | `aoex-cfgs` `reset_returns_to_the_inherited_value_and_the_audit_lists_every_change` | test | reset returns to the inherited value and the audit lists every change |
 | `reset key` | integration | `sdlc:gates` (gates) | exit | aoex sdlc gate — declarations and the generated catalogue, check-gates, a run through wfen (recorded, history, findings), severity through cfgs, a waiver with its expiry, the release verdict. |
 | `reset key` | integration | `aoex-cfgs` `an_estate_setting_is_set_read_and_reset_in_its_file` | test | an estate setting is set read and reset in its file |
 | `reset key` | integration | `aoex-cfgs` `global_and_family_configuration_on_the_command_line` | test | global and family configuration on the command line |
@@ -67,6 +71,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `reset key` | integration | `aoex-cfgs` `a_dry_run_says_the_change_and_writes_nothing` | test | a dry run says the change and writes nothing |
 | `set kv` | cli | `force-clear` | asserted | force a global value over a family override, a set below it refused, --clear lifts it, a group forced and cleared, a non-layered setting refused. |
 | `set kv` | cli | `set-reset` | asserted | an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited |
+| `set kv` | unit | `aoex-cfgs` `set_writes_a_setting_where_it_lives_and_get_reads_it_back` | test | set writes a setting where it lives and get reads it back |
 | `set kv` | integration | `sdlc:gates` (gates) | exit | aoex sdlc gate — declarations and the generated catalogue, check-gates, a run through wfen (recorded, history, findings), severity through cfgs, a waiver with its expiry, the release verdict. |
 | `set kv` | integration | `aoex-cfgs` `help_names_every_setting_of_every_installed_family` | test | help names every setting of every installed family |
 | `set kv` | integration | `aoex-cfgs` `an_estate_setting_is_set_read_and_reset_in_its_file` | test | an estate setting is set read and reset in its file |
@@ -79,15 +84,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 
 ## 3. Not tested yet
 
-A required kind without a test, and the rule that requires it.
-
-| command | missing | required because |
-|---|---|---|
-| `get key` | unit | a spec command of a family with Rust crates |
-| `list changes` | unit | a spec command of a family with Rust crates |
-| `list kvs` | unit | a spec command of a family with Rust crates |
-| `reset key` | unit | a spec command of a family with Rust crates |
-| `set kv` | unit | a spec command of a family with Rust crates |
+Every command has every required kind.
 
 ## 4. Called, the result not checked
 
@@ -97,6 +94,6 @@ None.
 
 | command | reason |
 |---|---|
-| `get policy` | the router's own commands (ao-clap, the same code in every family) — tested once, in the clap and aoex suites |
-| `set policy` | the router's own commands (ao-clap, the same code in every family) — tested once, in the clap and aoex suites |
+| `get policy` | the router's own commands (ao-clap, the same code in every family) — tested once, by aoex's scenario policy-router |
+| `set policy` | the router's own commands (ao-clap, the same code in every family) — tested once, by aoex's scenario policy-router |
 
