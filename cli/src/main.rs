@@ -373,13 +373,17 @@ fn run(cli: Cli) -> Result<(), String> {
     if let Top::GenSpecsCli { out } = &cli.command {
         return gen_specs_cli(out);
     }
-    let env = Env::from_process();
-    let cats = catalogues(&env, cli.catalogue_root.as_deref());
+    run_in(&Env::from_process(), cli)
+}
+
+/// Run one parsed command against the installation's roots `env`.
+fn run_in(env: &Env, cli: Cli) -> Result<(), String> {
+    let cats = catalogues(env, cli.catalogue_root.as_deref());
     for p in &cats.problems {
         eprintln!("aoex cfgs: warning: {p}");
     }
-    let deps = deps(&env, cli.catalogue_root.as_deref());
-    let ctx = Ctx { env: &env, cats: &cats, deps: &deps, dry: false };
+    let deps = deps(env, cli.catalogue_root.as_deref());
+    let ctx = Ctx { env, cats: &cats, deps: &deps, dry: false };
     match cli.command {
         Top::Help { topic } => help(&ctx, topic.as_deref()),
         Top::List { cmd: ListCmd::Kvs { catalogue, family, group, scope, caller, json } } => list(&ctx, catalogue.as_deref(), family.as_deref(), group.as_deref(), scope.as_deref(), caller.as_deref(), json),
@@ -1514,3 +1518,7 @@ fn gen_man(out: &Path) -> Result<(), String> {
     }
     write(&command_spec::clap_bridge::with_policy(Cli::command(), "cfgs"), "aoex-cfgs", out)
 }
+
+#[cfg(test)]
+#[path = "command_tests.rs"]
+mod command_tests;
