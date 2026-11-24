@@ -9,7 +9,7 @@
 # value stored at that layer and the inherited one is in force again.
 name: set-reset
 description: |-
-  Scenario: an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited.
+  Scenario: an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited; list changes audits every one of them and names an edited line.
 runner: shell
 variables:
   WORK: ''   # the scratch for captures. Required.
@@ -70,3 +70,30 @@ tasks:
     aoex cfgs reset key demo.engine.account > /dev/null;
     ! grep -q 'AO_DEMO_ACCOUNT' "${AO_HOME}/config/ao.env";
     aoex cfgs get key demo.engine.account | grep -q '\[default\]'
+- name: list-changes-is-the-audit-of-all-that
+  # every set and reset above, in order, with who, where and from what to
+  # what; one key's changes alone; nothing since a day to come; and an edited
+  # line breaks the hash chain, which the listing says
+  depends_on: [reset-to-inherited]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs list changes --json > "${WORK}/changes.json";
+    python3 -c 'import json,sys; v=json.load(open(sys.argv[1])); c=v["changes"];
+    assert v["chain"]=="ok", v["chain"];
+    assert [(x["action"], x["key"], x["layer"], x.get("family"), x["old"], x["new"]) for x in c] == [
+    ("set", "demo.engine.account", "host", None, None, "anna"), ("set", "demo.engine.mode", "host", None, None, "enterprise"),
+    ("set", "demo.storage.archiver", "global", None, None, "tar"), ("set", "demo.storage.archiver", "family", "ctnr", None, "zip"),
+    ("reset", "demo.storage.archiver", "family", "ctnr", "zip", None), ("reset", "demo.engine.account", "host", None, "anna", None)], c;
+    assert all(x["account"] and x["ts"].endswith("Z") for x in c) and len({x["prev"] for x in c})==len(c), c' "${WORK}/changes.json";
+    aoex cfgs list changes > "${WORK}/changes.txt";
+    test "$(wc -l < "${WORK}/changes.txt")" -eq 6;
+    grep -Eq ' reset +demo.storage.archiver +family ctnr +zip → null$' "${WORK}/changes.txt";
+    aoex cfgs list changes demo.storage.archiver > "${WORK}/archiver.txt";
+    test "$(wc -l < "${WORK}/archiver.txt")" -eq 3; ! grep -q 'demo.engine' "${WORK}/archiver.txt";
+    aoex cfgs list changes --since 2099-01-01 | grep -qx 'no change recorded';
+    aoex cfgs list changes demo.nope | grep -q 'no change recorded of demo.nope';
+    sed -i '1s/anna/eve/' "${AO_DATA}/state/cfgs/audit.jsonl";
+    aoex cfgs list changes --json > "${WORK}/broken.json" 2> /dev/null || true;
+    python3 -c 'import json,sys; v=json.load(open(sys.argv[1])); assert "the chain is broken" in v["chain"] and v["chain"].startswith("line 2"), v["chain"]' "${WORK}/broken.json";
+    aoex cfgs list changes > /dev/null 2> "${WORK}/broken.err" || true;
+    grep -q 'line 2: the chain is broken' "${WORK}/broken.err"
