@@ -68,7 +68,7 @@ tasks:
     aoex cfgs reset key demo.storage.archiver --family ctnr > /dev/null;
     aoex cfgs get key ctnr demo.storage.archiver | grep -q '= tar   \[global\]';
     aoex cfgs reset key demo.engine.account > /dev/null;
-    ! grep -q 'AO_DEMO_ACCOUNT' "${AO_HOME}/config/ao.env";
+    ! grep -q 'AO_DEMO_ACCOUNT' "${AO_HOME}/config/ao.env" || exit 1;
     aoex cfgs get key demo.engine.account | grep -q '\[default\]'
 - name: list-changes-is-the-audit-of-all-that
   # every set and reset above, in order, with who, where and from what to
@@ -89,7 +89,7 @@ tasks:
     test "$(wc -l < "${WORK}/changes.txt")" -eq 6;
     grep -Eq ' reset +demo.storage.archiver +family ctnr +zip → null$' "${WORK}/changes.txt";
     aoex cfgs list changes demo.storage.archiver > "${WORK}/archiver.txt";
-    test "$(wc -l < "${WORK}/archiver.txt")" -eq 3; ! grep -q 'demo.engine' "${WORK}/archiver.txt";
+    test "$(wc -l < "${WORK}/archiver.txt")" -eq 3; ! grep -q 'demo.engine' "${WORK}/archiver.txt" || exit 1;
     aoex cfgs list changes --since 2099-01-01 | grep -qx 'no change recorded';
     aoex cfgs list changes demo.nope | grep -q 'no change recorded of demo.nope';
     sed -i '1s/anna/eve/' "${AO_DATA}/state/cfgs/audit.jsonl";
