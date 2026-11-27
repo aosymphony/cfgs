@@ -31,9 +31,8 @@ fn serve_is_the_families_rest_api() {
     assert!(text.contains(&format!("the REST API of {FAMILY}")), "{text}");
 
     let dir = tempfile::tempdir().unwrap();
-    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let mut child = Command::new(BIN)
-        .args(["serve", "--listen", &format!("127.0.0.1:{port}")])
+        .args(["serve", "--listen", "127.0.0.1:0"])
         .env("AO_HOME", dir.path().join("home"))
         .env("AO_DATA", dir.path().join("data"))
         .env("AO_USERS_FILE", dir.path().join("no-accounts.toml"))
@@ -42,9 +41,10 @@ fn serve_is_the_families_rest_api() {
         .env_remove("AO_CFGS_CATALOGUE_ROOT")
         .env_remove("AO_STND_CATALOGUE")
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .unwrap();
+    let port = served_port(&mut child);
     let health = get(port, &format!("/api/v1/{FAMILY}/health"));
     let list = get(port, &format!("/api/v1/{FAMILY}"));
     let openapi = get(port, &format!("/api/v1/{FAMILY}/openapi.json"));
@@ -53,4 +53,31 @@ fn serve_is_the_families_rest_api() {
     assert!(health.starts_with("HTTP/1.1 200") && health.contains("\"ok\":true"), "{health}");
     assert!(list.starts_with("HTTP/1.1 200") && list.contains("\"name\":"), "{list}");
     assert!(openapi.starts_with("HTTP/1.1 200") && openapi.contains(&format!("/api/v1/{FAMILY}/")), "{openapi}");
+}
+
+/// THE PORT THE SERVER SAYS IT LISTENS ON. The test asks for port 0: the OS
+/// chooses the port at the server's own bind, and the server holds it from
+/// then on. A port the test chose itself — a listener bound and dropped —
+/// is free for anyone until the server binds it: on a busy host a neighbour
+/// takes it in between, and the test talks to a stranger (or the server
+/// cannot bind). The rest of the server's stderr is read away on a thread,
+/// so the server never waits on a full pipe.
+fn served_port(child: &mut std::process::Child) -> u16 {
+    use std::io::BufRead;
+    let mut err = std::io::BufReader::new(child.stderr.take().expect("the server's stderr is piped"));
+    let mut said = String::new();
+    loop {
+        let mut line = String::new();
+        if err.read_line(&mut line).unwrap_or(0) == 0 {
+            panic!("the server ended without saying where it listens:\n{said}");
+        }
+        if let Some(at) = line.find("listens on http://127.0.0.1:") {
+            let digits: String = line[at + "listens on http://127.0.0.1:".len()..].chars().take_while(|c| c.is_ascii_digit()).collect();
+            std::thread::spawn(move || {
+                let _ = std::io::copy(&mut err, &mut std::io::sink());
+            });
+            return digits.parse().expect("a port");
+        }
+        said.push_str(&line);
+    }
 }
