@@ -257,9 +257,10 @@ key-value belongs to the OS user.
    `store`; cfgs shows such a key-value and refuses to change it — the store
    joins cfgs-lib's list when cfgs can write it.
 
-The catalogues shipped: 51 catalogues, 627 key-values, 15 groups.
+The catalogues shipped: 52 catalogues, 627 key-values, 15 groups.
 
-- ao (246: the estate's install key-values, the benchmarks' parameters and variants (group bench), the Ceph cluster's desired state (group ceph) and the gates' `ao.gate.*`);
+- ao (205: the estate's install key-values, the Ceph cluster's desired state (group ceph) and the gates' `ao.gate.*`);
+- bnch (51: the benchmarks' parameters, the bench store and the named variants, group bench — `bnch.bench.*`; the old names `ao.bench.*` in `config/ao/bench.env` are read by the bench scripts this release);
 - fgui (41, the GUI's);
 - wfen (22);
 - moni (15);
@@ -291,7 +292,7 @@ of the Configuration window's windows, of `list kvs` and of `help`:
 | runs | runs and scheduling — wl-launch (daemon · spawn), wl-fast, queues and worklists, polls, auto-spawn |
 | resources | workers, pools, threads, parallel steps, caps, the overload thresholds, timeouts |
 | storage | chain roots, stores and state directories, archivers, compression, container size, copies, record retention |
-| ceph | the estate's Ceph cluster as desired state: the pools' placement groups, bulk and autoscaler, the OSD memory target and scheduler profile, the MDS cache (`ao.ceph.*`; compared and applied by ao-ao's `fleet/nodes/bench/ceph-desired.py`) |
+| ceph | the estate's Ceph cluster as desired state: the pools' placement groups, bulk and autoscaler, the OSD memory target and scheduler profile, the MDS cache (`ao.ceph.*`; compared and applied by `ceph-desired.py` of the family bnch's `scripts/nodes`) |
 | connections | endpoints, URLs, ports, TLS, the firewall, the Collabora and dmsp addresses, connection directories |
 | security | access, the login options, authorization errors, roles, service accounts, key references |
 | ai | the AI providers, their keys (by reference), the provider manifests |
