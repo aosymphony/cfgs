@@ -18,7 +18,7 @@ beside the family. One entry per key-value:
 | field | |
 |---|---|
 | `key` | the family first: `fgui.tables.max-length`, `wfen.engine.service-account` |
-| `group` | one of the fleet's thirteen groups (`specs/configs/groups.yaml`: engines · runs · resources · storage · connections · security · ai · documents · integration · appearance · tables · messages · gates) |
+| `group` | one of the fleet's fifteen groups (`specs/configs/groups.yaml`: engines · runs · resources · storage · ceph · connections · security · ai · documents · integration · appearance · tables · messages · gates · bench) |
 | `scope` | `user` (each account its own), `instance` (one family's daemon, every user), `estate` (the whole host) |
 | `store` | where the value lives: `user-prefs` (`$AO_DATA/ao/fgui-prefs/<user>.json`), a family daemon's file, `ao-env` (`$AO_HOME/config/ao.env`), … |
 | `type`, `values`, `default` | what may be set, each value with its meaning |
