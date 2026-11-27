@@ -257,9 +257,9 @@ key-value belongs to the OS user.
    `store`; cfgs shows such a key-value and refuses to change it — the store
    joins cfgs-lib's list when cfgs can write it.
 
-The catalogues shipped: 51 catalogues, 624 key-values, 15 groups.
+The catalogues shipped: 51 catalogues, 627 key-values, 15 groups.
 
-- ao (244: the estate's install key-values, the benchmarks' parameters and variants (group bench), the Ceph cluster's desired state (group ceph) and the gates' `ao.gate.*`);
+- ao (246: the estate's install key-values, the benchmarks' parameters and variants (group bench), the Ceph cluster's desired state (group ceph) and the gates' `ao.gate.*`);
 - fgui (41, the GUI's);
 - wfen (22);
 - moni (15);
