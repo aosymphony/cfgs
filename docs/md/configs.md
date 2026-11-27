@@ -46,8 +46,8 @@ The zone, the GUI and REST port blocks, the services `ao-gui` and `ao-api`, and 
 
 | port | proto | what | binds by default | opened by |
 |---|---|---|---|---|
-| 7869 | tcp | the GUI (its port P in `$AO_DATA/ao/fgui-ports.map`) | 127.0.0.1 (`AO_FGUI_HOST`) | service `ao-gui` |
-| 7969 | tcp | the REST API, `aoex cfgs serve` (P + 100) | 127.0.0.1 (`--listen`) | service `ao-api` |
+| 7828 | tcp | the GUI (its port P in `$AO_DATA/ao/fgui-ports.map`) | 127.0.0.1 (`AO_FGUI_HOST`) | service `ao-gui` |
+| 7928 | tcp | the REST API, `aoex cfgs serve` (P + 100) | 127.0.0.1 (`--listen`) | service `ao-api` |
 
-- 7869 is the reference host's value of P.
+- 7828 is the reference host's value of P.
 <!-- END GENERATED firewall -->
