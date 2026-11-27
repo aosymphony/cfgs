@@ -299,10 +299,10 @@ fn an_env_file_in_a_new_family_directory_is_written() {
 // ── the groups ──────────────────────────────────────────────────────
 
 #[test]
-fn the_group_vocabulary_is_the_thirteen_in_order() {
+fn the_group_vocabulary_is_the_fifteen_in_order() {
     assert_eq!(
         groups::ids(),
-        vec!["engines", "runs", "resources", "storage", "connections", "security", "ai", "documents", "integration", "appearance", "tables", "messages", "gates"]
+        vec!["engines", "runs", "resources", "storage", "ceph", "connections", "security", "ai", "documents", "integration", "appearance", "tables", "messages", "gates", "bench"]
     );
     assert!(groups::all().iter().all(|g| !g.help.is_empty()));
     assert_eq!(groups::rank("storage"), 3);

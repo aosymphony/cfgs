@@ -44,7 +44,7 @@ the catalogue travels with the family; `aoex cfgs` reads the installed ones.
 family: wfen
 settings:
   - key: wfen.engine.service-account      # <family>.<part>.<name>
-    group: security                       # one of the fleet's thirteen groups (§7)
+    group: security                       # one of the fleet's fifteen groups (§7)
     scope: estate                         # user | instance | estate
     store: ao-env                         # where the value lives (§3)
     env: AO_WFEN_SERVICE_ACCOUNT          # the variable, for ao-env / env-file
@@ -75,7 +75,7 @@ settings:
 | field | |
 |---|---|
 | `key` | `<family>.<part>.<name>` — the owning family first; the key is the value's name in every store, so it is never renamed |
-| `group` | one of the fleet's **thirteen groups** (§7.1) — exactly one; an unknown group or none is a catalogue error (a `section` still written is read and must be declared) |
+| `group` | one of the fleet's **fifteen groups** (§7.1) — exactly one; an unknown group or none is a catalogue error (a `section` still written is read and must be declared) |
 | `scope` | `user` (each account its own value), `instance` (one value for every user of a family's GUI daemon, or of the estate's GUI policy), `estate` (one value for the host) |
 | `store` | where the value lives — §3 |
 | `field` | the name inside the store, where it differs from the key's last part |
@@ -153,7 +153,7 @@ aoex cfgs force key <key|group> [--clear]
 ```
 
 - **`help`** — with no topic: the command, the layers, the scopes, who may
-  change what, when a change counts, the thirteen groups, then every family's
+  change what, when a change counts, the fifteen groups, then every family's
   key-values by group (scope, values, default). With a family, a group, a
   family's group or a key: that part in full — the help text, every value
   with its meaning, the default, the group and scope, the layers, where it is
@@ -257,16 +257,17 @@ key-value belongs to the OS user.
    `store`; cfgs shows such a key-value and refuses to change it — the store
    joins cfgs-lib's list when cfgs can write it.
 
-The catalogues shipped: 36 catalogues, 280 key-values, 13 groups.
+The catalogues shipped: 51 catalogues, 627 key-values, 15 groups.
 
-- ao (117: the estate's install key-values and the gates' `ao.gate.*`);
+- ao (246: the estate's install key-values, the benchmarks' parameters and variants (group bench), the Ceph cluster's desired state (group ceph) and the gates' `ao.gate.*`);
 - fgui (41, the GUI's);
 - wfen (22);
 - moni (15);
 - wlen (14);
 - pkmg (6);
 - user (5);
-- migr, obsv, prot (3 each: a correlation key-value beside the two below);
+- prot (14: the correlation, the storage, the scan and the notices, the benchmark prot's thresholds and variants);
+- migr, obsv (a correlation key-value beside the two below);
 - prvd (1);
 - every other family its `<family>.runs.wl-launch` and `wl-fast`;
 - every key-value names its group; the gate ao-ao `gate/check-config-groups.py` checks the fleet's.
@@ -290,6 +291,7 @@ of the Configuration window's windows, of `list kvs` and of `help`:
 | runs | runs and scheduling — wl-launch (daemon · spawn), wl-fast, queues and worklists, polls, auto-spawn |
 | resources | workers, pools, threads, parallel steps, caps, the overload thresholds, timeouts |
 | storage | chain roots, stores and state directories, archivers, compression, container size, copies, record retention |
+| ceph | the estate's Ceph cluster as desired state: the pools' placement groups, bulk and autoscaler, the OSD memory target and scheduler profile, the MDS cache (`ao.ceph.*`; compared and applied by ao-ao's `fleet/nodes/bench/ceph-desired.py`) |
 | connections | endpoints, URLs, ports, TLS, the firewall, the Collabora and dmsp addresses, connection directories |
 | security | access, the login options, authorization errors, roles, service accounts, key references |
 | ai | the AI providers, their keys (by reference), the provider manifests |
@@ -299,6 +301,7 @@ of the Configuration window's windows, of `list kvs` and of `help`:
 | tables | the column rule, the ↔ / ↕ defaults, the shortening rule, the rows for the average, the lengths |
 | messages | message mode, file and rows, traces, the refresh interval, lineage events, the estate watch |
 | gates | the fleet gates: each gate's severity (fail · warn · off), the families it counts, its thresholds (`ao.gate.<name>.*`; waivers: `aoex sdlc gate waiver`) |
+| bench | the benchmarks: thresholds, nodes, sizes, jobs, durations, the fill, the watchdog, the quiet nodes, the benchmark lock, the bench store, and the named variants (`<family>.bench.*`; a run's own parameters override them) |
 
 ### 7.2 The layers
 
