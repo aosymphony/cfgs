@@ -22,6 +22,7 @@ scripts/aoex.sh cfgs example force-key
 | `list-kvs` | `list kvs` | every key-value by group with its layer; one catalogue, one group, one scope, one family's view, the JSON |
 | `get-key` | `get key` | one key-value's value in force: the default, a global value, one family's own value, the JSON; an unknown key refused |
 | `list-changes` | `list changes` | the audit of every change: all, one key since a date, the JSON with the chain verdict; a removed line breaks the chain (exit 1) |
+| `migrate-units` | `migrate units` | a node's size value written without its unit: named by `--check` (exit 1), listed by `--dry-run`, converted and audited, the check then passes |
 
 ## Changing the key-values — group `execute`
 

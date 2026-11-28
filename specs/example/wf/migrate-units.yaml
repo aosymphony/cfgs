@@ -1,0 +1,56 @@
+# AO example workflow — the example IS this file.
+# Run it with: scripts/aoex.sh cfgs example migrate-units
+#
+# `aoex cfgs migrate units`: a size value carries its unit. A node that still
+# holds a value written the old way (`16G`, a bare number) is named by
+# `--check` (exit 1 — the activation's check), listed before → after by
+# `--dry-run` (nothing written), and converted by the command itself with the
+# family's former reading (16G → 16GiB), each change recorded in cfgs' audit.
+
+name: migrate-units
+kind: atomic
+group: execute
+card: migrate units
+description: |-
+  A scratch node with a bench size written without its unit: the check names it and fails, the dry run lists it and writes nothing, the conversion rewrites it and audits the change, the check then passes.
+runner: shell
+variables:
+  WORK: ''                      # the run's scratch (bound by the sandbox)
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-node-with-a-bare-size
+  # the run's own AO_HOME: one environment file, one value without its unit, one with
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; mkdir -p "${WORK}" "${HOME}" "${AO_HOME}/config/bnch" "${AO_DATA}";
+    printf '# the roots\n' > "${AO_HOME}/config/ao.env";
+    printf 'AO_BENCH_CEPHFS_SIZE=16G\nAO_BENCH_RBD_SIZE=8GiB\n' > "${AO_HOME}/config/bnch/bench.env"
+- name: the-check-names-it
+  depends_on: [a-node-with-a-bare-size]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs migrate units --check > "${WORK}/check.txt" 2>&1 || rc=$?;
+    cat "${WORK}/check.txt"; test "$rc" = 1; grep -q '16G → 16GiB' "${WORK}/check.txt"
+- name: the-dry-run-writes-nothing
+  depends_on: [the-check-names-it]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units --dry-run | tee "${WORK}/dry.txt";
+    grep -q '^DRY RUN' "${WORK}/dry.txt"; grep -qx 'AO_BENCH_CEPHFS_SIZE=16G' "${AO_HOME}/config/bnch/bench.env"
+- name: the-conversion
+  depends_on: [the-dry-run-writes-nothing]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units | tee "${WORK}/apply.txt";
+    grep -qx 'AO_BENCH_CEPHFS_SIZE=16GiB' "${AO_HOME}/config/bnch/bench.env"; grep -qx 'AO_BENCH_RBD_SIZE=8GiB' "${AO_HOME}/config/bnch/bench.env";
+    aoex cfgs list changes | tee "${WORK}/changes.txt"; grep -q 'migrate-units' "${WORK}/changes.txt"
+- name: the-check-then-passes
+  depends_on: [the-conversion]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units --check | tee "${WORK}/check2.txt";
+    grep -q 'every size value of this node carries its unit' "${WORK}/check2.txt"
