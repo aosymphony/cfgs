@@ -166,35 +166,17 @@ pub fn env_file_path(ao_home: &Path, s: &Setting) -> Option<PathBuf> {
     }
 }
 
-/// The name of an active line (`NAME=…` or `export NAME=…`), if it is one.
+/// The name of an active line (`NAME=…` or `export NAME=…`), if it is one
+/// — the fleet's one env dialect (`fndn_prim::envfile`), shell names only.
 fn line_name(line: &str) -> Option<&str> {
-    let t = line.trim_start();
-    if t.starts_with('#') {
-        return None;
-    }
-    let t = t.strip_prefix("export ").map(str::trim_start).unwrap_or(t);
-    let (k, _) = t.split_once('=')?;
-    let k = k.trim();
-    (!k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then_some(k)
+    fndn_prim::envfile::parse_line(line).map(|(k, _)| k).filter(|k| k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
 }
 
-/// A variable's value in an environment file (the LAST active line wins,
-/// as a shell reading the file would see it), quotes stripped.
+/// A variable's value in an environment file — the fleet's one env dialect
+/// (`fndn_prim::read`: the LAST active line wins, as a shell reading the
+/// file would see it; matched quotes only; an inline ` #` comment).
 pub fn env_value(path: &Path, name: &str) -> Option<String> {
-    let text = std::fs::read_to_string(path).ok()?;
-    text.lines()
-        .filter(|l| line_name(l) == Some(name))
-        .filter_map(|l| l.split_once('=').map(|(_, v)| unquote(v.trim())))
-        .next_back()
-}
-
-fn unquote(v: &str) -> String {
-    let b = v.as_bytes();
-    if b.len() >= 2 && ((b[0] == b'"' && b[b.len() - 1] == b'"') || (b[0] == b'\'' && b[b.len() - 1] == b'\'')) {
-        v[1..v.len() - 1].to_string()
-    } else {
-        v.to_string()
-    }
+    fndn_prim::read::env_value(path, name)
 }
 
 /// A typed value as an environment value: a string bare, in double quotes
