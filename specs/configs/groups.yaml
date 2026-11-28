@@ -22,6 +22,9 @@ groups:
   - id: storage
     title: storage
     help: Chain roots, stores and state directories, archivers, compression, container size, copies and how long records are kept.
+  - id: ceph
+    title: Ceph cluster
+    help: The estate's Ceph cluster as desired state — the pools' placement groups, bulk and autoscaler, the OSDs' memory target and scheduler profile, the MDS cache; compared with the cluster and applied (four eyes, health-gated, one change at a time) by the node kit's ceph-desired step.
   - id: connections
     title: connections
     help: Endpoints, addresses and URLs, ports, TLS, the firewall, the Collabora and dmsp addresses, shared connection directories.
@@ -49,3 +52,6 @@ groups:
   - id: gates
     title: gates
     help: The fleet gates — each gate's severity (fail | warn | off), the families whose findings it counts and its thresholds (ao.gate.<name>.*); waivers are records, kept by `aoex ao gate waiver`.
+  - id: bench
+    title: benchmarks
+    help: The benchmarks' parameters — the thresholds, the nodes, sizes, jobs, durations, the fill and the watchdog, the quiet nodes and the benchmark lock — and the named variants (a benchmark with a parameter set, run by `--variant <name>`); a run's own parameters override them.
