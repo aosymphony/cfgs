@@ -13,10 +13,10 @@ path = "src/main.rs"
 [dependencies]
 # THE FLEET POLICY (user-ruled 2026-10-23: "policies can be defined for all families
 # which have a cli"): set | get policy, --policy P | none, the default policy
-command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.1.28", features = ["clap-bridge", "rest"] }
+command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.1.29", features = ["clap-bridge", "rest"] }
 cfgs-lib = { path = "../lib" }
 # the caller's session and its permission (an estate with accounts)
-user-lib = { git = "https://github.com/aosymphony/user.git", tag = "v1.1.28", default-features = false }
+user-lib = { git = "https://github.com/aosymphony/user.git", tag = "v1.1.29", default-features = false }
 clap = { version = "4", features = ["derive", "env", "string"] }
 clap_mangen = "0.2"
 serde_json = "1"
@@ -27,4 +27,4 @@ tempfile = "3"
 
 [build-dependencies]
 # build.rs: the release it was built from (command_spec::release::stamp)
-command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.1.28" }
+command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.1.29" }
