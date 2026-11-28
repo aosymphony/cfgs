@@ -4,13 +4,16 @@
 //! (0600), each carrying the SHA-256 of the line before it (`prev`) — a
 //! removed or edited line breaks the chain ([`verify`]). Written by every
 //! writer of a setting that uses this library (`aoex cfgs set kv | reset key |
-//! force key`); read by `aoex cfgs list changes`.
+//! force key`); read by `aoex cfgs list changes`. The file is the fleet's
+//! hash-chained journal (`fndn_prim::journal`, `Chain::CFGS`): an append
+//! takes the file's exclusive lock and reads only its tail, so concurrent
+//! writers (the GUI daemon, a terminal) keep the chain whole.
 
 use std::path::{Path, PathBuf};
 
+use fndn_prim::journal::{Chain, Journal};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 /// One change.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -44,8 +47,9 @@ pub fn path(ao_data: &Path) -> PathBuf {
     ao_data.join("state").join("cfgs").join("audit.jsonl")
 }
 
-fn sha256_hex(s: &str) -> String {
-    Sha256::digest(s.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+/// The journal.
+pub fn journal(ao_data: &Path) -> Journal {
+    Journal::open(path(ao_data), Chain::CFGS)
 }
 
 /// The current time, RFC 3339 UTC (seconds).
@@ -66,26 +70,26 @@ pub fn now_rfc3339() -> String {
     format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", t / 3600, t / 60 % 60, t % 60)
 }
 
-/// Append one change (its `ts` and `prev` filled here).
+/// Append one change (its `ts` filled here, its `prev` under the journal's
+/// lock).
 pub fn append(ao_data: &Path, mut c: Change) -> Result<(), String> {
-    use std::io::Write;
     let f = path(ao_data);
+    // the directory as before (the state's, not the journal's 0700)
     if let Some(d) = f.parent() {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
-    let text = std::fs::read_to_string(&f).unwrap_or_default();
-    c.prev = text.lines().rfind(|l| !l.trim().is_empty()).map(sha256_hex).unwrap_or_default();
     if c.ts.is_empty() {
         c.ts = now_rfc3339();
     }
-    let line = serde_json::to_string(&c).map_err(|e| e.to_string())?;
-    let mut o = std::fs::OpenOptions::new().create(true).append(true).open(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+    c.prev.clear();
+    let object = serde_json::to_string(&c).map_err(|e| e.to_string())?;
+    journal(ao_data).append_object(&object).map_err(|e| format!("{}: {e}", f.display()))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600));
     }
-    o.write_all(format!("{line}\n").as_bytes()).map_err(|e| format!("{}: {e}", f.display()))
+    Ok(())
 }
 
 /// The changes, oldest first: of one key (or group) when given, from
@@ -103,18 +107,11 @@ pub fn read(ao_data: &Path, key: Option<&str>, since: Option<&str>) -> Vec<Chang
 /// The chain holds: every line names the SHA-256 of the line before it.
 /// `Err` names the first line (1-based) that does not.
 pub fn verify(ao_data: &Path) -> Result<usize, String> {
-    let text = std::fs::read_to_string(path(ao_data)).unwrap_or_default();
-    let mut prev = String::new();
-    let mut n = 0;
-    for (i, l) in text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
-        let c: Change = serde_json::from_str(l).map_err(|e| format!("line {}: {e}", i + 1))?;
-        if c.prev != prev {
-            return Err(format!("line {}: the chain is broken (a line before it was removed or edited)", i + 1));
-        }
-        prev = sha256_hex(l);
-        n += 1;
+    let v = journal(ao_data).verify().map_err(|e| format!("{}: {e}", path(ao_data).display()))?;
+    match v.breaks.first() {
+        Some(line) => Err(format!("line {line}: the chain is broken (a line before it was removed or edited)")),
+        None => Ok(v.records as usize),
     }
-    Ok(n)
 }
 
 #[cfg(test)]
@@ -146,5 +143,58 @@ mod tests {
         std::fs::write(&f, t).unwrap();
         assert!(verify(d.path()).unwrap_err().contains("line 3"));
         assert!(now_rfc3339().ends_with('Z') && now_rfc3339().len() == 20);
+    }
+
+    /// THE APPEND THE JOURNAL REPLACED (unlocked, the whole file read).
+    fn old_append(ao_data: &Path, mut c: Change) {
+        use sha2::{Digest, Sha256};
+        use std::io::Write;
+        let f = path(ao_data);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        let text = std::fs::read_to_string(&f).unwrap_or_default();
+        c.prev = text.lines().rfind(|l| !l.trim().is_empty()).map(|l| Sha256::digest(l.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()).unwrap_or_default();
+        let line = serde_json::to_string(&c).unwrap();
+        let mut o = std::fs::OpenOptions::new().create(true).append(true).open(&f).unwrap();
+        o.write_all(format!("{line}\n").as_bytes()).unwrap();
+    }
+
+    fn change(i: usize) -> Change {
+        Change { ts: format!("2026-11-28T10:00:{:02}Z", i % 60), account: "anna".into(), action: "set".into(), key: format!("k.{i}"), layer: "global".into(), old: Value::Null, new: serde_json::json!({"prev": "inner", "n": i}), ..Default::default() }
+    }
+
+    #[test]
+    fn the_journal_writes_the_bytes_the_old_append_wrote() {
+        let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        for i in 0..50 {
+            old_append(a.path(), change(i));
+            append(b.path(), change(i)).unwrap();
+        }
+        assert_eq!(std::fs::read(path(a.path())).unwrap(), std::fs::read(path(b.path())).unwrap(), "the same file, byte for byte");
+        // a file the old append wrote (blank lines inside) verifies and continues
+        let mut t = std::fs::read_to_string(path(a.path())).unwrap();
+        t.push('\n');
+        std::fs::write(path(a.path()), &t).unwrap();
+        assert_eq!(verify(a.path()).unwrap(), 50);
+        append(a.path(), change(50)).unwrap();
+        assert_eq!(verify(a.path()).unwrap(), 51);
+    }
+
+    #[test]
+    fn concurrent_writers_keep_the_chain_whole() {
+        let d = tempfile::tempdir().unwrap();
+        let data = d.path().to_path_buf();
+        let (n, m) = (8, 40);
+        let hs: Vec<_> = (0..n)
+            .map(|w| {
+                let data = data.clone();
+                std::thread::spawn(move || {
+                    for i in 0..m {
+                        append(&data, change(w * 1000 + i)).unwrap();
+                    }
+                })
+            })
+            .collect();
+        hs.into_iter().for_each(|h| h.join().unwrap());
+        assert_eq!(verify(&data).unwrap(), n * m);
     }
 }
