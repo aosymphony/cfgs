@@ -85,7 +85,7 @@ pub fn append(ao_data: &Path, mut c: Change) -> Result<(), String> {
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600));
     }
-    writeln!(o, "{line}").map_err(|e| format!("{}: {e}", f.display()))
+    o.write_all(format!("{line}\n").as_bytes()).map_err(|e| format!("{}: {e}", f.display()))
 }
 
 /// The changes, oldest first: of one key (or group) when given, from
