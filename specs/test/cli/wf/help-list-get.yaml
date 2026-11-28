@@ -53,10 +53,12 @@ tasks:
     grep -q 'demo.engine.account = demo' "${WORK}/get.txt"
 - name: an-unknown-key-is-refused-and-nothing-is-written
   # nothing of cfgs is written (the family's layer, any cfgs store) — the
-  # data root itself holds the engine's records of the run's own steps
+  # data root itself holds the engine's records of the run's own steps; the
+  # look is relative to the data root, so a run whose own path holds /cfgs/
+  # (the gate's case directory) does not match itself
   depends_on: [list-and-get]
   command: >-
     unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs get key demo.nope 2> "${WORK}/nope.err" || rc=$?;
     test "$rc" -ne 0 && grep -q 'unknown key-value `demo.nope`' "${WORK}/nope.err"
-    && test ! -e "${AO_DATA}/demo" && test -z "$(find "${AO_DATA}" -path '*/cfgs/*' | head -1)"
+    && test ! -e "${AO_DATA}/demo" && test -z "$(cd "${AO_DATA}" && find . -path '*/cfgs/*' -print -quit)"
     && test "$(cat "${AO_HOME}/config/ao.env")" = '# the roots'
