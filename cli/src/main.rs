@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use cfgs_lib::catalogue::{daemon_store, env_store, shared_store};
+use cfgs_lib::catalogue::{daemon_store, env_store, records_store, shared_store};
 use cfgs_lib::layers::{self, in_view, scope_tag, At, Item, Layers, Resolved, GLOBAL};
 use cfgs_lib::{allowed, groups, layered, permission_for, shown, stores, validate, Catalogue, Catalogues, Deps, Setting};
 use clap::{Parser, Subcommand};
@@ -167,6 +167,12 @@ enum GetCmd {
         /// first argument names, else the global value (family ao).
         #[arg(long)]
         family: Option<String>,
+        /// A per-node value of the estate's records (a key-value whose help
+        /// says it may differ per node): the value in force on that node (its override, else the
+        /// estate-wide value). Empty = the estate-wide value.
+        #[arg(long, value_name = "NODE")]
+        node: Option<String>,
+
         /// The family whose command is running (default: AO_RUN_FAMILY).
         #[arg(long = "for", value_name = "RUN_FAMILY", env = "AO_RUN_FAMILY")]
         caller: Option<String>,
@@ -196,6 +202,11 @@ enum SetCmd {
         /// daemon's.
         #[arg(long)]
         family: Option<String>,
+        /// A per-node value of the estate's records (a key-value whose help
+        /// says it may differ per node): that node's override beside the
+        /// estate-wide value. Empty = the estate-wide value.
+        #[arg(long, value_name = "NODE")]
+        node: Option<String>,
         /// true = a DRY RUN: the value checked and the change it would make
         /// reported (where, old → new) — nothing written.
         #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
@@ -223,6 +234,11 @@ enum ResetCmd {
         /// value (family ao); a GUI daemon's key-value: every daemon's.
         #[arg(long)]
         family: Option<String>,
+        /// A per-node value of the estate's records (a key-value whose help
+        /// says it may differ per node): that node's override beside the
+        /// estate-wide value. Empty = the estate-wide value.
+        #[arg(long, value_name = "NODE")]
+        node: Option<String>,
         /// true = a DRY RUN: the value checked and the change it would make
         /// reported (where, old → new) — nothing written.
         #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
@@ -387,18 +403,21 @@ fn run_in(env: &Env, cli: Cli) -> Result<(), String> {
     match cli.command {
         Top::Help { topic } => help(&ctx, topic.as_deref()),
         Top::List { cmd: ListCmd::Kvs { catalogue, family, group, scope, caller, json } } => list(&ctx, catalogue.as_deref(), family.as_deref(), group.as_deref(), scope.as_deref(), caller.as_deref(), json),
-        Top::Get { cmd: GetCmd::Key { setting, family, caller, json } } => {
+        Top::Get { cmd: GetCmd::Key { setting, family, node, caller, json } } => {
             let (fam, key) = match (setting.as_slice(), family) {
                 ([f, k], None) => (Some(f.clone()), k.clone()),
                 ([_, _], Some(_)) => return Err("name the family once: `get key <family> <key>` or `get key <key> --family F`".into()),
                 ([k], f) => (f, k.clone()),
                 _ => unreachable!(),
             };
+            if let Some(n) = node.as_deref() {
+                return get_record(&ctx, &key, Some(n), json);
+            }
             get(&ctx, &key, fam.as_deref(), caller.as_deref(), json)
         }
-        Top::Set { cmd: SetCmd::Kv { key, value, family, dry_run } } => change(&Ctx { dry: dry_run, ..ctx }, &key, Some(Value::String(value)), family.as_deref()),
-        Top::Reset { cmd: ResetCmd::Key { key: Some(key), family, dry_run, .. } } => change(&Ctx { dry: dry_run, ..ctx }, &key, None, family.as_deref()),
-        Top::Reset { cmd: ResetCmd::Key { key: None, group, family, dry_run } } => reset_group(&Ctx { dry: dry_run, ..ctx }, group.as_deref().unwrap_or_default(), family.as_deref()),
+        Top::Set { cmd: SetCmd::Kv { key, value, family, node, dry_run } } => change_at(&Ctx { dry: dry_run, ..ctx }, &key, Some(Value::String(value)), family.as_deref(), node.as_deref()),
+        Top::Reset { cmd: ResetCmd::Key { key: Some(key), family, node, dry_run, .. } } => change_at(&Ctx { dry: dry_run, ..ctx }, &key, None, family.as_deref(), node.as_deref()),
+        Top::Reset { cmd: ResetCmd::Key { key: None, group, family, dry_run, .. } } => reset_group(&Ctx { dry: dry_run, ..ctx }, group.as_deref().unwrap_or_default(), family.as_deref()),
         Top::Force { cmd: ForceCmd::Key { item, clear, dry_run } } => force(&Ctx { dry: dry_run, ..ctx }, &item, !clear),
         Top::List { cmd: ListCmd::Changes { key, since, json } } => history(&ctx, key.as_deref(), since.as_deref(), json),
         Top::GenMan { .. } | Top::GenSpecsCli { .. } => unreachable!(),
@@ -472,7 +491,7 @@ fn find<'a>(cats: &'a Catalogues, key: &str) -> Result<&'a Setting, String> {
         return Err("no family ships a key-value catalogue here — none installed under AO_HOME (or name --catalogue-root)".into());
     }
     if let Some(s) = cats.setting(key) {
-        if s.key != key {
+        if s.key != key && s.record_of(key).is_none() {
             eprintln!("note: `{key}` is the former name of `{}` — it is accepted for one release; use `{}`", s.key, s.key);
         }
         return Ok(s);
@@ -693,6 +712,14 @@ fn values(env: &Env, d: &Daemons, s: &Setting, only: Option<&str>) -> Result<Vec
     if env_store(&s.store) {
         return Ok(vec![(None, from_file(env, s, None, None).unwrap_or(Current { value: s.default.clone(), source: "default".into() }))]);
     }
+    if records_store(&s.store) {
+        // a record key is one key-value per record: its own rows say it
+        let cur = match s.placeholder() {
+            Some((_, n)) => Current { value: s.default.clone(), source: format!("per {n} — `aoex cfgs get key {}` with the {n} named", s.key) },
+            None => record_value(env, s, &s.key, None).unwrap_or(Current { value: s.default.clone(), source: "default".into() }),
+        };
+        return Ok(vec![(None, cur)]);
+    }
     if !daemon_store(&s.store) {
         return Ok(vec![(None, Current { value: s.default.clone(), source: format!("default — store `{}` is not one cfgs reads", s.store) })]);
     }
@@ -871,6 +898,12 @@ fn opt(v: &Option<Value>) -> String {
 
 fn get(ctx: &Ctx, key: &str, family: Option<&str>, run: Option<&str>, as_json: bool) -> Result<(), String> {
     let s = find(ctx.cats, key)?;
+    if records_store(&s.store) {
+        if family.is_some() {
+            return Err(format!("{}: one value for the estate (the estate's records) — it has no family layer; drop the family", s.key));
+        }
+        return get_record(ctx, key, None, as_json);
+    }
     let target = family.unwrap_or(GLOBAL);
     let d = Daemons::new(ctx.env);
     let sh = shown_value(ctx, &d, s, target, run)?;
@@ -960,6 +993,92 @@ fn layer_words(at: &At) -> String {
         At::Layer(f) => format!("{f}'s own value — over global and over any product running {f}"),
         At::Account(u) => format!("your account ({u}) — over the family values"),
     }
+}
+
+/// A change with its node (the estate's records only).
+fn change_at(ctx: &Ctx, key: &str, value: Option<Value>, family: Option<&str>, node: Option<&str>) -> Result<(), String> {
+    let s = find(ctx.cats, key)?;
+    if records_store(&s.store) {
+        if family.is_some() {
+            return Err(format!("{}: one value for the estate (the estate's records) — it has no family layer; drop --family", s.key));
+        }
+        let typed = match &value {
+            Some(v) => Some(validate(s, v).map_err(|e| e.replacen(&s.key, key, 1))?),
+            None => None,
+        };
+        return change_record(ctx, s, key, typed, node);
+    }
+    if node.is_some() {
+        return Err(format!("{}: only a key-value of the estate's records differs per node — drop --node", s.key));
+    }
+    change(ctx, key, value, family)
+}
+
+/// A RECORD's value: the node's override, else the estate-wide value,
+/// else (none stored) `None` — the family's own value holds.
+fn record_value(env: &Env, s: &Setting, key: &str, node: Option<&str>) -> Option<Current> {
+    let file = cfgs_lib::records::file_of(&env.ao_home, env.ao_data.as_deref(), s)?;
+    if let Some(n) = node {
+        if let Ok(Some(v)) = cfgs_lib::records::path_of(s, key, Some(n)).and_then(|p| cfgs_lib::records::get(&file, &p)) {
+            return Some(Current { value: v, source: format!("node {n} ({})", file.display()) });
+        }
+    }
+    let p = cfgs_lib::records::path_of(s, key, None).ok()?;
+    cfgs_lib::records::get(&file, &p).ok().flatten().map(|v| Current { value: v, source: format!("estate ({})", file.display()) })
+}
+
+/// `get key` of the estate's records.
+fn get_record(ctx: &Ctx, key: &str, node: Option<&str>, as_json: bool) -> Result<(), String> {
+    let s = find(ctx.cats, key)?;
+    if !records_store(&s.store) {
+        return Err(format!("{}: only a key-value of the estate's records differs per node — drop --node", s.key));
+    }
+    if s.placeholder().is_some() && s.record_of(key).is_none() {
+        let (_, n) = s.placeholder().unwrap_or_default();
+        return Err(format!("{}: name the {n} — `{}`", s.key, s.key.replace(&format!("<{n}>"), &format!("<{n} id>"))));
+    }
+    let file = cfgs_lib::records::file_of(&ctx.env.ao_home, ctx.env.ao_data.as_deref(), s).ok_or_else(|| format!("{}: no records file", s.key))?;
+    let cur = record_value(ctx.env, s, key, node);
+    let (value, source) = match &cur {
+        Some(c) => (c.value.clone(), c.source.clone()),
+        None => (Value::Null, format!("not set — the {} family's own value holds (the shipped one, shown by its family)", s.family())),
+    };
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&json!({ "key": key, "setting": s.key, "group": s.group, "scope": "estate", "node": node, "value": value, "source": source, "file": file.display().to_string(), "layered": false })).map_err(|e| e.to_string())?);
+        return Ok(());
+    }
+    println!("estate: {key} = {}   [{source}]", if value.is_null() { "(not set)".to_string() } else { shown(&value) });
+    println!("  scope       estate · group {} · one value for the estate{}", s.group, if s.nodes { ", a node may override it (--node)" } else { "" });
+    println!("  stored in   {} (the estate's records — one source for every node)", file.display());
+    Ok(())
+}
+
+/// SET OR RESET a value of the estate's records: the permission
+/// (`configure` on ao), the file written, the audit.
+fn change_record(ctx: &Ctx, s: &Setting, key: &str, typed: Option<Value>, node: Option<&str>) -> Result<(), String> {
+    let env = ctx.env;
+    if s.placeholder().is_some() && s.record_of(key).is_none() {
+        let (_, n) = s.placeholder().unwrap_or_default();
+        return Err(format!("{}: name the {n} — `{}`", s.key, s.key.replace(&format!("<{n}>"), &format!("<{n} id>"))));
+    }
+    let perm = permission_for(s).unwrap_or("configure");
+    require_on(env, perm, Some("ao")).map_err(|e| format!("{key}: {e}"))?;
+    let file = cfgs_lib::records::file_of(&env.ao_home, env.ao_data.as_deref(), s).ok_or_else(|| format!("{}: no records file named", s.key))?;
+    let path = cfgs_lib::records::path_of(s, key, node)?;
+    let at = node.map(|n| format!("node {n}")).unwrap_or_else(|| "the estate".into());
+    if ctx.dry {
+        let old = cfgs_lib::records::get(&file, &path)?;
+        dry_said(&format!("{key} {} → {}   (for {at}, {} in {})", old.as_ref().map(shown).unwrap_or_else(|| "(not set)".into()), typed.as_ref().map(shown).unwrap_or_else(|| "(not set — the family's own value)".into()), path.join("."), file.display()));
+        return Ok(());
+    }
+    let old = cfgs_lib::records::set(&file, &path, typed.as_ref(), &cfgs_lib::records::head(s))?;
+    audit(env, if typed.is_some() { "set" } else { "reset" }, key, if node.is_some() { "node" } else { "estate" }, node.unwrap_or(""), old, typed.clone());
+    match &typed {
+        Some(v) => println!("{key} = {}   (for {at}; {} in {})", shown(v), path.join("."), file.display()),
+        None => println!("{key} reset   (for {at} — the {} family's own value holds; {} removed from {})", s.family(), path.join("."), file.display()),
+    }
+    println!("  takes effect {} (every node reads the one source)", s.applies_text());
+    Ok(())
 }
 
 fn change(ctx: &Ctx, key: &str, value: Option<Value>, family: Option<&str>) -> Result<(), String> {
@@ -1375,7 +1494,11 @@ fn help(ctx: &Ctx, topic: Option<&str>) -> Result<(), String> {
     }
     let s = find(cats, t)?;
     let d = Daemons::new(env);
-    let cur = shown_value(ctx, &d, s, GLOBAL, None).ok().map(|sh| cell(&sh));
+    let cur = if records_store(&s.store) && s.record_of(t).is_some() {
+        Some(record_value(env, s, t, None).map(|c| (shown(&c.value), c.source)).unwrap_or_else(|| ("(not set)".into(), format!("the {} family's own value holds", s.family()))))
+    } else {
+        shown_value(ctx, &d, s, GLOBAL, None).ok().map(|sh| cell(&sh))
+    };
     print!("{}", setting_text(s, cur));
     Ok(())
 }
@@ -1418,6 +1541,7 @@ fn where_text(s: &Setting) -> String {
         "fgui-auth" => "$AO_DATA/ao/fgui-auth.toml (the estate's; through any GUI daemon)".into(),
         "ao-env" => format!("{}=… in $AO_HOME/config/ao.env", s.env.as_deref().unwrap_or("?")),
         "env-file" => format!("{}=… in $AO_HOME/{}", s.env.as_deref().unwrap_or("?"), s.file.as_deref().unwrap_or("?")),
+        "estate-records" => format!("the estate's records: <estate store>/{} (else $AO_HOME/config/{}), field {} — one source for every node{}", s.file.as_deref().unwrap_or("?"), s.file.as_deref().unwrap_or("?"), s.key.split('.').skip(1).collect::<Vec<_>>().join("."), if s.nodes { "; a node's override under nodes.<node> (--node)" } else { "" }),
         other => format!("store `{other}` (not one cfgs writes)"),
     }
 }

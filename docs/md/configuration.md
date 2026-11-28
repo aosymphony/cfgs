@@ -80,11 +80,12 @@ settings:
 | `store` | where the value lives — §3 |
 | `field` | the name inside the store, where it differs from the key's last part |
 | `env`, `file` | the variable (`ao-env`, `env-file`) and the file (`env-file`, relative to `$AO_HOME`) |
-| `type` | `enum` (with `values`), `int` (with `min`, `max`), `bool`, `string`, `colour` (`#rrggbb`), `path`, `count` (a number or `all`), `map` (name → true/false), `url` (http(s), or empty = off) |
+| `type` | `enum` (with `values`), `int` (with `min`, `max`), `number` (any finite number, with `min`, `max`), `bool`, `string`, `colour` (`#rrggbb`), `path`, `count` (a number or `all`), `map` (name → true/false), `url` (http(s), or empty = off) |
 | `default` | the value when nothing is stored — itself checked against the type |
 | `help`, `examples` | the help text and example values with what they give |
 | `gui` | for a user key-value: where the GUI keeps its browser copy |
 | `applies` | when a change counts: `now`, `next-command`, `restart:<unit>` (any number); none is `now` |
+| `nodes` | store `estate-records` only: the value may differ per node of the estate (`set kv … --node N` writes that node's override beside the estate-wide value) |
 | `aliases` | the former keys of a renamed key-value, accepted by `get key`, `set kv`, `reset key`, `force key` and `help` for one release (a note names the new key); the stored value does not move |
 
 The check (cfgs-lib `check`, run on every catalogue `aoex cfgs` reads) refuses:
@@ -95,7 +96,9 @@ The check (cfgs-lib `check`, run on every catalogue `aoex cfgs` reads) refuses:
 - a former key (`aliases`) outside its family, or one that names another key-value too;
 - an unknown type or scope;
 - a user key-value outside `user-prefs` or without its browser copy;
-- an estate key-value outside an environment file (and one there that is not an estate key-value);
+- an estate key-value outside an environment file or the estate's records (and one there that is not an estate key-value);
+- a record key (`<family>.<part>.<name>.<field>` with one placeholder `<name>`) outside the estate's records, or with its placeholder first or last;
+- a key-value of the estate's records without its file, and `nodes: true` outside them;
 - an environment key-value without its variable or file;
 - an `applies` it does not know;
 - an enum without values;
@@ -115,6 +118,20 @@ A catalogue that fails is named and left out; the others stand.
 | `ao-env` | a `NAME=value` line of `$AO_HOME/config/ao.env` | directly |
 | `env-file` | a `NAME=value` line of `$AO_HOME/<file>` (`config/wfen.env`) | directly |
 | `cfgs` | `$AO_DATA/<family>/cfgs/layer.json` — a layered value only cfgs-lib reads (§7) | directly |
+| `estate-records` | `<estate store>/<file>` — a family's YAML file of records in the shared filesystem every node mounts (else `$AO_HOME/config/<file>`); one source for every node (§3.1) | directly |
+
+### 3.1 The estate's records
+
+A family keeps records every node reads from ONE file — the moni rule set's rules (`moni.rules.<rule>.<field>`, ao-moni docs/md/monitoring-rules.md):
+
+- the estate store: `AO_ESTATE_STORE` (`none` = none), else the store the node was written into (`$AO_DATA/invt/estate-store`), else `$AO_DATA/cephfs/estate` where it is there — the estate inventory's rule; without one `$AO_HOME/config/<file>`;
+- a RECORD KEY has one placeholder: `moni.rules.<rule>.interval-secs` is the key-value `interval-secs` of every rule — `aoex cfgs set kv moni.rules.host.interval-secs 30` writes `rules: {host: {interval-secs: 30}}`;
+- `--node N` (a key-value with `nodes: true`) writes that node's override beside it: `rules: {host: {nodes: {N: {interval-secs: 30}}}}`;
+- a plain key of the store is a top-level field (`moni.ruleset.evaluator` → `evaluator:`);
+- a reset removes the field, and the record and map it leaves empty — the family's own value holds again;
+- the file is written whole (a temporary file renamed over it, 0644), every other record kept, under a head that says cfgs writes it;
+- one value for the estate: no family layer (`--family` is refused), never forced;
+- the GUI writes the same (PUT `/api/v1/settings?node=N`, ao-fgui configs.md §6).
 
 **The layers of a layered key-value** (§7):
 
@@ -145,9 +162,9 @@ shell already carries the variable.
 ```
 aoex cfgs help [<family>|<group>|<family>.<group>|<key>]
 aoex cfgs list kvs [<catalogue>] [--family F] [--group G] [--scope user|instance|estate] [--for P] [--json]
-aoex cfgs get key [<family>] <key> [--for P] [--json]
-aoex cfgs set kv <key> <value> [--family F]
-aoex cfgs reset key <key> [--family F]
+aoex cfgs get key [<family>] <key> [--node N] [--for P] [--json]
+aoex cfgs set kv <key> <value> [--family F | --node N]
+aoex cfgs reset key <key> [--family F | --node N]
 aoex cfgs reset key --group G [--family F]
 aoex cfgs force key <key|group> [--clear]
 ```
@@ -183,6 +200,7 @@ aoex cfgs force key <key|group> [--clear]
   (§3): a GUI daemon's switch through the daemon (`--family F` names it), an
   environment key-value in its file (no `--family`: one value for the host),
   naming when the change counts and the service to restart.
+- **`--node N`** — a key-value of the estate's records (§3.1) that may differ per node: `set kv` and `reset key` write and remove that node's override; `get key` shows the value in force on that node (its override, else the estate's).
 - **`force key`** — force the global value of a layered key-value, or of every
   layered key-value of a group, over every family and every account;
   `--clear` lifts it.
@@ -233,6 +251,7 @@ On an estate with accounts (`aoex user login` first):
 | a GUI daemon's switch | the `configure` permission | the GUI daemon (the same check as the key-value's own route) |
 | the GUI authorization policy (`fgui.general.auth-errors`) | `admin-users` | the GUI daemon |
 | an estate key-value | the `configure` permission | `aoex cfgs`, against the estate's account store and roles |
+| a value of the estate's records (estate-wide or a node's override) | `configure` on `ao` | `aoex cfgs`, the GUI daemon |
 
 Without accounts (local mode) the files' own permissions are the gate; a user
 key-value belongs to the OS user.
@@ -240,7 +259,7 @@ key-value belongs to the OS user.
 ## 5.1 The audit of every change
 
 - Every change made through cfgs — `set kv`, `reset key`, `reset key --group`, `force key`, `force key --clear` — is one line of `$AO_DATA/state/cfgs/audit.jsonl` (0600).
-- A line holds the time, the account (the session's, else the OS user), the action, the key (or group), the layer (`global`, `family`, `account`, `host` for an environment file, `daemon` for a GUI daemon's store), the family and the values before and after.
+- A line holds the time, the account (the session's, else the OS user), the action, the key (or group), the layer (`global`, `family`, `account`, `host` for an environment file, `daemon` for a GUI daemon's store, `estate` or `node` for the estate's records — the node in the family field), the family and the values before and after.
 - Each line carries the SHA-256 of the line before it: a removed or edited line breaks the chain.
 - `aoex cfgs list changes [<key>] [--since DATE] [--json]` shows the changes and checks the chain; a broken chain is reported with exit 1.
 
@@ -257,13 +276,13 @@ key-value belongs to the OS user.
    `store`; cfgs shows such a key-value and refuses to change it — the store
    joins cfgs-lib's list when cfgs can write it.
 
-The catalogues shipped: 52 catalogues, 627 key-values, 15 groups.
+The catalogues shipped: 52 catalogues, 647 key-values, 15 groups.
 
 - ao (205: the estate's install key-values, the Ceph cluster's desired state (group ceph) and the gates' `ao.gate.*`);
 - bnch (51: the benchmarks' parameters, the bench store and the named variants, group bench — `bnch.bench.*` in `config/bnch/bench.env`);
 - fgui (41, the GUI's);
 - wfen (22);
-- moni (15);
+- moni (35: the watch, the SLA, the rule set's record keys `moni.rules.<rule>.<field>`, `moni.nodes.<node>.<field>`, `moni.ruleset.evaluator`);
 - wlen (14);
 - pkmg (6);
 - user (5);

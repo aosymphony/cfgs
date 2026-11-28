@@ -9,3 +9,4 @@
 force-clear    single  wf/force-clear.yaml
 help-list-get  single  wf/help-list-get.yaml
 set-reset      single  wf/set-reset.yaml
+estate-records  single  wf/estate-records.yaml

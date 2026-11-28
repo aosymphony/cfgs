@@ -32,6 +32,7 @@ aoex cfgs help [<family>|<group>|<key>]     # every setting: group, scope, value
 aoex cfgs list kvs [<family>] [--family F] [--group G] [--json]   # by group; --family F: F's configuration
 aoex cfgs get key [<family>] <key>              # the value, its source, every layer
 aoex cfgs set kv <key> <value> [--family F]    # F's own value (ao = global); without: your account / global
+aoex cfgs set kv moni.rules.host.interval-secs 30 [--node N]   # the estate's records: one source, a node's override
 aoex cfgs reset key <key> [--family F]          # reset to inherited; reset key --group G
 aoex cfgs force key <key|group> [--clear]       # the global value over every family and account
 ```

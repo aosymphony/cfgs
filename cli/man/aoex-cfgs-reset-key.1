@@ -4,7 +4,7 @@
 .SH NAME
 aoex\-cfgs\-reset\-key \- Reset to inherited: the value stored at that layer is removed (an estate key\-value: back to its default). `\-\-group <SETTINGS_GROUP>` resets every key\-value of the group at that layer
 .SH SYNOPSIS
-\fBaoex\-cfgs\-reset\-key\fR [\fB\-\-group\fR] [\fB\-\-family\fR] [\fB\-\-dry\-run\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIKEY\fR] 
+\fBaoex\-cfgs\-reset\-key\fR [\fB\-\-group\fR] [\fB\-\-family\fR] [\fB\-\-node\fR] [\fB\-\-dry\-run\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIKEY\fR] 
 .SH DESCRIPTION
 Reset to inherited: the value stored at that layer is removed (an estate key\-value: back to its default). `\-\-group <SETTINGS_GROUP>` resets every key\-value of the group at that layer
 .SH OPTIONS
@@ -14,6 +14,9 @@ Every key\-value of this group
 .TP
 \fB\-\-family\fR \fI<FAMILY>\fR
 The family whose value is removed (ao = global). Empty = your account\*(Aqs own value (a per\-account key\-value), else the global value (family ao); a GUI daemon\*(Aqs key\-value: every daemon\*(Aqs
+.TP
+\fB\-\-node\fR \fI<NODE>\fR
+A per\-node value of the estate\*(Aqs records (a key\-value whose help says it may differ per node): that node\*(Aqs override beside the estate\-wide value. Empty = the estate\-wide value
 .TP
 \fB\-\-dry\-run\fR [\fI<DRY_RUN>\fR] [default: false]
 true = a DRY RUN: the value checked and the change it would make reported (where, old → new) — nothing written

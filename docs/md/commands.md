@@ -13,9 +13,9 @@ topic: commands
 |---|---|
 | `aoex cfgs help [<topic>]` | explain the key-values: with no topic the command, the layers, the scopes, the permissions, the groups and every family's key-values; with a family (`fgui`), a group (`tables`), a family's group (`fgui.tables`) or a key, that part in full |
 | `aoex cfgs list kvs [<catalogue>] [--family F] [--group G] [--scope S] [--for P] [--json]` | the key-values by group, with the value in force, the scope and the source; without `--family` the global configuration (family ao) |
-| `aoex cfgs get key [<family>] <key> [--for P] [--json]` | one key-value for one family: the value in force, every layer, and what a reset to inherited gives |
-| `aoex cfgs set kv <key> <value> [--family F]` | change one key-value where it lives; `--family F` writes F's own value (`ao` = global); without it your account's value (a per-account key-value), else the global one |
-| `aoex cfgs reset key <key> [--family F]` | reset to inherited: the value stored at that layer is removed; the layer as for `set kv` |
+| `aoex cfgs get key [<family>] <key> [--node N] [--for P] [--json]` | one key-value for one family: the value in force, every layer, and what a reset to inherited gives; `--node N` a value of the estate's records as it holds on that node |
+| `aoex cfgs set kv <key> <value> [--family F \| --node N]` | change one key-value where it lives; `--family F` writes F's own value (`ao` = global); without it your account's value (a per-account key-value), else the global one; a key-value of the estate's records (`moni.rules.<rule>.<field>`) goes into the one source in the estate store, `--node N` that node's override |
+| `aoex cfgs reset key <key> [--family F \| --node N]` | reset to inherited: the value stored at that layer is removed; the layer as for `set kv` (`--node N`: a node's override of the estate's records) |
 | `aoex cfgs reset key --group G [--family F]` | the same for every key-value of a group |
 | `aoex cfgs force key <key\|group> [--clear]` | force a global value over every family and account; `--clear` lifts it |
 | `aoex cfgs list changes [<key\|group>] [--since DATE] [--json]` | the changes of the key-values: who set, reset or forced which, at which layer, when, from what to what — the hash-chained audit `$AO_DATA/state/cfgs/audit.jsonl`; a broken chain is reported (exit 1) |

@@ -21,6 +21,9 @@
 //!   setting (global ao · the running product · the family's own · the
 //!   account; a forced global over all), resolved identically for the
 //!   GUI and `aoex cfgs`;
+//! - [`records`] — the estate's records (store `estate-records`): one YAML
+//!   file of a family's records in the estate store, a key-value per record
+//!   field (`moni.rules.<rule>.interval-secs`), estate-wide or per node;
 //! - [`audit`] — the hash-chained record of every change made through
 //!   this library's writers (`aoex cfgs list changes`);
 //! - [`exits`] — the attachments of user exits: at an exit point, the
@@ -36,6 +39,7 @@ pub mod discover;
 pub mod exits;
 pub mod groups;
 pub mod layers;
+pub mod records;
 pub mod stores;
 
 pub use catalogue::{allowed, check, parse, permission_for, shown, validate, Catalogue, Choice, Example, GuiCopy, Section, Setting};

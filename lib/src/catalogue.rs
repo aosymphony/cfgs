@@ -110,12 +110,44 @@ pub struct Setting {
     /// family and names no other setting.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aliases: Vec<String>,
+    /// store estate-records: the value may differ per NODE of the estate
+    /// (`set kv … --node N` writes that node's override beside the
+    /// estate-wide value).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub nodes: bool,
 }
 
 impl Setting {
     /// The key or one of the former keys ([`Setting::aliases`]).
     pub fn answers_to(&self, key: &str) -> bool {
         self.key == key || self.aliases.iter().any(|a| a == key)
+    }
+    /// A RECORD KEY's placeholder: the one segment written `<name>`
+    /// (`moni.rules.<rule>.interval-secs` — one key-value per rule of the
+    /// family's records); `None` for a plain key.
+    pub fn placeholder(&self) -> Option<(usize, &str)> {
+        self.key.split('.').enumerate().find_map(|(i, p)| p.strip_prefix('<').and_then(|p| p.strip_suffix('>')).map(|n| (i, n)))
+    }
+    /// The record a concrete key names under this record key
+    /// (`moni.rules.host.interval-secs` → `host`); `None` when it does not
+    /// match. A record's name: letters, digits, `-` and `_`, not hidden.
+    pub fn record_of(&self, key: &str) -> Option<String> {
+        let (at, _) = self.placeholder()?;
+        let want: Vec<&str> = self.key.split('.').collect();
+        let got: Vec<&str> = key.split('.').collect();
+        if want.len() != got.len() {
+            return None;
+        }
+        for (i, (w, g)) in want.iter().zip(&got).enumerate() {
+            if i == at {
+                if !record_name_ok(g) {
+                    return None;
+                }
+            } else if w != g {
+                return None;
+            }
+        }
+        Some(got[at].to_string())
     }
     pub fn is_user(&self) -> bool {
         self.scope == "user"
@@ -154,8 +186,22 @@ impl Setting {
 
 /// The stores this library knows how to read and write. A catalogue may name
 /// others (a family's own); those are shown and refused for a change.
-pub const STORES: &[&str] = &["user-prefs", "fgui-config", "fgui-settings", "fgui-auth", "login-policy", "ao-env", "env-file", "cfgs"];
-pub const TYPES: &[&str] = &["enum", "int", "bool", "string", "colour", "path", "count", "map", "url"];
+pub const STORES: &[&str] = &["user-prefs", "fgui-config", "fgui-settings", "fgui-auth", "login-policy", "ao-env", "env-file", "cfgs", "estate-records"];
+pub const TYPES: &[&str] = &["enum", "int", "number", "bool", "string", "colour", "path", "count", "map", "url"];
+
+/// A record's name in a record key: letters, digits, `-`, `_`; not hidden,
+/// at most 63.
+pub fn record_name_ok(n: &str) -> bool {
+    !n.is_empty() && n.len() <= 63 && !n.starts_with(['-', '_']) && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+/// THE ESTATE'S RECORDS (store `estate-records`): a family's YAML file of
+/// records — `<estate store>/<file>` (the shared filesystem every node
+/// mounts), else `$AO_HOME/config/<file>` — one source for every node
+/// (`records`).
+pub fn records_store(store: &str) -> bool {
+    store == "estate-records"
+}
 pub const SCOPES: &[&str] = &["user", "instance", "estate"];
 
 /// A store a family's GUI daemon keeps (written through the daemon).
@@ -183,7 +229,7 @@ pub fn parse(yaml: &str) -> Result<Catalogue, String> {
 impl Catalogue {
     /// The setting by its key, else by a former key (an alias).
     pub fn get(&self, key: &str) -> Option<&Setting> {
-        self.settings.iter().find(|s| s.key == key).or_else(|| self.settings.iter().find(|s| s.answers_to(key)))
+        self.settings.iter().find(|s| s.key == key).or_else(|| self.settings.iter().find(|s| s.answers_to(key))).or_else(|| self.settings.iter().find(|s| s.record_of(key).is_some()))
     }
 }
 
@@ -232,8 +278,24 @@ pub fn check(c: &Catalogue) -> Vec<String> {
         if s.is_user() != (s.store == "user-prefs") {
             bad.push(format!("{}: a user setting lives in user-prefs, an instance one elsewhere", s.key));
         }
-        if (s.scope == "estate") != env_store(&s.store) && STORES.contains(&s.store.as_str()) {
-            bad.push(format!("{}: an estate setting lives in an environment file (ao-env, env-file), and one there is an estate setting", s.key));
+        if (s.scope == "estate") != (env_store(&s.store) || records_store(&s.store)) && STORES.contains(&s.store.as_str()) {
+            bad.push(format!("{}: an estate setting lives in an environment file (ao-env, env-file) or the estate's records (estate-records), and one there is an estate setting", s.key));
+        }
+        if records_store(&s.store) && s.file.as_deref().is_none_or(|f| f.is_empty() || f.starts_with('/') || f.contains("..")) {
+            bad.push(format!("{}: store estate-records names its file, relative to the estate store (file: <family>/<name>.yaml)", s.key));
+        }
+        let holes = s.key.split('.').filter(|p| p.starts_with('<') || p.ends_with('>')).count();
+        if holes > 0 {
+            match s.placeholder() {
+                Some((i, n)) if holes == 1 && i >= 2 && i + 1 < s.key.split('.').count() && !n.is_empty() && n.chars().all(|c| c.is_ascii_lowercase() || c == '-') => {}
+                _ => bad.push(format!("{}: a record key has one placeholder `<name>`, after <family>.<part> and before the field", s.key)),
+            }
+            if !records_store(&s.store) {
+                bad.push(format!("{}: a record key lives in the estate's records (store estate-records)", s.key));
+            }
+        }
+        if s.nodes && !records_store(&s.store) {
+            bad.push(format!("{}: only a value of the estate's records may differ per node (nodes: true)", s.key));
         }
         if s.is_user() && s.gui.is_none() {
             bad.push(format!("{}: a user setting names its browser copy (gui)", s.key));
@@ -270,6 +332,11 @@ pub fn check(c: &Catalogue) -> Vec<String> {
 pub fn allowed(s: &Setting) -> String {
     match s.kind.as_str() {
         "enum" => s.values.iter().map(|v| v.value.as_str()).collect::<Vec<_>>().join(" | "),
+        "number" => match (s.min, s.max) {
+            (Some(a), Some(b)) => format!("a number {a}…{b}"),
+            (Some(a), None) => format!("a number ≥ {a}"),
+            _ => "a number".into(),
+        },
         "int" => match (s.min, s.max) {
             (Some(a), Some(b)) => format!("a whole number {a}…{b}"),
             (Some(a), None) => format!("a whole number ≥ {a}"),
@@ -328,6 +395,18 @@ pub fn validate(s: &Setting, v: &Value) -> Result<Value, String> {
                 return refuse(&format!("{n} is out of range"));
             }
             Ok(Value::from(n))
+        }
+        "number" => {
+            let n = match v {
+                Value::Number(n) => n.as_f64(),
+                Value::String(t) => t.trim().parse::<f64>().ok(),
+                _ => None,
+            };
+            let Some(n) = n.filter(|n| n.is_finite()) else { return refuse("not a number") };
+            if s.min.is_some_and(|m| n < m as f64) || s.max.is_some_and(|m| n > m as f64) {
+                return refuse(&format!("{n} is out of range"));
+            }
+            Ok(serde_json::Number::from_f64(n).map(Value::Number).unwrap_or(Value::Null))
         }
         "bool" => match v {
             Value::Bool(b) => Ok(Value::Bool(*b)),

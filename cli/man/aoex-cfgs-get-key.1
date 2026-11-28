@@ -4,7 +4,7 @@
 .SH NAME
 aoex\-cfgs\-get\-key \- Show the value of one key\-value in force and where it comes from
 .SH SYNOPSIS
-\fBaoex\-cfgs\-get\-key\fR [\fB\-\-family\fR] [\fB\-\-for\fR] [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fI[FAMILY] KEY\fR> 
+\fBaoex\-cfgs\-get\-key\fR [\fB\-\-family\fR] [\fB\-\-node\fR] [\fB\-\-for\fR] [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fI[FAMILY] KEY\fR> 
 .SH DESCRIPTION
 Show the value of one key\-value in force and where it comes from.
 .PP
@@ -13,6 +13,9 @@ One key\-value\*(Aqs value in force for a family, where it comes from and every 
 .TP
 \fB\-\-family\fR \fI<FAMILY>\fR
 The family (as the first argument). Empty = the family the first argument names, else the global value (family ao)
+.TP
+\fB\-\-node\fR \fI<NODE>\fR
+A per\-node value of the estate\*(Aqs records (a key\-value whose help says it may differ per node): the value in force on that node (its override, else the estate\-wide value). Empty = the estate\-wide value
 .TP
 \fB\-\-for\fR \fI<RUN_FAMILY>\fR
 The family whose command is running (default: AO_RUN_FAMILY)
