@@ -41,6 +41,7 @@ pub mod groups;
 pub mod layers;
 pub mod records;
 pub mod stores;
+pub mod units;
 
 pub use catalogue::{allowed, check, parse, permission_for, shown, validate, Catalogue, Choice, Example, GuiCopy, Section, Setting};
 pub use discover::{fleet, installed, Catalogues, CATALOGUE_REL};

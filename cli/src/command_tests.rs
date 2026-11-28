@@ -121,3 +121,22 @@ fn list_shows_the_catalogue_by_family_group_and_scope() {
     assert!(find(&cats, "demo.engine.mode").is_ok());
     assert!(find(&cats, "demo.nope").is_err());
 }
+
+// tests: migrate units
+#[test]
+fn migrate_units_lists_checks_and_converts_with_the_audit() {
+    let e = Estate::new();
+    std::fs::create_dir_all(e.env.ao_home.join("config/vvft")).unwrap();
+    std::fs::write(e.env.ao_home.join("config/vvft/vvft.env"), "AO_VVFT_CLASS_LAB_CAPS=cpus=8,memory=32G\n").unwrap();
+    std::fs::create_dir_all(e.data().join("wfen/workflows")).unwrap();
+    std::fs::write(e.data().join("wfen/workflows/w.yaml"), "variables:\n  MEMORY_LIMIT: 4GB\n").unwrap();
+    assert!(e.run(&["migrate", "units", "--check"]).unwrap_err().contains("2 size value(s)"));
+    e.run(&["migrate", "units", "--dry-run"]).unwrap();
+    assert!(e.file("config/vvft/vvft.env").contains("memory=32G\n"), "a dry run writes nothing");
+    e.run(&["migrate", "units"]).unwrap();
+    assert_eq!(e.file("config/vvft/vvft.env"), "AO_VVFT_CLASS_LAB_CAPS=cpus=8,memory=32GiB\n");
+    assert_eq!(std::fs::read_to_string(e.data().join("wfen/workflows/w.yaml")).unwrap(), "variables:\n  MEMORY_LIMIT: 4GiB\n", "4GB was read as binary");
+    let rows = cfgs_lib::audit::read(e.data(), None, None);
+    assert_eq!(rows.iter().filter(|r| r.action == "migrate-units").count(), 2);
+    e.run(&["migrate", "units", "--check"]).unwrap();
+}

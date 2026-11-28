@@ -1,0 +1,41 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH aoex-cfgs-migrate-units 1  "aoex-cfgs-migrate-units " 
+.SH NAME
+aoex\-cfgs\-migrate\-units \- Convert every size value of this node to an explicit unit (the size sweep\*(Aqs node step, before the new binaries go live)
+.SH SYNOPSIS
+\fBaoex\-cfgs\-migrate\-units\fR [\fB\-\-dry\-run\fR] [\fB\-\-check\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+.SH DESCRIPTION
+Convert every size value of this node to an explicit unit (the size sweep\*(Aqs node step, before the new binaries go live).
+.PP
+A size carries its unit: KB MB GB TB are powers of 1000, KiB MiB GiB TiB powers of 1024; a bare letter (8G) and a bare number are refused by the new binaries. This finds the values written the old way — the size settings of the environment files (the bench sizes, the OSD memory target, the vvft class caps\*(Aq memory=, the wfen broker sizes, the fgui worker memory cap, wl.env\*(Aqs MEMORY_LIMIT), the tape libraries\*(Aq capacity, and the stored objects (every family\*(Aqs policies, wfen\*(Aqs stored workflows, commands and schedules, the broker\*(Aqs bus definitions) — and rewrites each with its family\*(Aqs former reading (a bare letter was binary: 8G → 8GiB; where KB/MB/GB were read as binary too, 4GB → 4GiB). Every change goes into cfgs\*(Aq audit (before and after). A policy\*(Aqs version history is left as it was written. Needs `configure` on ao; it restarts nothing.
+.SH OPTIONS
+.TP
+\fB\-\-dry\-run\fR [\fI<DRY_RUN>\fR] [default: false]
+true = a DRY RUN: every value it would convert listed (file, line, key, before → after) — nothing written
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+true
+.IP \(bu 2
+false
+.RE
+.TP
+\fB\-\-check\fR [\fI<CHECK>\fR] [default: false]
+true = the ACTIVATION CHECK: exit 1 while a value without its unit remains (the install runs it before a family\*(Aqs units restart) — nothing written
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+true
+.IP \(bu 2
+false
+.RE
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)

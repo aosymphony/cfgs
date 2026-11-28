@@ -9,4 +9,5 @@
 estate-records  single  wf/estate-records.yaml
 force-clear     single  wf/force-clear.yaml
 help-list-get   single  wf/help-list-get.yaml
+migrate-units   single  wf/migrate-units.yaml
 set-reset       single  wf/set-reset.yaml
