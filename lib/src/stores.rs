@@ -129,10 +129,8 @@ pub fn set_json_field(path: &Path, field: &str, value: Option<Value>, base: Valu
 
 /// The authorization policy file's mode (`on_auth_error = "…"`).
 pub fn auth_mode(path: &Path) -> Option<String> {
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|t| t.lines().find_map(|l| l.split_once('=').filter(|(k, _)| k.trim() == "on_auth_error").map(|(_, v)| v.trim().trim_matches('"').to_string())))
-        .filter(|m| m == "message" || m == "banner" || m == "ignore")
+    // `on_auth_error = "…"` in the fleet's one KEY=value dialect (fndn_prim::read)
+    fndn_prim::read::env_value(path, "on_auth_error").filter(|m| m == "message" || m == "banner" || m == "ignore")
 }
 
 /// Write the authorization policy file.
