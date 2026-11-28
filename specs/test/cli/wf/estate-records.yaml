@@ -1,0 +1,90 @@
+# AO workflow — scenario: estate-records
+#
+# THE ESTATE'S RECORDS (store estate-records — the moni rule set's
+# moni.rules.<rule>.<field>, USER 11-28: "make this rule set … customizable in
+# configuration") in a scratch estate with an estate store (no accounts: an
+# open estate): a RECORD KEY names one field of one record and is written into
+# the ONE source in the estate store; `--node` writes a node's override beside
+# the estate-wide value; a value out of range, `--node` on a value that does
+# not differ per node and `--family` are refused and nothing is written; a
+# reset removes the field (and what it leaves empty); a dry run writes nothing;
+# list changes audits every change with its layer (estate · node); without an
+# estate store the file is under $AO_HOME/config.
+name: estate-records
+description: |-
+  Scenario: a record key into the estate store's one source, a node's override, refusals, reset, dry run, the audit, the file without an estate store.
+runner: shell
+variables:
+  WORK: ''   # the scratch for captures. Required.
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    AO_ESTATE_STORE: $CASE_TMP/estate
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-scratch-estate
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    mkdir -p "${WORK}" "${AO_DATA}" "${HOME}" "${AO_HOME}/config" "${AO_HOME}/demo/specs/configs" "${AO_ESTATE_STORE}";
+    printf '%s\n'
+    'family: demo'
+    'settings:'
+    '  - { key: demo.rules.<rule>.interval-secs, group: messages, scope: estate, store: estate-records, file: demo/ruleset.yaml, label: interval, type: int, min: 5, max: 86400, default: 60, nodes: true, help: "How often the rule runs.", applies: [now] }'
+    '  - { key: demo.rules.<rule>.threshold, group: messages, scope: estate, store: estate-records, file: demo/ruleset.yaml, label: threshold, type: number, default: 1, help: "The threshold.", applies: [now] }'
+    '  - { key: demo.ruleset.evaluator, group: messages, scope: estate, store: estate-records, file: demo/ruleset.yaml, label: evaluator, type: string, default: auto, help: "Who evaluates.", applies: [now] }'
+    > "${AO_HOME}/demo/specs/configs/settings.yaml"
+- name: a-record-key-into-the-one-source
+  depends_on: [a-scratch-estate]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    out=$(aoex cfgs set kv demo.rules.host.interval-secs 30);
+    grep -q 'for the estate' <<<"$out";
+    aoex cfgs set kv demo.rules.keycloak.threshold 2.5 > /dev/null;
+    aoex cfgs set kv demo.ruleset.evaluator n2 > /dev/null;
+    python3 -c 'import sys, yaml; d = yaml.safe_load(open(sys.argv[1])); assert d["rules"]["host"]["interval-secs"] == 30 and d["rules"]["keycloak"]["threshold"] == 2.5 and d["evaluator"] == "n2", d' "${AO_ESTATE_STORE}/demo/ruleset.yaml";
+    got=$(aoex cfgs get key demo.rules.host.interval-secs);
+    grep -q 'demo.rules.host.interval-secs = 30' <<<"$got"
+- name: a-nodes-override-beside-the-estate-value
+  depends_on: [a-record-key-into-the-one-source]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    out=$(aoex cfgs set kv demo.rules.host.interval-secs 10 --node n2);
+    grep -q 'for node n2' <<<"$out";
+    python3 -c 'import sys, yaml; d = yaml.safe_load(open(sys.argv[1])); h = d["rules"]["host"]; assert h["interval-secs"] == 30 and h["nodes"]["n2"]["interval-secs"] == 10, d' "${AO_ESTATE_STORE}/demo/ruleset.yaml";
+    on=$(aoex cfgs get key demo.rules.host.interval-secs --node n2); grep -q '= 10   \[node n2' <<<"$on";
+    off=$(aoex cfgs get key demo.rules.host.interval-secs --node n3); grep -q '= 30   \[estate' <<<"$off"
+- name: refusals-write-nothing
+  depends_on: [a-nodes-override-beside-the-estate-value]
+  command: >-
+    unset AO_CFGS_CATALOGUE_ROOT; before=$(cat "${AO_ESTATE_STORE}/demo/ruleset.yaml");
+    rc=0; aoex cfgs set kv demo.rules.host.interval-secs 2 2> "${WORK}/range.err" || rc=$?; test "$rc" -ne 0 || exit 1;
+    grep -q 'demo.rules.host.interval-secs: 2 is out of range' "${WORK}/range.err" || exit 1;
+    rc=0; aoex cfgs set kv demo.rules.host.threshold 3 --node n2 2> "${WORK}/node.err" || rc=$?; test "$rc" -ne 0 || exit 1;
+    grep -q 'does not differ per node' "${WORK}/node.err" || exit 1;
+    rc=0; aoex cfgs set kv demo.rules.host.interval-secs 40 --family ctnr 2> "${WORK}/fam.err" || rc=$?; test "$rc" -ne 0 || exit 1;
+    rc=0; aoex cfgs set kv demo.rules.a.b.interval-secs 40 2> "${WORK}/key.err" || rc=$?; test "$rc" -ne 0 || exit 1;
+    test "$before" = "$(cat "${AO_ESTATE_STORE}/demo/ruleset.yaml")"
+- name: dry-run-reset-and-the-audit
+  depends_on: [refusals-write-nothing]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; before=$(cat "${AO_ESTATE_STORE}/demo/ruleset.yaml");
+    dry=$(aoex cfgs set kv demo.rules.host.interval-secs 90 --dry-run); grep -q 'DRY RUN' <<<"$dry";
+    test "$before" = "$(cat "${AO_ESTATE_STORE}/demo/ruleset.yaml")";
+    aoex cfgs reset key demo.rules.host.interval-secs --node n2 > /dev/null;
+    python3 -c 'import sys, yaml; d = yaml.safe_load(open(sys.argv[1])); h = d["rules"]["host"]; assert "nodes" not in h and h["interval-secs"] == 30, d' "${AO_ESTATE_STORE}/demo/ruleset.yaml";
+    aoex cfgs reset key demo.rules.host.interval-secs > /dev/null;
+    python3 -c 'import sys, yaml; d = yaml.safe_load(open(sys.argv[1])); assert "host" not in d["rules"], d' "${AO_ESTATE_STORE}/demo/ruleset.yaml";
+    ch=$(aoex cfgs list changes --json);
+    python3 -c 'import json, sys; rows = json.loads(sys.argv[1]); rows = rows.get("changes", rows) if isinstance(rows, dict) else rows; layers = [(r["action"], r["key"], r["layer"]) for r in rows]; assert ("set", "demo.rules.host.interval-secs", "node") in layers and ("reset", "demo.rules.host.interval-secs", "estate") in layers, layers' "$ch"
+- name: without-an-estate-store-under-the-installation
+  depends_on: [dry-run-reset-and-the-audit]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    AO_ESTATE_STORE=none aoex cfgs set kv demo.rules.host.interval-secs 45 > /dev/null;
+    python3 -c 'import sys, yaml; d = yaml.safe_load(open(sys.argv[1])); assert d["rules"]["host"]["interval-secs"] == 45, d' "${AO_HOME}/config/demo/ruleset.yaml"

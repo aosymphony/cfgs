@@ -84,6 +84,14 @@ commands:
               ao)
             type: string
             value: FAMILY
+          node:
+            help: |-
+              A per-node value of the estate's records (a key-value
+              whose help says it may differ per node): the value in
+              force on that node (its override, else the estate-wide
+              value). Empty = the estate-wide value
+            type: string
+            value: NODE
           for:
             help: |-
               The family whose command is running (default:
@@ -267,6 +275,14 @@ commands:
               every daemon's
             type: string
             value: FAMILY
+          node:
+            help: |-
+              A per-node value of the estate's records (a key-value
+              whose help says it may differ per node): that node's
+              override beside the estate-wide value. Empty = the
+              estate-wide value
+            type: string
+            value: NODE
           dry-run:
             help: |-
               true = a DRY RUN: the value checked and the change it
@@ -312,6 +328,14 @@ commands:
               daemon's key-value: every daemon's
             type: string
             value: FAMILY
+          node:
+            help: |-
+              A per-node value of the estate's records (a key-value
+              whose help says it may differ per node): that node's
+              override beside the estate-wide value. Empty = the
+              estate-wide value
+            type: string
+            value: NODE
           dry-run:
             help: |-
               true = a DRY RUN: the value checked and the change it
@@ -398,6 +422,7 @@ commands:
               Show the value of one key-value in force and where it comes from
             parameters:
             - family
+            - node
             - for
             - json
           get policy:
@@ -429,9 +454,11 @@ commands:
             parameters:
             - group
             - family
+            - node
           set kv:
             about: Change one key-value where it lives
             parameters:
             - family
+            - node
           set policy:
             about: Set a parameter policy as its next version
