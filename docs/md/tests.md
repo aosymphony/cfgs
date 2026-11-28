@@ -13,9 +13,9 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 
 | suite | where | tests |
 |---|---|---|
-| CLI scenarios | `specs/test/cli/scenarios.tab` | 3 cases in 3 scenario files |
-| CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 3 |
-| unit tests | `#[test]` in the crates' `src/` | 37 |
+| CLI scenarios | `specs/test/cli/scenarios.tab` | 4 cases in 4 scenario files |
+| CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 4 |
+| unit tests | `#[test]` in the crates' `src/` | 41 |
 | integration tests | `#[test]` in the crates' `tests/` | 12 |
 
 ### Rust tests per crate
@@ -23,7 +23,7 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | crate | unit | integration | ignored |
 |---|---|---|---|
 | `aoex-cfgs` | 3 | 12 | 0 |
-| `cfgs-lib` | 34 | 0 | 0 |
+| `cfgs-lib` | 38 | 0 | 0 |
 
 ## 2. The commands and their tests
 
@@ -41,6 +41,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `force key` | integration | `aoex-cfgs` `every_change_is_in_the_audit_and_history_shows_it` | test | every change is in the audit and history shows it |
 | `force key` | integration | `aoex-cfgs` `the_released_forms_are_refused_and_the_other_order_is_the_command` | test | the released forms are refused and the other order is the command |
 | `force key` | integration | `aoex-cfgs` `a_dry_run_says_the_change_and_writes_nothing` | test | a dry run says the change and writes nothing |
+| `get key` | cli | `estate-records` | asserted | a record key into the estate store's one source, a node's override, refusals, reset, dry run, the audit, the file without an estate store. |
 | `get key` | cli | `force-clear` | asserted | force a global value over a family override, a set below it refused, --clear lifts it, a group forced and cleared, a non-layered setting refused. |
 | `get key` | cli | `help-list-get` | asserted | a scratch estate with one catalogue — help by group and by key, list with layers, get one value, an unknown key refused, nothing written. |
 | `get key` | cli | `set-reset` | asserted | an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited |
@@ -52,6 +53,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `get key` | integration | `aoex-cfgs` `the_released_forms_are_refused_and_the_other_order_is_the_command` | test | the released forms are refused and the other order is the command |
 | `get key` | integration | `aoex-cfgs` `a_dry_run_says_the_change_and_writes_nothing` | test | a dry run says the change and writes nothing |
 | `get policy` | — | — | — | excluded by the test plan |
+| `list changes` | cli | `estate-records` | asserted | a record key into the estate store's one source, a node's override, refusals, reset, dry run, the audit, the file without an estate store. |
 | `list changes` | cli | `set-reset` | asserted | an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited |
 | `list changes` | unit | `aoex-cfgs` `reset_returns_to_the_inherited_value_and_the_audit_lists_every_change` | test | reset returns to the inherited value and the audit lists every change |
 | `list changes` | integration | `aoex-cfgs` `every_change_is_in_the_audit_and_history_shows_it` | test | every change is in the audit and history shows it |
@@ -61,6 +63,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list kvs` | integration | `aoex-cfgs` `an_estate_setting_is_set_read_and_reset_in_its_file` | test | an estate setting is set read and reset in its file |
 | `list kvs` | integration | `aoex-cfgs` `the_listing_follows_the_groups` | test | the listing follows the groups |
 | `list kvs` | integration | `aoex-cfgs` `the_released_forms_are_refused_and_the_other_order_is_the_command` | test | the released forms are refused and the other order is the command |
+| `reset key` | cli | `estate-records` | exit | a record key into the estate store's one source, a node's override, refusals, reset, dry run, the audit, the file without an estate store. |
 | `reset key` | cli | `set-reset` | exit | an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited |
 | `reset key` | unit | `aoex-cfgs` `reset_returns_to_the_inherited_value_and_the_audit_lists_every_change` | test | reset returns to the inherited value and the audit lists every change |
 | `reset key` | integration | `sdlc:gates` (gates) | exit | aoex sdlc gate — declarations and the generated catalogue, check-gates, a run through wfen (recorded, history, findings), severity through cfgs, a waiver with its expiry, the release verdict. |
@@ -69,6 +72,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `reset key` | integration | `aoex-cfgs` `every_change_is_in_the_audit_and_history_shows_it` | test | every change is in the audit and history shows it |
 | `reset key` | integration | `aoex-cfgs` `the_released_forms_are_refused_and_the_other_order_is_the_command` | test | the released forms are refused and the other order is the command |
 | `reset key` | integration | `aoex-cfgs` `a_dry_run_says_the_change_and_writes_nothing` | test | a dry run says the change and writes nothing |
+| `set kv` | cli | `estate-records` | asserted | a record key into the estate store's one source, a node's override, refusals, reset, dry run, the audit, the file without an estate store. |
 | `set kv` | cli | `force-clear` | asserted | force a global value over a family override, a set below it refused, --clear lifts it, a group forced and cleared, a non-layered setting refused. |
 | `set kv` | cli | `set-reset` | asserted | an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited |
 | `set kv` | unit | `aoex-cfgs` `set_writes_a_setting_where_it_lives_and_get_reads_it_back` | test | set writes a setting where it lives and get reads it back |
