@@ -86,6 +86,11 @@ enum Top {
         #[command(subcommand)]
         cmd: ForceCmd,
     },
+    /// Migrate: units — the node's size values to an explicit unit.
+    Migrate {
+        #[command(subcommand)]
+        cmd: MigrateCmd,
+    },
     /// Write the man pages (`aoex-cfgs.1`, `aoex-cfgs-<verb>.1`).
     #[command(hide = true)]
     GenMan {
@@ -244,6 +249,40 @@ enum ResetCmd {
         #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
               action = clap::ArgAction::Set, default_value_t = false)]
         dry_run: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum MigrateCmd {
+    /// Convert every size value of this node to an explicit unit (the size
+    /// sweep's node step, before the new binaries go live).
+    ///
+    /// A size carries its unit: KB MB GB TB are powers of 1000, KiB MiB GiB
+    /// TiB powers of 1024; a bare letter (8G) and a bare number are refused
+    /// by the new binaries. This finds the values written the old way — the
+    /// size settings of the environment files (the bench sizes, the OSD
+    /// memory target, the vvft class caps' memory=, the wfen broker sizes,
+    /// the fgui worker memory cap, wl.env's MEMORY_LIMIT), the tape
+    /// libraries' capacity, and the stored objects (every family's policies,
+    /// wfen's stored workflows, commands and schedules, the broker's bus
+    /// definitions) — and rewrites each with its family's former reading (a
+    /// bare letter was binary: 8G → 8GiB; where KB/MB/GB were read as binary
+    /// too, 4GB → 4GiB). Every change goes into cfgs' audit (before and
+    /// after). A policy's version history is left as it was written. Needs
+    /// `configure` on ao; it restarts nothing.
+    #[command(name = "units")]
+    Units {
+        /// true = a DRY RUN: every value it would convert listed (file,
+        /// line, key, before → after) — nothing written.
+        #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+              action = clap::ArgAction::Set, default_value_t = false)]
+        dry_run: bool,
+        /// true = the ACTIVATION CHECK: exit 1 while a value without its unit
+        /// remains (the install runs it before a family's units restart) —
+        /// nothing written.
+        #[arg(long, value_name = "CHECK", num_args = 0..=1, default_missing_value = "true",
+              action = clap::ArgAction::Set, default_value_t = false)]
+        check: bool,
     },
 }
 
@@ -420,8 +459,39 @@ fn run_in(env: &Env, cli: Cli) -> Result<(), String> {
         Top::Reset { cmd: ResetCmd::Key { key: None, group, family, dry_run, .. } } => reset_group(&Ctx { dry: dry_run, ..ctx }, group.as_deref().unwrap_or_default(), family.as_deref()),
         Top::Force { cmd: ForceCmd::Key { item, clear, dry_run } } => force(&Ctx { dry: dry_run, ..ctx }, &item, !clear),
         Top::List { cmd: ListCmd::Changes { key, since, json } } => history(&ctx, key.as_deref(), since.as_deref(), json),
+        Top::Migrate { cmd: MigrateCmd::Units { dry_run, check } } => migrate_units(&Ctx { dry: dry_run, ..ctx }, check),
         Top::GenMan { .. } | Top::GenSpecsCli { .. } => unreachable!(),
     }
+}
+
+/// `migrate units`: list, check, or convert the node's size values
+/// (cfgs_lib::units), each conversion in the audit.
+fn migrate_units(ctx: &Ctx, check: bool) -> Result<(), String> {
+    let env = ctx.env;
+    let found = cfgs_lib::units::scan(&env.ao_home, env.ao_data.as_deref());
+    if found.is_empty() {
+        println!("every size value of this node carries its unit — nothing to convert ({}{})", env.ao_home.display(), env.ao_data.as_ref().map(|d| format!(", {}", d.display())).unwrap_or_default());
+        return Ok(());
+    }
+    for c in &found {
+        println!("{}:{}  {}  {} → {}", c.file.display(), c.line, c.key, c.before, c.after);
+    }
+    let files = found.iter().map(|c| &c.file).collect::<std::collections::BTreeSet<_>>().len();
+    if check {
+        return Err(format!("{} size value(s) in {files} file(s) carry no unit — `aoex cfgs migrate units` converts them (the new binaries refuse them)", found.len()));
+    }
+    if ctx.dry {
+        dry_said(&format!("{} size value(s) in {files} file(s), as listed", found.len()));
+        return Ok(());
+    }
+    require_on(env, "configure", Some("ao"))?;
+    cfgs_lib::units::apply(&found)?;
+    for c in &found {
+        // the file the value lives in stands where a family layer's family does
+        audit(env, "migrate-units", &format!("{}:{}", c.key, c.line), "host", &c.file.display().to_string(), Some(Value::String(c.before.clone())), Some(Value::String(c.after.clone())));
+    }
+    println!("converted {} size value(s) in {files} file(s); a service reads its environment file when it starts — restart the families whose files changed", found.len());
+    Ok(())
 }
 
 /// What every verb reads: the roots, the catalogues and the closure.

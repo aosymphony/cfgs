@@ -22,7 +22,7 @@ pub struct Change {
     pub ts: String,
     /// who: the account of the session, else the OS user
     pub account: String,
-    /// `set` · `reset` · `force` · `unforce`
+    /// `set` · `reset` · `force` · `unforce` · `migrate-units`
     pub action: String,
     /// the setting's key, or a group (`force` of a group)
     pub key: String,

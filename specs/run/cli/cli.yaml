@@ -251,6 +251,54 @@ commands:
           help: |-
             Only the key-values of this family's catalogue
           type: string
+  migrate:
+    about: 'Migrate: units — the node''s size values to an explicit unit'
+    compiled: true
+    commands:
+      units:
+        about: |-
+          Convert every size value of this node to an explicit unit (the
+          size sweep's node step, before the new binaries go live)
+        about_long: |-
+          Convert every size value of this node to an explicit unit (the
+          size sweep's node step, before the new binaries go live).
+
+          A size carries its unit: KB MB GB TB are powers of 1000, KiB MiB
+          GiB TiB powers of 1024; a bare letter (8G) and a bare number are
+          refused by the new binaries. This finds the values written the
+          old way — the size settings of the environment files (the
+          bench sizes, the OSD memory target, the vvft class caps'
+          memory=, the wfen broker sizes, the fgui worker memory cap,
+          wl.env's MEMORY_LIMIT), the tape libraries' capacity, and the
+          stored objects (every family's policies, wfen's stored
+          workflows, commands and schedules, the broker's bus definitions)
+          — and rewrites each with its family's former reading (a bare
+          letter was binary: 8G → 8GiB; where KB/MB/GB were read as
+          binary too, 4GB → 4GiB). Every change goes into cfgs' audit
+          (before and after). A policy's version history is left as it was
+          written. Needs `configure` on ao; it restarts nothing.
+        parameters:
+          dry-run:
+            help: |-
+              true = a DRY RUN: every value it would convert listed
+              (file, line, key, before → after) — nothing written
+            type: enum
+            value: DRY_RUN
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
+          check:
+            help: |-
+              true = the ACTIVATION CHECK: exit 1 while a value
+              without its unit remains (the install runs it before a
+              family's units restart) — nothing written
+            type: enum
+            value: CHECK
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
   reset:
     about: 'Reset to inherited: key — one key, or every key of a group'
     compiled: true
@@ -379,6 +427,7 @@ commands:
             - set kv
             - reset key
             - force key
+            - migrate units
           name:
             help: |-
               The policy's name (the next version is written; a set
@@ -445,6 +494,12 @@ commands:
             - group
             - for
             - json
+          migrate units:
+            about: |-
+              Convert every size value of this node to an explicit unit (the
+              size sweep's node step, before the new binaries go live)
+            parameters:
+            - check
           reset key:
             about: |-
               Reset to inherited: the value stored at that layer is removed

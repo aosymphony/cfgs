@@ -1,0 +1,79 @@
+# AO workflow — scenario: migrate-units
+#
+# THE SIZE SWEEP'S NODE STEP in a scratch estate (no accounts: an open
+# estate, every change allowed): a node holds size values written the old
+# way — an environment file's bench size and vvft class caps, a tape
+# library's capacity, a stored policy, a stored workflow's memory limit. The
+# activation check names them and fails; the dry run lists each one
+# (before → after) and writes nothing; the conversion rewrites each with its
+# family's former reading (8G → 8GiB; a memory constraint's 4GB, read as
+# binary before, → 4GiB), leaves a policy's version history and an explicit
+# unit as they are, and records every change in cfgs' audit; the check then
+# passes.
+name: migrate-units
+description: |-
+  Scenario: the size values of a node without their unit — the activation check fails, the dry run lists them and writes nothing, the conversion rewrites each with its family's former reading and audits it, the version history is left as written, the check then passes.
+runner: shell
+variables:
+  WORK: ''   # the scratch for captures. Required.
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-node-with-bare-sizes
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    mkdir -p "${WORK}" "${HOME}" "${AO_HOME}/config/bnch" "${AO_HOME}/config/vvft" "${AO_HOME}/config/tape"
+    "${AO_DATA}/pkmg/policies/pack/versions" "${AO_DATA}/wfen/workflows";
+    printf '# the roots\n' > "${AO_HOME}/config/ao.env";
+    printf 'AO_BENCH_CEPHFS_SIZE=16G\nAO_BENCH_RBD_SIZE=8GiB\n' > "${AO_HOME}/config/bnch/bench.env";
+    printf 'AO_VVFT_CLASS_LAB_CAPS=cpus=8,memory=32G\n' > "${AO_HOME}/config/vvft/vvft.env";
+    printf 'libraries:\n  emu:\n    driver: emulated\n    capacity: 96K\n' > "${AO_HOME}/config/tape/libraries.yaml";
+    printf 'name: big\nparameters:\n  container-max-size: 2G\n  mode: full\n' > "${AO_DATA}/pkmg/policies/pack/big.yaml";
+    printf 'container-max-size: 1G\n' > "${AO_DATA}/pkmg/policies/pack/versions/big.1.yaml";
+    printf 'name: w\nvariables:\n  MEMORY_LIMIT: 4GB\n' > "${AO_DATA}/wfen/workflows/w.yaml"
+- name: the-activation-check-names-them-and-fails
+  depends_on: [a-node-with-bare-sizes]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    rc=0; aoex cfgs migrate units --check > "${WORK}/check.txt" 2>&1 || rc=$?;
+    test "$rc" = 1;
+    grep -q 'bench.env:1  bnch.bench.cephfs.size  16G → 16GiB' "${WORK}/check.txt";
+    grep -q '5 size value(s) in 5 file(s) carry no unit' "${WORK}/check.txt"
+- name: the-dry-run-lists-them-and-writes-nothing
+  depends_on: [the-activation-check-names-them-and-fails]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs migrate units --dry-run > "${WORK}/dry.txt" 2>&1;
+    grep -q 'vvft.class.lab.caps  cpus=8,memory=32G → cpus=8,memory=32GiB' "${WORK}/dry.txt";
+    grep -q 'libraries.yaml:4  capacity  96K → 96KiB' "${WORK}/dry.txt";
+    grep -q 'MEMORY_LIMIT  4GB → 4GiB' "${WORK}/dry.txt";
+    grep -q '^DRY RUN' "${WORK}/dry.txt";
+    grep -qx 'AO_BENCH_CEPHFS_SIZE=16G' "${AO_HOME}/config/bnch/bench.env";
+    test ! -e "${AO_DATA}/state/cfgs/audit.jsonl"
+- name: the-conversion-rewrites-and-audits
+  depends_on: [the-dry-run-lists-them-and-writes-nothing]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs migrate units > "${WORK}/apply.txt" 2>&1;
+    grep -q 'converted 5 size value(s) in 5 file(s)' "${WORK}/apply.txt";
+    grep -qx 'AO_BENCH_CEPHFS_SIZE=16GiB' "${AO_HOME}/config/bnch/bench.env";
+    grep -qx 'AO_BENCH_RBD_SIZE=8GiB' "${AO_HOME}/config/bnch/bench.env";
+    grep -qx '  container-max-size: 2GiB' "${AO_DATA}/pkmg/policies/pack/big.yaml";
+    grep -qx 'container-max-size: 1G' "${AO_DATA}/pkmg/policies/pack/versions/big.1.yaml";
+    aoex cfgs list changes > "${WORK}/changes.txt" 2>&1;
+    test "$(grep -c 'migrate-units' "${WORK}/changes.txt")" = 5;
+    grep -q '16G → 16GiB' "${WORK}/changes.txt"
+- name: the-check-then-passes
+  depends_on: [the-conversion-rewrites-and-audits]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs migrate units --check > "${WORK}/check2.txt" 2>&1;
+    grep -q 'every size value of this node carries its unit' "${WORK}/check2.txt"
