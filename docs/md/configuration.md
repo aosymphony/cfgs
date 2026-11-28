@@ -260,7 +260,7 @@ key-value belongs to the OS user.
 The catalogues shipped: 52 catalogues, 627 key-values, 15 groups.
 
 - ao (205: the estate's install key-values, the Ceph cluster's desired state (group ceph) and the gates' `ao.gate.*`);
-- bnch (51: the benchmarks' parameters, the bench store and the named variants, group bench — `bnch.bench.*`; the old names `ao.bench.*` in `config/ao/bench.env` are read by the bench scripts this release);
+- bnch (51: the benchmarks' parameters, the bench store and the named variants, group bench — `bnch.bench.*` in `config/bnch/bench.env`);
 - fgui (41, the GUI's);
 - wfen (22);
 - moni (15);
