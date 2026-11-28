@@ -11,7 +11,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"
 # the audit chain of setting changes (audit.rs): the fleet's journal
-fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.27", features = ["journal"] }
+fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.31", features = ["journal"] }
 
 [dev-dependencies]
 # the differential test's copy of the append the journal replaced
