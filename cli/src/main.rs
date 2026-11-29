@@ -41,7 +41,7 @@ struct Cli {
     /// Read the catalogues of a fleet of checkouts (`<dir>/ao-*/specs/
     /// configs/settings.yaml`) instead of the installed families (a
     /// development host). Empty = the installed families' catalogues.
-    #[arg(long, global = true, env = "AO_CFGS_CATALOGUE_ROOT", value_name = "DIR")]
+    #[arg(long, global = true, env = "AO_CFGS_CATALOGUE_ROOT", value_name = "CATALOGUE_ROOT")]
     catalogue_root: Option<PathBuf>,
     #[command(subcommand)]
     command: Top,

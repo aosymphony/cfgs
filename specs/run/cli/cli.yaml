@@ -25,7 +25,7 @@ parameters:
       the installed families (a development host). Empty = the
       installed families' catalogues
     type: path
-    value: DIR
+    value: CATALOGUE_ROOT
     env: AO_CFGS_CATALOGUE_ROOT
     global: true
 commands:
