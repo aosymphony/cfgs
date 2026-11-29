@@ -32,7 +32,7 @@ tasks:
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT; mkdir -p "${WORK}" "${HOME}" "${AO_HOME}/config/bnch" "${AO_DATA}";
     printf '# the roots\n' > "${AO_HOME}/config/ao.env";
-    printf 'AO_BENCH_CEPHFS_SIZE=16G\nAO_BENCH_RBD_SIZE=8GiB\n' > "${AO_HOME}/config/bnch/bench.env"
+    printf 'AO_BNCH_BENCH_CEPHFS_SIZE=16G\nAO_BNCH_BENCH_RBD_SIZE=8GiB\n' > "${AO_HOME}/config/bnch/bench.env"
 - name: the-check-names-it
   depends_on: [a-node-with-a-bare-size]
   command: >-
@@ -42,12 +42,12 @@ tasks:
   depends_on: [the-check-names-it]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units --dry-run | tee "${WORK}/dry.txt";
-    grep -q '^DRY RUN' "${WORK}/dry.txt"; grep -qx 'AO_BENCH_CEPHFS_SIZE=16G' "${AO_HOME}/config/bnch/bench.env"
+    grep -q '^DRY RUN' "${WORK}/dry.txt"; grep -qx 'AO_BNCH_BENCH_CEPHFS_SIZE=16G' "${AO_HOME}/config/bnch/bench.env"
 - name: the-conversion
   depends_on: [the-dry-run-writes-nothing]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units | tee "${WORK}/apply.txt";
-    grep -qx 'AO_BENCH_CEPHFS_SIZE=16GiB' "${AO_HOME}/config/bnch/bench.env"; grep -qx 'AO_BENCH_RBD_SIZE=8GiB' "${AO_HOME}/config/bnch/bench.env";
+    grep -qx 'AO_BNCH_BENCH_CEPHFS_SIZE=16GiB' "${AO_HOME}/config/bnch/bench.env"; grep -qx 'AO_BNCH_BENCH_RBD_SIZE=8GiB' "${AO_HOME}/config/bnch/bench.env";
     aoex cfgs list changes | tee "${WORK}/changes.txt"; grep -q 'migrate-units' "${WORK}/changes.txt"
 - name: the-check-then-passes
   depends_on: [the-conversion]

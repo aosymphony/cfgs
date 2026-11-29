@@ -33,7 +33,7 @@ tasks:
     mkdir -p "${WORK}" "${HOME}" "${AO_HOME}/config/bnch" "${AO_HOME}/config/vvft" "${AO_HOME}/config/tape"
     "${AO_DATA}/pkmg/policies/pack/versions" "${AO_DATA}/wfen/workflows";
     printf '# the roots\n' > "${AO_HOME}/config/ao.env";
-    printf 'AO_BENCH_CEPHFS_SIZE=16G\nAO_BENCH_RBD_SIZE=8GiB\n' > "${AO_HOME}/config/bnch/bench.env";
+    printf 'AO_BNCH_BENCH_CEPHFS_SIZE=16G\nAO_BNCH_BENCH_RBD_SIZE=8GiB\n' > "${AO_HOME}/config/bnch/bench.env";
     printf 'AO_VVFT_CLASS_LAB_CAPS=cpus=8,memory=32G\n' > "${AO_HOME}/config/vvft/vvft.env";
     printf 'libraries:\n  emu:\n    driver: emulated\n    capacity: 96K\n' > "${AO_HOME}/config/tape/libraries.yaml";
     printf 'name: big\nparameters:\n  container-max-size: 2G\n  mode: full\n' > "${AO_DATA}/pkmg/policies/pack/big.yaml";
@@ -56,7 +56,7 @@ tasks:
     grep -q 'libraries.yaml:4  capacity  96K → 96KiB' "${WORK}/dry.txt";
     grep -q 'MEMORY_LIMIT  4GB → 4GiB' "${WORK}/dry.txt";
     grep -q '^DRY RUN' "${WORK}/dry.txt";
-    grep -qx 'AO_BENCH_CEPHFS_SIZE=16G' "${AO_HOME}/config/bnch/bench.env";
+    grep -qx 'AO_BNCH_BENCH_CEPHFS_SIZE=16G' "${AO_HOME}/config/bnch/bench.env";
     test ! -e "${AO_DATA}/state/cfgs/audit.jsonl"
 - name: the-conversion-rewrites-and-audits
   depends_on: [the-dry-run-lists-them-and-writes-nothing]
@@ -64,8 +64,8 @@ tasks:
     set -e; unset AO_CFGS_CATALOGUE_ROOT;
     aoex cfgs migrate units > "${WORK}/apply.txt" 2>&1;
     grep -q 'converted 5 size value(s) in 5 file(s)' "${WORK}/apply.txt";
-    grep -qx 'AO_BENCH_CEPHFS_SIZE=16GiB' "${AO_HOME}/config/bnch/bench.env";
-    grep -qx 'AO_BENCH_RBD_SIZE=8GiB' "${AO_HOME}/config/bnch/bench.env";
+    grep -qx 'AO_BNCH_BENCH_CEPHFS_SIZE=16GiB' "${AO_HOME}/config/bnch/bench.env";
+    grep -qx 'AO_BNCH_BENCH_RBD_SIZE=8GiB' "${AO_HOME}/config/bnch/bench.env";
     grep -qx '  container-max-size: 2GiB' "${AO_DATA}/pkmg/policies/pack/big.yaml";
     grep -qx 'container-max-size: 1G' "${AO_DATA}/pkmg/policies/pack/versions/big.1.yaml";
     aoex cfgs list changes > "${WORK}/changes.txt" 2>&1;

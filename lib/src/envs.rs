@@ -1,10 +1,13 @@
 //! `aoex cfgs migrate envs` — THE NODE STEP OF A RENAMED VARIABLE
 //! (parameter registry wave 4): a setting's variable is derived from its
 //! key (`AO_<FAMILY>_<GROUP>_<KEY>`); a setting whose variable was renamed
-//! names its former one (`env_legacy`, with the release that refuses it).
-//! Until then every reader takes the derived name first and the former one
-//! after; what a node still holds under the former name is renamed here —
-//! the value as written, its quotes and comment kept — so the alias can end.
+//! names its former one (`env_legacy`, with the release that refuses it;
+//! `env_retired` once that release has come). While the alias lasts every
+//! reader takes the derived name first and the former one after; from its
+//! release the former name is refused. What a node still holds under a
+//! former name is renamed here — the value as written, its quotes and
+//! comment kept; the install runs it and stops an activation while one
+//! remains.
 //!
 //! A file holding both names keeps the derived one (it wins for every
 //! reader) and loses the former line. Nothing else in the file changes.
@@ -25,6 +28,10 @@ pub struct Rename {
     pub to: String,
     /// the derived name is already in the file: the former line is dropped
     pub shadowed: bool,
+    /// the release that refuses the former name
+    pub until: String,
+    /// its release has come: no reader takes it any more (`env_retired`)
+    pub refused: bool,
 }
 
 fn line_name(line: &str) -> Option<&str> {
@@ -36,12 +43,14 @@ fn line_name(line: &str) -> Option<&str> {
 pub fn scan<'a>(ao_home: &Path, settings: impl IntoIterator<Item = &'a Setting>) -> Vec<Rename> {
     let mut out = Vec::new();
     for s in settings {
-        let (Some(from), Some(to), Some(file)) = (s.legacy_env(), s.env_name(), env_file_path(ao_home, s)) else { continue };
+        let (Some(to), Some(file)) = (s.env_name(), env_file_path(ao_home, s)) else { continue };
         let Ok(text) = std::fs::read_to_string(&file) else { continue };
         let has_new = text.lines().any(|l| line_name(l) == Some(to.as_str()));
-        for (i, l) in text.lines().enumerate() {
-            if line_name(l) == Some(from) {
-                out.push(Rename { file: file.clone(), line: i + 1, key: s.key.clone(), from: from.to_string(), to: to.clone(), shadowed: has_new });
+        for (from, until, refused) in s.former_envs() {
+            for (i, l) in text.lines().enumerate() {
+                if line_name(l) == Some(from) {
+                    out.push(Rename { file: file.clone(), line: i + 1, key: s.key.clone(), from: from.to_string(), to: to.clone(), shadowed: has_new, until: until.to_string(), refused });
+                }
             }
         }
     }
@@ -89,7 +98,7 @@ mod tests {
     use super::*;
 
     fn setting(key: &str, legacy: &str) -> Setting {
-        let y = format!("{{key: {key}, group: bench, scope: estate, store: env-file, file: config/bnch/bench.env, env_legacy: {{name: {legacy}, until: v1.1.37}}, label: l, type: string, default: '', help: h}}");
+        let y = format!("{{key: {key}, group: bench, scope: estate, store: env-file, file: config/bnch/bench.env, env_retired: {{name: {legacy}, until: v1.1.37}}, label: l, type: string, default: '', help: h}}");
         serde_yaml::from_str(&y).unwrap()
     }
 
@@ -103,6 +112,7 @@ mod tests {
         let found = scan(home, ss.iter());
         assert_eq!(found.len(), 3, "{found:?}");
         assert!(found.iter().any(|r| r.from == "AO_BENCH_RBD_SIZE" && r.shadowed));
+        assert!(found.iter().all(|r| r.refused && r.until == "v1.1.37"), "a retired name is found as refused");
         apply(&home.join("config/bnch/bench.env"), &found).unwrap();
         assert_eq!(
             std::fs::read_to_string(home.join("config/bnch/bench.env")).unwrap(),

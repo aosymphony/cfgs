@@ -190,13 +190,30 @@ pub fn setting_env_value(ao_home: &Path, s: &Setting) -> Option<(String, String)
     })
 }
 
+/// A RETIRED FORMER VARIABLE ([`Setting::env_retired`]) the setting's file
+/// still holds: the refusal naming it, the variable and the release —
+/// no reader takes it; `aoex cfgs migrate envs` renames it.
+pub fn setting_env_refused(ao_home: &Path, s: &Setting) -> Option<String> {
+    let file = env_file_path(ao_home, s)?;
+    let l = s.env_retired.as_ref()?;
+    env_value(&file, &l.name)?;
+    let name = s.env_name()?;
+    Some(format!(
+        "{}: {} holds {}, an old name refused since {} — the setting is {name} now; `aoex cfgs migrate envs` renames it",
+        s.key,
+        file.display(),
+        l.name,
+        l.until
+    ))
+}
+
 /// SET (Some) OR REMOVE (None) an environment setting in its file: the
-/// variable written, its former name's lines taken out (the value moves to
-/// the derived name; a reader of either finds it while the alias lasts).
+/// variable written, its former names' lines taken out (the value moves to
+/// the derived name).
 pub fn set_setting_env(ao_home: &Path, s: &Setting, value: Option<&str>) -> Result<(PathBuf, String), String> {
     let file = env_file_path(ao_home, s).ok_or_else(|| format!("{}: no file named for store {}", s.key, s.store))?;
     let name = s.env_name().ok_or_else(|| format!("{}: no variable named", s.key))?;
-    let also: Vec<&str> = s.legacy_env().into_iter().collect();
+    let also: Vec<&str> = s.former_envs().into_iter().map(|(n, _, _)| n).collect();
     set_env_value_as(&file, &name, &also, value)?;
     Ok((file, name))
 }

@@ -15,19 +15,19 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 |---|---|---|
 | CLI scenarios | `specs/test/cli/scenarios.tab` | 6 cases in 6 scenario files |
 | CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 6 |
-| unit tests | `#[test]` in the crates' `src/` | 51 |
+| unit tests | `#[test]` in the crates' `src/` | 52 |
 | integration tests | `#[test]` in the crates' `tests/` | 14 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex-cfgs` | 5 | 14 | 0 |
+| `aoex-cfgs` | 6 | 14 | 0 |
 | `cfgs-lib` | 46 | 0 | 0 |
 
 ## 2. The commands and their tests
 
-9 commands; 7 have every test kind their class requires.
+10 commands; 8 have every test kind their class requires.
 One row per command and test: the kind, the test, what it proves.
 A scenario with cases names them; `exit` in the check column means only the exit code is checked, `asserted` that the outcome is.
 `<family>:<scenario>` is a scenario of another family that calls the command.
@@ -44,7 +44,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `get key` | cli | `estate-records` | asserted | a record key into the estate store's one source, a node's override, refusals, reset, dry run, the audit, the file without an estate store. |
 | `get key` | cli | `force-clear` | asserted | force a global value over a family override, a set below it refused, --clear lifts it, a group forced and cleared, a non-layered setting refused. |
 | `get key` | cli | `help-list-get` | asserted | a scratch estate with one catalogue — help by group and by key, list with layers, get one value, an unknown key refused, nothing written. |
-| `get key` | cli | `migrate-envs` | asserted | the former variables of renamed settings a node still holds — get reads them, the check fails, the dry run lists them and writes nothing, the migration renames each line (value kept) or drops a shadowed one and audits i… |
+| `get key` | cli | `migrate-envs` | asserted | the former variables of renamed settings a node still holds — get reads one still read and refuses one whose release is over (naming the variable), the check fails, the dry run lists them and writes nothing, the migrati… |
 | `get key` | cli | `set-reset` | asserted | an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited |
 | `get key` | unit | `aoex-cfgs` `set_writes_a_setting_where_it_lives_and_get_reads_it_back` | test | set writes a setting where it lives and get reads it back |
 | `get key` | integration | `aoex-cfgs` `an_estate_setting_is_set_read_and_reset_in_its_file` | test | an estate setting is set read and reset in its file |
@@ -55,7 +55,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `get key` | integration | `aoex-cfgs` `a_dry_run_says_the_change_and_writes_nothing` | test | a dry run says the change and writes nothing |
 | `get policy` | — | — | — | excluded by the test plan |
 | `list changes` | cli | `estate-records` | asserted | a record key into the estate store's one source, a node's override, refusals, reset, dry run, the audit, the file without an estate store. |
-| `list changes` | cli | `migrate-envs` | asserted | the former variables of renamed settings a node still holds — get reads them, the check fails, the dry run lists them and writes nothing, the migration renames each line (value kept) or drops a shadowed one and audits i… |
+| `list changes` | cli | `migrate-envs` | asserted | the former variables of renamed settings a node still holds — get reads one still read and refuses one whose release is over (naming the variable), the check fails, the dry run lists them and writes nothing, the migrati… |
 | `list changes` | cli | `migrate-units` | asserted | the size values of a node without their unit — the activation check fails, the dry run lists them and writes nothing, the conversion rewrites each with its family's former reading and audits it, the version history is l… |
 | `list changes` | cli | `set-reset` | asserted | an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited |
 | `list changes` | cli | `ao:unit-activation-sizes` (unit-activation-sizes) | asserted | the units step renames the former variables of renamed settings, then converts the node's size values without their unit before anything restarts — count and files printed, each change audited, a second run converts not… |
@@ -68,6 +68,11 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list kvs` | integration | `aoex-cfgs` `an_estate_setting_is_set_read_and_reset_in_its_file` | test | an estate setting is set read and reset in its file |
 | `list kvs` | integration | `aoex-cfgs` `the_listing_follows_the_groups` | test | the listing follows the groups |
 | `list kvs` | integration | `aoex-cfgs` `the_released_forms_are_refused_and_the_other_order_is_the_command` | test | the released forms are refused and the other order is the command |
+| `migrate envs` | cli | `migrate-envs` | asserted | the former variables of renamed settings a node still holds — get reads one still read and refuses one whose release is over (naming the variable), the check fails, the dry run lists them and writes nothing, the migrati… |
+| `migrate envs` | cli | `ao:unit-activation-sizes` (unit-activation-sizes) | asserted | the units step renames the former variables of renamed settings, then converts the node's size values without their unit before anything restarts — count and files printed, each change audited, a second run converts not… |
+| `migrate envs` | unit | `aoex-cfgs` `migrate_envs_renames_former_variables_and_set_reads_both` | test | migrate envs renames former variables and set reads both |
+| `migrate envs` | unit | `aoex-cfgs` `a_retired_former_variable_is_refused_and_migrate_envs_renames_it` | test | a retired former variable is refused and migrate envs renames it |
+| `migrate envs` | integration | `ao:unit-activation-sizes` (unit-activation-sizes) | asserted | the units step renames the former variables of renamed settings, then converts the node's size values without their unit before anything restarts — count and files printed, each change audited, a second run converts not… |
 | `migrate units` | cli | `migrate-units` | asserted | the size values of a node without their unit — the activation check fails, the dry run lists them and writes nothing, the conversion rewrites each with its family's former reading and audits it, the version history is l… |
 | `migrate units` | unit | `aoex-cfgs` `migrate_units_lists_checks_and_converts_with_the_audit` | test | migrate units lists checks and converts with the audit |
 | `migrate units` | integration | `ao:unit-activation-sizes` (unit-activation-sizes) | exit | the units step renames the former variables of renamed settings, then converts the node's size values without their unit before anything restarts — count and files printed, each change audited, a second run converts not… |

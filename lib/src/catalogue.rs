@@ -95,6 +95,13 @@ pub struct Setting {
     /// `aoex cfgs migrate envs` renames what a node still holds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub env_legacy: Option<EnvLegacy>,
+    /// THE FORMER VARIABLE of a renamed environment setting whose release
+    /// is over (an `env_legacy` past its `until` moves here): no reader
+    /// takes it; a node's file still holding it is refused, naming the
+    /// variable — `aoex cfgs migrate envs` renames it (the install runs it
+    /// and stops an activation while one remains).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env_retired: Option<EnvLegacy>,
     /// THE PARAMETER this setting is the default of (a registry id, the flag
     /// as typed: `workload`, `bench-cephfs-size`): the commands whose
     /// `--<id>` (or card variable `<ID>`) is not given take the setting —
@@ -190,6 +197,22 @@ impl Setting {
     /// The former variable still read ([`EnvLegacy`]).
     pub fn legacy_env(&self) -> Option<&str> {
         self.env_legacy.as_ref().map(|l| l.name.as_str())
+    }
+    /// The former variable refused ([`Setting::env_retired`]).
+    pub fn retired_env(&self) -> Option<&str> {
+        self.env_retired.as_ref().map(|l| l.name.as_str())
+    }
+    /// Every former variable a node's file may still hold — `(name, until,
+    /// refused)`: the one still read, then the one refused.
+    pub fn former_envs(&self) -> Vec<(&str, &str, bool)> {
+        let mut out = Vec::new();
+        if let Some(l) = &self.env_legacy {
+            out.push((l.name.as_str(), l.until.as_str(), false));
+        }
+        if let Some(l) = &self.env_retired {
+            out.push((l.name.as_str(), l.until.as_str(), true));
+        }
+        out
     }
     pub fn is_user(&self) -> bool {
         self.scope == "user"
@@ -348,15 +371,16 @@ pub fn check(c: &Catalogue) -> Vec<String> {
         if env_store(&s.store) && s.env_name().is_none() {
             bad.push(format!("{}: store {} names its variable (env) — a record key derives none", s.key, s.store));
         }
-        if let Some(l) = &s.env_legacy {
+        for (field, l) in [("env_legacy", &s.env_legacy), ("env_retired", &s.env_retired)] {
+            let Some(l) = l else { continue };
             if !env_store(&s.store) {
-                bad.push(format!("{}: a former variable (env_legacy) belongs to a setting in an environment file", s.key));
+                bad.push(format!("{}: a former variable ({field}) belongs to a setting in an environment file", s.key));
             }
             if Some(&l.name) == s.env_name().as_ref() || l.name.is_empty() || !l.name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-                bad.push(format!("{}: env_legacy `{}` must be another shell name than the variable", s.key, l.name));
+                bad.push(format!("{}: {field} `{}` must be another shell name than the variable", s.key, l.name));
             }
             if !release_ok(&l.until) {
-                bad.push(format!("{}: env_legacy until `{}` is not a release vX.Y.Z", s.key, l.until));
+                bad.push(format!("{}: {field} until `{}` is not a release vX.Y.Z", s.key, l.until));
             }
         }
         if let Some(p) = &s.parameter {

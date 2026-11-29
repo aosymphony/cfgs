@@ -301,12 +301,13 @@ enum MigrateCmd {
     /// lives in AO_<FAMILY>_<GROUP>_<KEY> (bnch.bench.cephfs.size in
     /// AO_BNCH_BENCH_CEPHFS_SIZE, ctpl.http.listen in AO_CTPL_HTTP_LISTEN). A
     /// renamed setting names its former variable (AO_BENCH_CEPHFS_SIZE,
-    /// CTPL_LISTEN) and the release from which it is no longer read; until
-    /// then every reader takes the derived name first, the former one after.
-    /// This renames each former line (the value, its quotes and comment
-    /// kept); a file that holds both names keeps the derived one, which wins
-    /// for every reader, and loses the former line. Every rename goes into
-    /// cfgs' audit. Needs `configure` on ao; it restarts nothing.
+    /// CTPL_LISTEN) and the release from which it is refused; until then
+    /// every reader takes the derived name first, the former one after, and
+    /// from then on no reader takes it. This renames each former line (the
+    /// value, its quotes and comment kept); a file that holds both names
+    /// keeps the derived one and loses the former line. The install runs it
+    /// and stops an activation while a former name remains. Every rename
+    /// goes into cfgs' audit. Needs `configure` on ao; it restarts nothing.
     #[command(name = "envs")]
     Envs {
         /// true = a DRY RUN: every line it would rename listed (file, line,
@@ -574,10 +575,11 @@ fn migrate_envs(ctx: &Ctx, check: bool, installer: bool) -> Result<(), String> {
         return Ok(());
     }
     for r in &found {
+        let refused = if r.refused { format!("   (refused since {}: no reader takes it)", r.until) } else { String::new() };
         if r.shadowed {
-            println!("{}:{}  {}  {} — dropped, {} is there and wins", r.file.display(), r.line, r.key, r.from, r.to);
+            println!("{}:{}  {}  {} — dropped, {} is there and wins{refused}", r.file.display(), r.line, r.key, r.from, r.to);
         } else {
-            println!("{}:{}  {}  {} → {}", r.file.display(), r.line, r.key, r.from, r.to);
+            println!("{}:{}  {}  {} → {}{refused}", r.file.display(), r.line, r.key, r.from, r.to);
         }
     }
     let mut by_file: std::collections::BTreeMap<&Path, Vec<cfgs_lib::envs::Rename>> = std::collections::BTreeMap::new();
@@ -586,7 +588,9 @@ fn migrate_envs(ctx: &Ctx, check: bool, installer: bool) -> Result<(), String> {
     }
     let files = by_file.len();
     if check {
-        return Err(format!("{} former variable(s) in {files} file(s) — `aoex cfgs migrate envs` renames them (their alias ends with its release)", found.len()));
+        let refused = found.iter().filter(|r| r.refused).count();
+        let why = if refused > 0 { format!("{refused} of them refused already — no reader takes an old name past its release") } else { "their alias ends with its release".to_string() };
+        return Err(format!("{} former variable(s) in {files} file(s) — `aoex cfgs migrate envs` renames them ({why})", found.len()));
     }
     if ctx.dry {
         dry_said(&format!("{} former variable(s) in {files} file(s), as listed", found.len()));
@@ -1113,6 +1117,13 @@ fn get(ctx: &Ctx, key: &str, family: Option<&str>, run: Option<&str>, as_json: b
             return Err(format!("{}: one value for the estate (the estate's records) — it has no family layer; drop the family", s.key));
         }
         return get_record(ctx, key, None, as_json);
+    }
+    // a former variable whose release is over, still in the node's file:
+    // no reader takes it — refused, naming the variable (migrate envs)
+    if env_store(&s.store) {
+        if let Some(r) = stores::setting_env_refused(&ctx.env.ao_home, s) {
+            return Err(r);
+        }
     }
     let target = family.unwrap_or(GLOBAL);
     let d = Daemons::new(ctx.env);
@@ -1769,10 +1780,14 @@ fn where_text(s: &Setting) -> String {
 
 /// The former variable of a renamed setting, as the help says it.
 fn legacy_text(s: &Setting) -> String {
-    match &s.env_legacy {
-        Some(l) => format!(" (the former name {} is read until {})", l.name, l.until),
-        None => String::new(),
+    let mut o = String::new();
+    if let Some(l) = &s.env_legacy {
+        o.push_str(&format!(" (the former name {} is read until {})", l.name, l.until));
     }
+    if let Some(l) = &s.env_retired {
+        o.push_str(&format!(" (the former name {} is refused since {} — aoex cfgs migrate envs renames it)", l.name, l.until));
+    }
+    o
 }
 
 fn setting_text(s: &Setting, cur: Option<(String, String)>) -> String {

@@ -8,7 +8,7 @@ aoex\-cfgs\-migrate\-envs \- Rename the former variables this node\*(Aqs environ
 .SH DESCRIPTION
 Rename the former variables this node\*(Aqs environment files still hold to the names derived from the settings\*(Aq keys.
 .PP
-A setting\*(Aqs variable is derived from its key: <family>.<group>.<key> lives in AO_<FAMILY>_<GROUP>_<KEY> (bnch.bench.cephfs.size in AO_BNCH_BENCH_CEPHFS_SIZE, ctpl.http.listen in AO_CTPL_HTTP_LISTEN). A renamed setting names its former variable (AO_BENCH_CEPHFS_SIZE, CTPL_LISTEN) and the release from which it is no longer read; until then every reader takes the derived name first, the former one after. This renames each former line (the value, its quotes and comment kept); a file that holds both names keeps the derived one, which wins for every reader, and loses the former line. Every rename goes into cfgs\*(Aq audit. Needs `configure` on ao; it restarts nothing.
+A setting\*(Aqs variable is derived from its key: <family>.<group>.<key> lives in AO_<FAMILY>_<GROUP>_<KEY> (bnch.bench.cephfs.size in AO_BNCH_BENCH_CEPHFS_SIZE, ctpl.http.listen in AO_CTPL_HTTP_LISTEN). A renamed setting names its former variable (AO_BENCH_CEPHFS_SIZE, CTPL_LISTEN) and the release from which it is refused; until then every reader takes the derived name first, the former one after, and from then on no reader takes it. This renames each former line (the value, its quotes and comment kept); a file that holds both names keeps the derived one and loses the former line. The install runs it and stops an activation while a former name remains. Every rename goes into cfgs\*(Aq audit. Needs `configure` on ao; it restarts nothing.
 .SH OPTIONS
 .TP
 \fB\-\-dry\-run\fR [\fI<DRY_RUN>\fR] [default: false]
