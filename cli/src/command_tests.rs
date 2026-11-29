@@ -140,3 +140,38 @@ fn migrate_units_lists_checks_and_converts_with_the_audit() {
     assert_eq!(rows.iter().filter(|r| r.action == "migrate-units").count(), 2);
     e.run(&["migrate", "units", "--check"]).unwrap();
 }
+
+// tests: migrate envs
+#[test]
+fn migrate_envs_renames_former_variables_and_set_reads_both() {
+    let e = Estate::new();
+    // a family whose setting was renamed: the variable is derived
+    // (AO_REN_ENGINE_LISTEN), the former REN_LISTEN read until v1.1.37
+    std::fs::create_dir_all(e.env.ao_home.join("ren/specs/configs")).unwrap();
+    std::fs::write(
+        e.env.ao_home.join("ren/specs/configs/settings.yaml"),
+        "family: ren\nsettings:\n  - { key: ren.engine.listen, group: engines, scope: estate, store: env-file, file: config/ren.env, env_legacy: {name: REN_LISTEN, until: v1.1.37}, parameter: listen, label: listen, type: string, default: '127.0.0.1:1', help: \"Where it listens.\" }\n",
+    )
+    .unwrap();
+    let s = e.setting("ren.engine.listen");
+    assert_eq!(s.env_name().as_deref(), Some("AO_REN_ENGINE_LISTEN"));
+    std::fs::write(e.env.ao_home.join("config/ren.env"), "# ren\nexport REN_LISTEN='0.0.0.0:9' # all\n").unwrap();
+    // the former name is read while it lasts
+    assert_eq!(stores::setting_env_value(&e.env.ao_home, &s), Some(("0.0.0.0:9".into(), "REN_LISTEN".into())));
+    assert!(e.run(&["migrate", "envs", "--check"]).unwrap_err().contains("1 former variable(s)"));
+    e.run(&["migrate", "envs", "--dry-run"]).unwrap();
+    assert!(e.file("config/ren.env").contains("REN_LISTEN"), "a dry run writes nothing");
+    e.run(&["migrate", "envs"]).unwrap();
+    assert_eq!(e.file("config/ren.env"), "# ren\nexport AO_REN_ENGINE_LISTEN='0.0.0.0:9' # all\n");
+    let rows = cfgs_lib::audit::read(e.data(), None, None);
+    assert_eq!(rows.iter().filter(|r| r.action == "migrate-envs").count(), 1);
+    e.run(&["migrate", "envs", "--check"]).unwrap();
+    // set writes the derived name and takes a former line out
+    std::fs::write(e.env.ao_home.join("config/ren.env"), "REN_LISTEN=old\n").unwrap();
+    e.run(&["set", "kv", "ren.engine.listen", "10.0.0.1:2"]).unwrap();
+    assert_eq!(e.file("config/ren.env"), "AO_REN_ENGINE_LISTEN=10.0.0.1:2\n");
+    // help names the variable, the former one and the parameter
+    let text = setting_text(&s, None);
+    assert!(text.contains("AO_REN_ENGINE_LISTEN=… in $AO_HOME/config/ren.env (the former name REN_LISTEN is read until v1.1.37)"), "{text}");
+    assert!(text.contains("parameter --listen (card variable LISTEN)"), "{text}");
+}

@@ -88,7 +88,8 @@ fn a_broken_catalogue_is_named() {
     assert!(bad.contains("y.a.b: no group"), "{bad}");
     assert!(bad.contains("names its browser copy"), "{bad}");
     assert!(bad.contains("the default is not a valid value"), "{bad}");
-    assert!(bad.contains("x.a.e: store env-file names its variable"), "{bad}");
+    // no `env:` — the variable is derived from the key (AO_X_A_E), never refused
+    assert!(!bad.contains("x.a.e: store env-file names its variable"), "{bad}");
     assert!(bad.contains("x.a.e: store env-file names its file"), "{bad}");
     assert!(bad.contains("applies `later`"), "{bad}");
     assert!(bad.contains("x.a.f: an estate setting lives in an environment file"), "{bad}");
@@ -575,4 +576,19 @@ fn a_family_view_holds_its_own_the_layered_and_its_daemon_switches() {
     assert!(v("demo.engine.mode", "ao") && v("demo.engine.mode", "demo") && !v("demo.engine.mode", "pkmg"));
     assert!(v("demo.tables.rule", "pkmg") && v("demo.look.firm", "pkmg") && v("demo.engine.spawn", "pkmg"));
     assert!(!v("demo.look.auth", "pkmg"), "the estate's policy is the global view's");
+}
+
+/// A setting's variable is derived from its key where the catalogue leaves
+/// it out; a former name must differ and carry a release; a parameter is a
+/// registry id.
+#[test]
+fn the_variable_is_derived_and_a_former_name_checked() {
+    let ok = "family: ren\nsettings:\n  - { key: ren.http.max-body, group: engines, scope: estate, store: env-file, file: config/ren.env, env_legacy: {name: REN_MAX_BODY, until: v1.1.37}, parameter: max-body, label: l, type: int, default: 1, help: h }\n";
+    let c = catalogue::parse(ok).unwrap();
+    assert!(catalogue::check(&c).is_empty(), "{:?}", catalogue::check(&c));
+    assert_eq!(c.settings[0].env_name().as_deref(), Some("AO_REN_HTTP_MAX_BODY"));
+    assert_eq!(c.settings[0].legacy_env(), Some("REN_MAX_BODY"));
+    let bad = "family: ren\nsettings:\n  - { key: ren.http.max-body, group: engines, scope: estate, store: env-file, file: config/ren.env, env_legacy: {name: AO_REN_HTTP_MAX_BODY, until: soon}, parameter: --Max, label: l, type: int, default: 1, help: h }\n";
+    let errs = catalogue::check(&catalogue::parse(bad).unwrap()).join("\n");
+    assert!(errs.contains("must be another shell name") && errs.contains("is not a release") && errs.contains("is a registry id"), "{errs}");
 }

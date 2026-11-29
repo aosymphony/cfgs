@@ -86,7 +86,8 @@ enum Top {
         #[command(subcommand)]
         cmd: ForceCmd,
     },
-    /// Migrate: units — the node's size values to an explicit unit.
+    /// Migrate: units — the node's size values to an explicit unit; envs — the
+    /// former variables of renamed settings to their derived names.
     Migrate {
         #[command(subcommand)]
         cmd: MigrateCmd,
@@ -293,6 +294,39 @@ enum MigrateCmd {
               action = clap::ArgAction::Set, default_value_t = false)]
         installer: bool,
     },
+    /// Rename the former variables this node's environment files still hold
+    /// to the names derived from the settings' keys.
+    ///
+    /// A setting's variable is derived from its key: <family>.<group>.<key>
+    /// lives in AO_<FAMILY>_<GROUP>_<KEY> (bnch.bench.cephfs.size in
+    /// AO_BNCH_BENCH_CEPHFS_SIZE, ctpl.http.listen in AO_CTPL_HTTP_LISTEN). A
+    /// renamed setting names its former variable (AO_BENCH_CEPHFS_SIZE,
+    /// CTPL_LISTEN) and the release from which it is no longer read; until
+    /// then every reader takes the derived name first, the former one after.
+    /// This renames each former line (the value, its quotes and comment
+    /// kept); a file that holds both names keeps the derived one, which wins
+    /// for every reader, and loses the former line. Every rename goes into
+    /// cfgs' audit. Needs `configure` on ao; it restarts nothing.
+    #[command(name = "envs")]
+    Envs {
+        /// true = a DRY RUN: every line it would rename listed (file, line,
+        /// key, former → derived name) — nothing written.
+        #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+              action = clap::ArgAction::Set, default_value_t = false)]
+        dry_run: bool,
+        /// true = THE CHECK: exit 1 while a former variable remains — nothing
+        /// written.
+        #[arg(long, value_name = "CHECK", num_args = 0..=1, default_missing_value = "true",
+              action = clap::ArgAction::Set, default_value_t = false)]
+        check: bool,
+        /// THE INSTALLER'S RUN (hidden; ao-ao deploy/host/migrate-units.sh,
+        /// before a family's units restart): the renames without a session,
+        /// taken only from root or the account that owns the installation or
+        /// its data; the audit names it `install:<account>`.
+        #[arg(long, hide = true, value_name = "INSTALLER", num_args = 0..=1, default_missing_value = "true",
+              action = clap::ArgAction::Set, default_value_t = false)]
+        installer: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -469,6 +503,7 @@ fn run_in(env: &Env, cli: Cli) -> Result<(), String> {
         Top::Force { cmd: ForceCmd::Key { item, clear, dry_run } } => force(&Ctx { dry: dry_run, ..ctx }, &item, !clear),
         Top::List { cmd: ListCmd::Changes { key, since, json } } => history(&ctx, key.as_deref(), since.as_deref(), json),
         Top::Migrate { cmd: MigrateCmd::Units { dry_run, check, installer } } => migrate_units(&Ctx { dry: dry_run, ..ctx }, check, installer),
+        Top::Migrate { cmd: MigrateCmd::Envs { dry_run, check, installer } } => migrate_envs(&Ctx { dry: dry_run, ..ctx }, check, installer),
         Top::GenMan { .. } | Top::GenSpecsCli { .. } => unreachable!(),
     }
 }
@@ -526,6 +561,63 @@ fn migrate_units(ctx: &Ctx, check: bool, installer: bool) -> Result<(), String> 
         return Ok(());
     }
     Err(format!("{} file(s) not converted — {}", failed.len(), failed.join("; ")))
+}
+
+/// `migrate envs`: list, check, or rename the former variables of the
+/// node's environment files (cfgs_lib::envs), each rename in the audit.
+fn migrate_envs(ctx: &Ctx, check: bool, installer: bool) -> Result<(), String> {
+    let env = ctx.env;
+    let cats = catalogues(env, None);
+    let found = cfgs_lib::envs::scan(&env.ao_home, cats.families.iter().flat_map(|(c, _)| c.settings.iter()));
+    if found.is_empty() {
+        println!("every renamed setting of this node is under its derived variable — nothing to rename ({})", env.ao_home.display());
+        return Ok(());
+    }
+    for r in &found {
+        if r.shadowed {
+            println!("{}:{}  {}  {} — dropped, {} is there and wins", r.file.display(), r.line, r.key, r.from, r.to);
+        } else {
+            println!("{}:{}  {}  {} → {}", r.file.display(), r.line, r.key, r.from, r.to);
+        }
+    }
+    let mut by_file: std::collections::BTreeMap<&Path, Vec<cfgs_lib::envs::Rename>> = std::collections::BTreeMap::new();
+    for r in &found {
+        by_file.entry(r.file.as_path()).or_default().push(r.clone());
+    }
+    let files = by_file.len();
+    if check {
+        return Err(format!("{} former variable(s) in {files} file(s) — `aoex cfgs migrate envs` renames them (their alias ends with its release)", found.len()));
+    }
+    if ctx.dry {
+        dry_said(&format!("{} former variable(s) in {files} file(s), as listed", found.len()));
+        return Ok(());
+    }
+    let account = if installer {
+        Some(format!("install:{}", installer_account(env)?))
+    } else {
+        require_on(env, "configure", Some("ao"))?;
+        None
+    };
+    let (mut lines, mut done, mut failed) = (0, 0, Vec::new());
+    for (file, rs) in &by_file {
+        match cfgs_lib::envs::apply(file, rs) {
+            Ok(()) => {
+                for r in rs {
+                    audit_as(env, account.clone(), "migrate-envs", &r.key, "host", &r.file.display().to_string(), Some(Value::String(r.from.clone())), Some(Value::String(r.to.clone())));
+                }
+                lines += rs.len();
+                done += 1;
+            }
+            Err(e) => failed.push(e),
+        }
+    }
+    if done > 0 {
+        println!("renamed {lines} former variable(s) in {done} file(s); a service reads its environment file when it starts — restart the families whose files changed");
+    }
+    if failed.is_empty() {
+        return Ok(());
+    }
+    Err(format!("{} file(s) not renamed — {}", failed.len(), failed.join("; ")))
 }
 
 /// THE INSTALLER'S ACCOUNT (`migrate units --installer`): the
@@ -785,7 +877,7 @@ fn from_file(env: &Env, s: &Setting, family: Option<&str>, user: Option<&str>) -
         "fgui-config" => stores::json_field(&stores::fgui_state_dir(data?, family?).join("config.json"), &field),
         "fgui-settings" => stores::json_field(&stores::fgui_state_dir(data?, family?).join("settings.json"), &field),
         "fgui-auth" => stores::auth_mode(&stores::auth_policy_path(data?)).map(Value::String),
-        "ao-env" | "env-file" => stores::env_file_path(&env.ao_home, s).and_then(|f| stores::env_value(&f, s.env.as_deref()?)).map(Value::String),
+        "ao-env" | "env-file" => stores::setting_env_value(&env.ao_home, s).map(|(v, _)| Value::String(v)),
         _ => None,
     };
     Some(typed_or_default(s, v, if env_store(&s.store) { "host" } else { "file" }))
@@ -1459,18 +1551,23 @@ fn change_env(env: &Env, s: &Setting, typed: Option<Value>, dry: bool) -> Result
     let perm = permission_for(s).unwrap_or("configure");
     require_on(env, perm, Some("ao")).map_err(|e| format!("{}: {e}", s.key))?;
     let file = stores::env_file_path(&env.ao_home, s).ok_or_else(|| format!("{}: no file named for store {}", s.key, s.store))?;
-    let name = s.env.as_deref().ok_or_else(|| format!("{}: no variable named", s.key))?;
+    let name = s.env_name().ok_or_else(|| format!("{}: no variable named", s.key))?;
+    let name = name.as_str();
     let text = match &typed {
         Some(v) => Some(stores::env_text(v).map_err(|e| format!("{}: {e}", s.key))?),
         None => None,
     };
-    let old = stores::env_value(&file, name).map(Value::String);
+    let found = stores::setting_env_value(&env.ao_home, s);
+    let old = found.as_ref().map(|(v, _)| Value::String(v.clone()));
     if dry {
         let new = typed.clone().unwrap_or_else(|| s.default.clone());
         dry_said(&format!("{} {} → {}   ({name} in {})", s.key, old.as_ref().map(shown).unwrap_or_else(|| "(unset)".into()), shown(&new), file.display()));
         return Ok(());
     }
-    stores::set_env_value(&file, name, text.as_deref()).map_err(|e| format!("{}: {e}", s.key))?;
+    stores::set_setting_env(&env.ao_home, s, text.as_deref()).map_err(|e| format!("{}: {e}", s.key))?;
+    if let Some((_, under)) = found.as_ref().filter(|(_, under)| under != name) {
+        println!("  the former variable {under} is taken out of {} — the value is {name} now", file.display());
+    }
     audit(env, if typed.is_some() { "set" } else { "reset" }, &s.key, "host", "", old, typed.clone());
     match &typed {
         Some(v) => println!("{} = {}   ({name} in {})", s.key, shown(v), file.display()),
@@ -1663,10 +1760,18 @@ fn where_text(s: &Setting) -> String {
         "cfgs" => "$AO_DATA/<family>/cfgs/layer.json (ao's = global; a family's own overrides it)".into(),
         "fgui-settings" => format!("$AO_DATA/<family>/fgui/settings.json, field {} (each family's GUI daemon)", s.store_field()),
         "fgui-auth" => "$AO_DATA/ao/fgui-auth.toml (the estate's; through any GUI daemon)".into(),
-        "ao-env" => format!("{}=… in $AO_HOME/config/ao.env", s.env.as_deref().unwrap_or("?")),
-        "env-file" => format!("{}=… in $AO_HOME/{}", s.env.as_deref().unwrap_or("?"), s.file.as_deref().unwrap_or("?")),
+        "ao-env" => format!("{}=… in $AO_HOME/config/ao.env{}", s.env_name().as_deref().unwrap_or("?"), legacy_text(s)),
+        "env-file" => format!("{}=… in $AO_HOME/{}{}", s.env_name().as_deref().unwrap_or("?"), s.file.as_deref().unwrap_or("?"), legacy_text(s)),
         "estate-records" => format!("the estate's records: <estate store>/{} (else $AO_HOME/config/{}), field {} — one source for every node{}", s.file.as_deref().unwrap_or("?"), s.file.as_deref().unwrap_or("?"), s.key.split('.').skip(1).collect::<Vec<_>>().join("."), if s.nodes { "; a node's override under nodes.<node> (--node)" } else { "" }),
         other => format!("store `{other}` (not one cfgs writes)"),
+    }
+}
+
+/// The former variable of a renamed setting, as the help says it.
+fn legacy_text(s: &Setting) -> String {
+    match &s.env_legacy {
+        Some(l) => format!(" (the former name {} is read until {})", l.name, l.until),
+        None => String::new(),
     }
 }
 
@@ -1707,6 +1812,9 @@ fn setting_text(s: &Setting, cur: Option<(String, String)>) -> String {
         }
     ));
     o.push_str(&format!("  counts    {}\n", s.applies_text()));
+    if let Some(p) = &s.parameter {
+        o.push_str(&format!("  parameter --{p} (card variable {}) — a command not given it takes this setting\n", cfgs_lib::envname::var_of(p)));
+    }
     if !s.examples.is_empty() {
         o.push_str("  examples\n");
         for e in &s.examples {

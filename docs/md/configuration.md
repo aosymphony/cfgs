@@ -79,7 +79,9 @@ settings:
 | `scope` | `user` (each account its own value), `instance` (one value for every user of a family's GUI daemon, or of the estate's GUI policy), `estate` (one value for the host) |
 | `store` | where the value lives — §3 |
 | `field` | the name inside the store, where it differs from the key's last part |
-| `env`, `file` | the variable (`ao-env`, `env-file`) and the file (`env-file`, relative to `$AO_HOME`) |
+| `env`, `file` | the variable (`ao-env`, `env-file`) and the file (`env-file`, relative to `$AO_HOME`); the variable is derived from the key when `env` is left out — `<family>.<group>.<key>` → `AO_<FAMILY>_<GROUP>_<KEY>` (upper case, `.` and `-` → `_`; the family `ao` is the prefix itself: `ao.ceph.fs.name` → `AO_CEPH_FS_NAME`); a written `env` is the derived name, a fleet variable the parameter registry declares (`AO_WL`, `AO_WF`), or a name the registry still lists as pending (op/ao `specs/params/envs.yaml`, check-params E13) |
+| `env_legacy` | a renamed variable's former name and the release from which it is no longer read (`{name: CTPL_LISTEN, until: v1.1.37}`): every reader takes the variable first, the former name after; `set kv` and `reset key` write the variable and take a former line out; `aoex cfgs migrate envs` renames what a node still holds |
+| `parameter` | the registry id of the parameter this key-value is the default of (`workload`, `bench-cephfs-size`): a command not given `--<id>` (or the card variable `<ID>`) takes the key-value; `help` names the parameter (check-params E15: the parameter exists and reads this variable) |
 | `type` | `enum` (with `values`), `int` (with `min`, `max`), `number` (any finite number, with `min`, `max`), `bool`, `string`, `colour` (`#rrggbb`), `path`, `count` (a number or `all`), `map` (name → true/false), `url` (http(s), or empty = off) |
 | `default` | the value when nothing is stored — itself checked against the type |
 | `help`, `examples` | the help text and example values with what they give |
@@ -99,7 +101,9 @@ The check (cfgs-lib `check`, run on every catalogue `aoex cfgs` reads) refuses:
 - an estate key-value outside an environment file or the estate's records (and one there that is not an estate key-value);
 - a record key (`<family>.<part>.<name>.<field>` with one placeholder `<name>`) outside the estate's records, or with its placeholder first or last;
 - a key-value of the estate's records without its file, and `nodes: true` outside them;
-- an environment key-value without its variable or file;
+- an environment key-value without its file, or a record key in one (it derives no variable);
+- a former variable (`env_legacy`) on a key-value outside an environment file, equal to the variable, or without a release `vX.Y.Z`;
+- a `parameter` that is not a registry id (the flag as typed, without dashes);
 - an `applies` it does not know;
 - an enum without values;
 - a key-value without help;
@@ -145,6 +149,7 @@ A family keeps records every node reads from ONE file — the moni rule set's ru
 
 - the first active line of the variable is replaced, a later duplicate removed, a missing one appended;
 - a reset removes the line, so the default holds again;
+- a renamed key-value's former line (`env_legacy`) is taken out by a set and a reset — the value stands under the derived name;
 - the file is written whole (a temporary file renamed over it), mode 0644;
 - a value is written bare, in double quotes when a shell would split it;
 - a value with a double quote, a backslash, a `$`, a backtick or a control character is refused — the `aoex` dispatcher (which hands ao.env's `AO_*` lines to every command), systemd's `EnvironmentFile` and a shell sourcing the file would each take it differently.

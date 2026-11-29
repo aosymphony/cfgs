@@ -9,6 +9,7 @@ settings:
     scope: estate
     store: ao-env
     env: AO_CFGS_CATALOGUE_ROOT
+    parameter: catalogue-root
     label: settings catalogues root
     type: path
     default: ""

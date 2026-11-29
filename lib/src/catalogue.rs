@@ -43,6 +43,14 @@ pub struct Example {
     pub gives: String,
 }
 
+/// A renamed variable's former name and the release that refuses it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EnvLegacy {
+    pub name: String,
+    /// `vX.Y.Z`: from this release the former name is no longer read
+    pub until: String,
+}
+
 /// Where the GUI keeps its browser copy of a user setting.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GuiCopy {
@@ -72,8 +80,29 @@ pub struct Setting {
     pub store: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub field: Option<String>,
+    /// THE VARIABLE of an environment setting: derived from the key
+    /// (`fndn_prim::envname::setting_env`: `<family>.<group>.<key>` →
+    /// `AO_<FAMILY>_<GROUP>_<KEY>`) when the catalogue leaves it out
+    /// ([`Setting::env_name`]); written, it is the derived name, a fleet
+    /// variable the parameter registry declares (`AO_WL`, `AO_WF`), or a
+    /// name the registry still lists as pending (op/ao specs/params/envs.yaml
+    /// — check-params E13).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub env: Option<String>,
+    /// THE FORMER VARIABLE of a renamed environment setting, still read
+    /// until its release ([`EnvLegacy`]): the variable wins when both are
+    /// set; `set`/`reset` write the variable and take the former line out;
+    /// `aoex cfgs migrate envs` renames what a node still holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env_legacy: Option<EnvLegacy>,
+    /// THE PARAMETER this setting is the default of (a registry id, the flag
+    /// as typed: `workload`, `bench-cephfs-size`): the commands whose
+    /// `--<id>` (or card variable `<ID>`) is not given take the setting —
+    /// `aoex cfgs help` and the command's help name each other
+    /// (check-params E15 checks the parameter exists and reads this
+    /// setting's variable).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parameter: Option<String>,
     /// For store env-file: the file, relative to `$AO_HOME`
     /// (`config/wfen.env`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -148,6 +177,19 @@ impl Setting {
             }
         }
         Some(got[at].to_string())
+    }
+    /// THE VARIABLE of an environment setting: `env` as written, else the
+    /// name derived from the key; `None` for a setting in no environment
+    /// file.
+    pub fn env_name(&self) -> Option<String> {
+        if !env_store(&self.store) {
+            return self.env.clone();
+        }
+        self.env.clone().or_else(|| fndn_prim::envname::setting_env(&self.key))
+    }
+    /// The former variable still read ([`EnvLegacy`]).
+    pub fn legacy_env(&self) -> Option<&str> {
+        self.env_legacy.as_ref().map(|l| l.name.as_str())
     }
     pub fn is_user(&self) -> bool {
         self.scope == "user"
@@ -303,8 +345,24 @@ pub fn check(c: &Catalogue) -> Vec<String> {
         if !STORES.contains(&s.store.as_str()) {
             bad.push(format!("{}: store `{}` is not one this reader knows — shown, never changed", s.key, s.store));
         }
-        if env_store(&s.store) && s.env.is_none() {
-            bad.push(format!("{}: store {} names its variable (env)", s.key, s.store));
+        if env_store(&s.store) && s.env_name().is_none() {
+            bad.push(format!("{}: store {} names its variable (env) — a record key derives none", s.key, s.store));
+        }
+        if let Some(l) = &s.env_legacy {
+            if !env_store(&s.store) {
+                bad.push(format!("{}: a former variable (env_legacy) belongs to a setting in an environment file", s.key));
+            }
+            if Some(&l.name) == s.env_name().as_ref() || l.name.is_empty() || !l.name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                bad.push(format!("{}: env_legacy `{}` must be another shell name than the variable", s.key, l.name));
+            }
+            if !release_ok(&l.until) {
+                bad.push(format!("{}: env_legacy until `{}` is not a release vX.Y.Z", s.key, l.until));
+            }
+        }
+        if let Some(p) = &s.parameter {
+            if p.is_empty() || !p.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') || p.starts_with('-') {
+                bad.push(format!("{}: parameter `{p}` is a registry id — the flag as typed, without dashes (workload, bench-cephfs-size)", s.key));
+            }
         }
         if s.store == "env-file" && s.file.as_deref().is_none_or(|f| f.is_empty() || f.starts_with('/') || f.contains("..")) {
             bad.push(format!("{}: store env-file names its file, relative to $AO_HOME (file: config/<name>.env)", s.key));
@@ -325,6 +383,14 @@ pub fn check(c: &Catalogue) -> Vec<String> {
         }
     }
     bad
+}
+
+/// `vX.Y.Z`.
+fn release_ok(r: &str) -> bool {
+    r.strip_prefix('v').is_some_and(|v| {
+        let p: Vec<&str> = v.split('.').collect();
+        p.len() == 3 && p.iter().all(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+    })
 }
 
 /// What a setting may be, in words — the tail of every refusal and a line

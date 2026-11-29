@@ -69,6 +69,12 @@ pub const ENV_RULES: &[EnvRule] = &[
     EnvRule { key: "bnch.bench.rbd.size", file: "config/bnch/bench.env", var: "AO_BENCH_RBD_SIZE", part: Part::Whole, reading: Reading::Binary },
     EnvRule { key: "bnch.bench.mirror.size", file: "config/bnch/bench.env", var: "AO_BENCH_MIRROR_SIZE", part: Part::Whole, reading: Reading::Binary },
     EnvRule { key: "bnch.bench.s3.sizes", file: "config/bnch/bench.env", var: "AO_BENCH_S3_SIZES", part: Part::List, reading: Reading::Binary },
+    // the same settings under their derived variables (parameter wave 4; the
+    // former AO_BENCH_* names above are read until their alias ends)
+    EnvRule { key: "bnch.bench.cephfs.size", file: "config/bnch/bench.env", var: "AO_BNCH_BENCH_CEPHFS_SIZE", part: Part::Whole, reading: Reading::Binary },
+    EnvRule { key: "bnch.bench.rbd.size", file: "config/bnch/bench.env", var: "AO_BNCH_BENCH_RBD_SIZE", part: Part::Whole, reading: Reading::Binary },
+    EnvRule { key: "bnch.bench.mirror.size", file: "config/bnch/bench.env", var: "AO_BNCH_BENCH_MIRROR_SIZE", part: Part::Whole, reading: Reading::Binary },
+    EnvRule { key: "bnch.bench.s3.sizes", file: "config/bnch/bench.env", var: "AO_BNCH_BENCH_S3_SIZES", part: Part::List, reading: Reading::Binary },
     EnvRule { key: "ao.ceph.osd.memory-target", file: "config/ao/ceph.env", var: "AO_CEPH_OSD_MEMORY_TARGET", part: Part::Whole, reading: Reading::BinaryAll },
     EnvRule { key: "vvft.class.lab.caps", file: "config/vvft/vvft.env", var: "AO_VVFT_CLASS_LAB_CAPS", part: Part::Item("memory"), reading: Reading::Binary },
     EnvRule { key: "vvft.class.test.caps", file: "config/vvft/vvft.env", var: "AO_VVFT_CLASS_TEST_CAPS", part: Part::Item("memory"), reading: Reading::Binary },

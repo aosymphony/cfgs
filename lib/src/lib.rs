@@ -36,6 +36,7 @@
 pub mod audit;
 pub mod catalogue;
 pub mod discover;
+pub mod envs;
 pub mod exits;
 pub mod groups;
 pub mod layers;
@@ -44,6 +45,7 @@ pub mod stores;
 pub mod units;
 
 pub use catalogue::{allowed, check, parse, permission_for, shown, validate, Catalogue, Choice, Example, GuiCopy, Section, Setting};
+pub use fndn_prim::envname;
 pub use discover::{fleet, installed, Catalogues, CATALOGUE_REL};
 pub use layers::{layered, At, Deps, Layers, Resolved, GLOBAL};
 

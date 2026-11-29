@@ -20,13 +20,14 @@ topic: commands
 | `aoex cfgs force key <key\|group> [--clear]` | force a global value over every family and account; `--clear` lifts it |
 | `aoex cfgs list changes [<key\|group>] [--since DATE] [--json]` | the changes of the key-values: who set, reset or forced which, at which layer, when, from what to what — the hash-chained audit `$AO_DATA/state/cfgs/audit.jsonl`; a broken chain is reported (exit 1) |
 | `aoex cfgs migrate units [--dry-run] [--check]` | the node step of the size sweep: every size value of this node written without its unit (the size settings of the environment files, the tape libraries' capacity, every family's stored policies, wfen's stored workflows, commands and schedules, the broker's bus definitions) rewritten with its family's former reading (`8G` → `8GiB`; where `KB`/`MB`/`GB` were read as binary, `4GB` → `4GiB`), each change in the audit; `--dry-run` lists them (file, line, key, before → after), `--check` exits 1 while one remains; a policy's version history is left as written. The install runs the conversion itself — when cfgs is installed and before a family's units restart (ao `deploy/host/migrate-units.sh`, as the account that owns the data, the audit's account `install:<account>`) — and then the check, so only a value it could not convert stops an activation |
+| `aoex cfgs migrate envs [--dry-run] [--check]` | the node step of a renamed variable: a setting's variable is derived from its key (`<family>.<group>.<key>` → `AO_<FAMILY>_<GROUP>_<KEY>`), a renamed setting names its former variable and the release from which it is no longer read (`env_legacy`); every former line this node's environment files still hold is renamed to the derived name (the value, its quotes and comment kept), a former line beside the derived one is dropped (the derived one wins for every reader), each change in the audit; `--dry-run` lists them (file, line, key, former → derived), `--check` exits 1 while one remains |
 | `aoex cfgs serve [--listen ADDR]` | the family's REST API (ao-ao `docs/md/rest-api.md`): the activities above over HTTP, port = the GUI port + 100; no card, not in `--help` |
 | `aoex cfgs set\|get policy` | the parameter policies of these commands ([`policies.md`](policies.md)) |
 
 - A key-value is named `<family>.<section>.<name>` (`fgui.tables.max-length`, `wfen.engine.service-account`).
 - `--catalogue-root <dir>` (every command; `AO_CFGS_CATALOGUE_ROOT`) reads the catalogues of a fleet of checkouts instead of the installed families; empty = the installed families' catalogues.
 - `--for P` (`AO_RUN_FAMILY`) resolves a value as it holds in a run of family P.
-- `help`, `list kvs` and `get key` only read; `set kv`, `reset key`, `force key` and `migrate units` write.
+- `help`, `list kvs` and `get key` only read; `set kv`, `reset key`, `force key`, `migrate units` and `migrate envs` write.
 - Each command names its object by what it takes: `key` (a key), `kv` (a key and a value), `kvs` (the keys with their values).
 - The other order is the same command: `aoex cfgs key get <key>`, `aoex cfgs kv set <key> <value>`, `aoex cfgs kvs list`, `aoex cfgs changes list`.
 - The forms without the object (`aoex cfgs get <key>`, `set <key> <value>`, `list`, `reset <key>`, `force <key>`) and `history` (now `list changes`) are refused with the command to type instead (exit 2).
@@ -44,6 +45,8 @@ aoex cfgs reset key fgui.general.colour-mode --family pkmg
 aoex cfgs force key tables                           # family ao's table settings hold everywhere
 aoex cfgs migrate units --dry-run                    # the size values this node holds without their unit
 aoex cfgs migrate units                              # convert them (8G → 8GiB), each change audited
+aoex cfgs migrate envs --dry-run                     # the former variable names this node still holds
+aoex cfgs migrate envs                               # rename them to the derived names, each change audited
 ```
 
 ## Exit status

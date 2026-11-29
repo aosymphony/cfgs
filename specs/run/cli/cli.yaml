@@ -252,9 +252,68 @@ commands:
             Only the key-values of this family's catalogue
           type: string
   migrate:
-    about: 'Migrate: units — the node''s size values to an explicit unit'
+    about: |-
+      Migrate: units — the node's size values to an explicit unit;
+      envs — the former variables of renamed settings to their
+      derived names
     compiled: true
     commands:
+      envs:
+        about: |-
+          Rename the former variables this node's environment files still
+          hold to the names derived from the settings' keys
+        about_long: |-
+          Rename the former variables this node's environment files still
+          hold to the names derived from the settings' keys.
+
+          A setting's variable is derived from its key:
+          <family>.<group>.<key> lives in AO_<FAMILY>_<GROUP>_<KEY>
+          (bnch.bench.cephfs.size in AO_BNCH_BENCH_CEPHFS_SIZE,
+          ctpl.http.listen in AO_CTPL_HTTP_LISTEN). A renamed setting
+          names its former variable (AO_BENCH_CEPHFS_SIZE, CTPL_LISTEN)
+          and the release from which it is no longer read; until then
+          every reader takes the derived name first, the former one after.
+          This renames each former line (the value, its quotes and comment
+          kept); a file that holds both names keeps the derived one, which
+          wins for every reader, and loses the former line. Every rename
+          goes into cfgs' audit. Needs `configure` on ao; it restarts
+          nothing.
+        parameters:
+          dry-run:
+            help: |-
+              true = a DRY RUN: every line it would rename listed
+              (file, line, key, former → derived name) — nothing
+              written
+            type: enum
+            value: DRY_RUN
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
+          check:
+            help: |-
+              true = THE CHECK: exit 1 while a former variable remains
+              — nothing written
+            type: enum
+            value: CHECK
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
+          installer:
+            help: |-
+              THE INSTALLER'S RUN (hidden; ao-ao
+              deploy/host/migrate-units.sh, before a family's units
+              restart): the renames without a session, taken only from
+              root or the account that owns the installation or its
+              data; the audit names it `install:<account>`
+            type: enum
+            value: INSTALLER
+            default: 'false'
+            hidden: true
+            possible_values:
+            - 'true'
+            - 'false'
       units:
         about: |-
           Convert every size value of this node to an explicit unit (the
@@ -446,6 +505,7 @@ commands:
             - reset key
             - force key
             - migrate units
+            - migrate envs
           name:
             help: |-
               The policy's name (the next version is written; a set
@@ -512,6 +572,12 @@ commands:
             - group
             - for
             - json
+          migrate envs:
+            about: |-
+              Rename the former variables this node's environment files still
+              hold to the names derived from the settings' keys
+            parameters:
+            - check
           migrate units:
             about: |-
               Convert every size value of this node to an explicit unit (the

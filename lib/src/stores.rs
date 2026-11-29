@@ -177,6 +177,30 @@ pub fn env_value(path: &Path, name: &str) -> Option<String> {
     fndn_prim::read::env_value(path, name)
 }
 
+/// AN ENVIRONMENT SETTING'S VALUE in its file: the variable
+/// ([`Setting::env_name`]), else its former name while it lasts
+/// ([`Setting::legacy_env`]) — with the name it was found under.
+pub fn setting_env_value(ao_home: &Path, s: &Setting) -> Option<(String, String)> {
+    let file = env_file_path(ao_home, s)?;
+    let name = s.env_name()?;
+    let legacy: Vec<&str> = s.legacy_env().into_iter().collect();
+    fndn_prim::envname::lookup(|k| env_value(&file, k), &name, &legacy).map(|(v, f)| match f {
+        fndn_prim::envname::Found::Name => (v, name.clone()),
+        fndn_prim::envname::Found::Legacy(l) => (v, l),
+    })
+}
+
+/// SET (Some) OR REMOVE (None) an environment setting in its file: the
+/// variable written, its former name's lines taken out (the value moves to
+/// the derived name; a reader of either finds it while the alias lasts).
+pub fn set_setting_env(ao_home: &Path, s: &Setting, value: Option<&str>) -> Result<(PathBuf, String), String> {
+    let file = env_file_path(ao_home, s).ok_or_else(|| format!("{}: no file named for store {}", s.key, s.store))?;
+    let name = s.env_name().ok_or_else(|| format!("{}: no variable named", s.key))?;
+    let also: Vec<&str> = s.legacy_env().into_iter().collect();
+    set_env_value_as(&file, &name, &also, value)?;
+    Ok((file, name))
+}
+
 /// A typed value as an environment value: a string bare, in double quotes
 /// when a shell would split it; a bool `true`/`false`; a number as
 /// written. ONE FORM EVERY READER TAKES ALIKE — the `aoex` dispatcher trims
@@ -208,6 +232,13 @@ pub fn env_text(v: &Value) -> Result<String, String> {
 /// line and every comment kept. Written whole (tmp + rename), 0644. A
 /// file that is not there is created for a set (its directory must be).
 pub fn set_env_value(path: &Path, name: &str, value: Option<&str>) -> Result<(), String> {
+    set_env_value_as(path, name, &[], value)
+}
+
+/// [`set_env_value`] where the variable may stand under a former name too
+/// (`also`): the first active line of either is replaced by `name=value`,
+/// every other line of either removed.
+pub fn set_env_value_as(path: &Path, name: &str, also: &[&str], value: Option<&str>) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
@@ -217,7 +248,7 @@ pub fn set_env_value(path: &Path, name: &str, value: Option<&str>) -> Result<(),
     let mut out: Vec<String> = Vec::new();
     let mut done = false;
     for l in text.lines() {
-        if line_name(l) == Some(name) {
+        if line_name(l).is_some_and(|n| n == name || also.contains(&n)) {
             if !done {
                 if let Some(v) = value {
                     out.push(format!("{name}={v}"));

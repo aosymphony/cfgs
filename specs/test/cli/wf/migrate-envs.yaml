@@ -1,0 +1,81 @@
+# AO workflow — scenario: migrate-envs
+#
+# A RENAMED VARIABLE'S NODE STEP in a scratch estate (no accounts: an open
+# estate, every change allowed): a family's setting lives in the variable
+# derived from its key (demo.http.listen → AO_DEMO_HTTP_LISTEN) and names its
+# former variable (DEMO_LISTEN, read until v1.1.37). The node's environment
+# file still holds the former name: `get key` reads it there; the check names
+# it and fails; the dry run lists it and writes nothing; the migration
+# renames the line (the value, its quotes and comment kept) and drops a
+# former line where the derived one is there already, and records each in
+# cfgs' audit; the check then passes and `get key` reads the derived name.
+name: migrate-envs
+description: |-
+  Scenario: the former variables of renamed settings a node still holds — get reads them, the check fails, the dry run lists them and writes nothing, the migration renames each line (value kept) or drops a shadowed one and audits it, the check then passes.
+runner: shell
+variables:
+  WORK: ''   # the scratch for captures. Required.
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-node-with-former-variables
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    mkdir -p "${WORK}" "${HOME}" "${AO_HOME}/config" "${AO_HOME}/demo/specs/configs" "${AO_DATA}";
+    printf '# the roots\n' > "${AO_HOME}/config/ao.env";
+    printf '%s\n' 'family: demo' 'settings:'
+    '  - { key: demo.http.listen, group: engines, scope: estate, store: env-file, file: config/demo.env, env_legacy: {name: DEMO_LISTEN, until: v1.1.37}, label: listen, type: string, default: "127.0.0.1:1", help: "Where it listens." }'
+    '  - { key: demo.http.max-body, group: engines, scope: estate, store: env-file, file: config/demo.env, env_legacy: {name: DEMO_MAX_BODY, until: v1.1.37}, label: max body, type: int, default: 1, help: "The largest body." }'
+    > "${AO_HOME}/demo/specs/configs/settings.yaml";
+    printf '%s\n' '# demo' "export DEMO_LISTEN='0.0.0.0:9' # all" 'DEMO_MAX_BODY=5' 'AO_DEMO_HTTP_MAX_BODY=7' > "${AO_HOME}/config/demo.env"
+- name: get-reads-the-former-name
+  depends_on: [a-node-with-former-variables]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs get key demo.http.listen > "${WORK}/get.txt" 2>&1;
+    grep -q '0.0.0.0:9' "${WORK}/get.txt";
+    aoex cfgs help demo.http.listen > "${WORK}/help.txt" 2>&1;
+    grep -q 'AO_DEMO_HTTP_LISTEN=… in \$AO_HOME/config/demo.env (the former name DEMO_LISTEN is read until v1.1.37)' "${WORK}/help.txt"
+- name: the-check-names-them-and-fails
+  depends_on: [get-reads-the-former-name]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    rc=0; aoex cfgs migrate envs --check > "${WORK}/check.txt" 2>&1 || rc=$?;
+    test "$rc" = 1;
+    grep -q 'demo.env:2  demo.http.listen  DEMO_LISTEN → AO_DEMO_HTTP_LISTEN' "${WORK}/check.txt";
+    grep -q 'demo.http.max-body  DEMO_MAX_BODY — dropped, AO_DEMO_HTTP_MAX_BODY is there and wins' "${WORK}/check.txt";
+    grep -q '2 former variable(s) in 1 file(s)' "${WORK}/check.txt"
+- name: the-dry-run-lists-them-and-writes-nothing
+  depends_on: [the-check-names-them-and-fails]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs migrate envs --dry-run > "${WORK}/dry.txt" 2>&1;
+    grep -q '^DRY RUN' "${WORK}/dry.txt";
+    grep -q "^export DEMO_LISTEN='0.0.0.0:9' # all$" "${AO_HOME}/config/demo.env";
+    test ! -e "${AO_DATA}/state/cfgs/audit.jsonl"
+- name: the-migration-renames-and-audits
+  depends_on: [the-dry-run-lists-them-and-writes-nothing]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs migrate envs > "${WORK}/apply.txt" 2>&1;
+    grep -q 'renamed 2 former variable(s) in 1 file(s)' "${WORK}/apply.txt";
+    printf '%s\n' '# demo' "export AO_DEMO_HTTP_LISTEN='0.0.0.0:9' # all" 'AO_DEMO_HTTP_MAX_BODY=7' > "${WORK}/want.env";
+    cmp "${WORK}/want.env" "${AO_HOME}/config/demo.env";
+    aoex cfgs list changes > "${WORK}/changes.txt" 2>&1;
+    test "$(grep -c 'migrate-envs' "${WORK}/changes.txt")" = 2
+- name: the-check-then-passes
+  depends_on: [the-migration-renames-and-audits]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs migrate envs --check > "${WORK}/check2.txt" 2>&1;
+    grep -q 'nothing to rename' "${WORK}/check2.txt";
+    aoex cfgs get key demo.http.listen > "${WORK}/get2.txt" 2>&1;
+    grep -q '0.0.0.0:9' "${WORK}/get2.txt"
