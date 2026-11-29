@@ -295,7 +295,8 @@ fn json_value<'a>(line: &'a str, key: &str) -> Option<(&'a str, &'a str, &'a str
 }
 
 /// APPLY the changes: each file rewritten once (in place of the old one,
-/// its mode kept), only the value of each changed line replaced.
+/// its mode kept, and its owner where the process may give a file away — a
+/// run as root), only the value of each changed line replaced.
 pub fn apply(changes: &[Change]) -> Result<(), String> {
     let mut by_file: std::collections::BTreeMap<&Path, Vec<&Change>> = std::collections::BTreeMap::new();
     for c in changes {
@@ -312,9 +313,14 @@ pub fn apply(changes: &[Change]) -> Result<(), String> {
         let tmp = f.with_extension(format!("{}.units-tmp", f.extension().and_then(|e| e.to_str()).unwrap_or("x")));
         std::fs::write(&tmp, lines.join("\n")).map_err(|e| format!("{}: {e}", tmp.display()))?;
         if let Ok(m) = std::fs::metadata(f) {
+            use std::os::unix::fs::MetadataExt;
             let _ = std::fs::set_permissions(&tmp, m.permissions());
+            let _ = std::os::unix::fs::chown(&tmp, Some(m.uid()), Some(m.gid()));
         }
-        std::fs::rename(&tmp, f).map_err(|e| format!("{}: {e}", f.display()))?;
+        if let Err(e) = std::fs::rename(&tmp, f) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(format!("{}: {e}", f.display()));
+        }
     }
     Ok(())
 }

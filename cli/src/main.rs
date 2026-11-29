@@ -269,7 +269,8 @@ enum MigrateCmd {
     /// bare letter was binary: 8G → 8GiB; where KB/MB/GB were read as binary
     /// too, 4GB → 4GiB). Every change goes into cfgs' audit (before and
     /// after). A policy's version history is left as it was written. Needs
-    /// `configure` on ao; it restarts nothing.
+    /// `configure` on ao; it restarts nothing. The install runs it itself,
+    /// before a family's units restart.
     #[command(name = "units")]
     Units {
         /// true = a DRY RUN: every value it would convert listed (file,
@@ -278,11 +279,19 @@ enum MigrateCmd {
               action = clap::ArgAction::Set, default_value_t = false)]
         dry_run: bool,
         /// true = the ACTIVATION CHECK: exit 1 while a value without its unit
-        /// remains (the install runs it before a family's units restart) —
-        /// nothing written.
+        /// remains (the install converts, then runs it before a family's
+        /// units restart) — nothing written.
         #[arg(long, value_name = "CHECK", num_args = 0..=1, default_missing_value = "true",
               action = clap::ArgAction::Set, default_value_t = false)]
         check: bool,
+        /// THE INSTALLER'S RUN (hidden; ao-ao deploy/host/migrate-units.sh,
+        /// before a family's units restart): the conversion without a
+        /// session — an install has none. Taken only from the operating-system
+        /// account that owns the installation or its data (or root), which
+        /// writes these files anyway; the audit names it `install:<account>`.
+        #[arg(long, hide = true, value_name = "INSTALLER", num_args = 0..=1, default_missing_value = "true",
+              action = clap::ArgAction::Set, default_value_t = false)]
+        installer: bool,
     },
 }
 
@@ -459,14 +468,16 @@ fn run_in(env: &Env, cli: Cli) -> Result<(), String> {
         Top::Reset { cmd: ResetCmd::Key { key: None, group, family, dry_run, .. } } => reset_group(&Ctx { dry: dry_run, ..ctx }, group.as_deref().unwrap_or_default(), family.as_deref()),
         Top::Force { cmd: ForceCmd::Key { item, clear, dry_run } } => force(&Ctx { dry: dry_run, ..ctx }, &item, !clear),
         Top::List { cmd: ListCmd::Changes { key, since, json } } => history(&ctx, key.as_deref(), since.as_deref(), json),
-        Top::Migrate { cmd: MigrateCmd::Units { dry_run, check } } => migrate_units(&Ctx { dry: dry_run, ..ctx }, check),
+        Top::Migrate { cmd: MigrateCmd::Units { dry_run, check, installer } } => migrate_units(&Ctx { dry: dry_run, ..ctx }, check, installer),
         Top::GenMan { .. } | Top::GenSpecsCli { .. } => unreachable!(),
     }
 }
 
 /// `migrate units`: list, check, or convert the node's size values
-/// (cfgs_lib::units), each conversion in the audit.
-fn migrate_units(ctx: &Ctx, check: bool) -> Result<(), String> {
+/// (cfgs_lib::units), each conversion in the audit. File by file: a file
+/// that cannot be rewritten is named and fails the command after the others
+/// were converted — what was converted is in the audit either way.
+fn migrate_units(ctx: &Ctx, check: bool, installer: bool) -> Result<(), String> {
     let env = ctx.env;
     let found = cfgs_lib::units::scan(&env.ao_home, env.ao_data.as_deref());
     if found.is_empty() {
@@ -476,7 +487,11 @@ fn migrate_units(ctx: &Ctx, check: bool) -> Result<(), String> {
     for c in &found {
         println!("{}:{}  {}  {} → {}", c.file.display(), c.line, c.key, c.before, c.after);
     }
-    let files = found.iter().map(|c| &c.file).collect::<std::collections::BTreeSet<_>>().len();
+    let mut by_file: std::collections::BTreeMap<&Path, Vec<cfgs_lib::units::Change>> = std::collections::BTreeMap::new();
+    for c in &found {
+        by_file.entry(c.file.as_path()).or_default().push(c.clone());
+    }
+    let files = by_file.len();
     if check {
         return Err(format!("{} size value(s) in {files} file(s) carry no unit — `aoex cfgs migrate units` converts them (the new binaries refuse them)", found.len()));
     }
@@ -484,14 +499,47 @@ fn migrate_units(ctx: &Ctx, check: bool) -> Result<(), String> {
         dry_said(&format!("{} size value(s) in {files} file(s), as listed", found.len()));
         return Ok(());
     }
-    require_on(env, "configure", Some("ao"))?;
-    cfgs_lib::units::apply(&found)?;
-    for c in &found {
-        // the file the value lives in stands where a family layer's family does
-        audit(env, "migrate-units", &format!("{}:{}", c.key, c.line), "host", &c.file.display().to_string(), Some(Value::String(c.before.clone())), Some(Value::String(c.after.clone())));
+    let account = if installer {
+        Some(format!("install:{}", installer_account(env)?))
+    } else {
+        require_on(env, "configure", Some("ao"))?;
+        None
+    };
+    let (mut values, mut done, mut failed) = (0, 0, Vec::new());
+    for cs in by_file.values() {
+        match cfgs_lib::units::apply(cs) {
+            Ok(()) => {
+                for c in cs {
+                    // the file the value lives in stands where a family layer's family does
+                    audit_as(env, account.clone(), "migrate-units", &format!("{}:{}", c.key, c.line), "host", &c.file.display().to_string(), Some(Value::String(c.before.clone())), Some(Value::String(c.after.clone())));
+                }
+                values += cs.len();
+                done += 1;
+            }
+            Err(e) => failed.push(e),
+        }
     }
-    println!("converted {} size value(s) in {files} file(s); a service reads its environment file when it starts — restart the families whose files changed", found.len());
-    Ok(())
+    if done > 0 {
+        println!("converted {values} size value(s) in {done} file(s); a service reads its environment file when it starts — restart the families whose files changed");
+    }
+    if failed.is_empty() {
+        return Ok(());
+    }
+    Err(format!("{} file(s) not converted — {}", failed.len(), failed.join("; ")))
+}
+
+/// THE INSTALLER'S ACCOUNT (`migrate units --installer`): the
+/// operating-system account of this process, taken only when it is root or
+/// owns the installation (`$AO_HOME`) or its data (`$AO_DATA`) — the account
+/// an install runs as, which writes these files with or without cfgs.
+fn installer_account(env: &Env) -> Result<String, String> {
+    use std::os::unix::fs::MetadataExt;
+    let uid = std::fs::metadata("/proc/self").map(|m| m.uid()).map_err(|e| format!("--installer: this process's account cannot be read (/proc/self: {e})"))?;
+    let owns = |p: &Path| std::fs::metadata(p).is_ok_and(|m| m.uid() == uid);
+    if uid == 0 || owns(&env.ao_home) || env.ao_data.as_deref().is_some_and(owns) {
+        return Ok(stores::local_user());
+    }
+    Err(format!("--installer is the install's own run: only root or the account that owns {} (or its data) — log in and run `aoex cfgs migrate units`", env.ao_home.display()))
 }
 
 /// What every verb reads: the roots, the catalogues and the closure.
@@ -1234,12 +1282,18 @@ fn audit_account(env: &Env) -> String {
 /// Record one change in the audit ($AO_DATA/state/cfgs/audit.jsonl). A
 /// change that cannot be recorded is said, never silently dropped.
 fn audit(env: &Env, action: &str, key: &str, layer: &str, family: &str, old: Option<Value>, new: Option<Value>) {
+    audit_as(env, None, action, key, layer, family, old, new)
+}
+
+/// [`audit`] under a named account (the installer's run), else the caller's.
+#[allow(clippy::too_many_arguments)]
+fn audit_as(env: &Env, account: Option<String>, action: &str, key: &str, layer: &str, family: &str, old: Option<Value>, new: Option<Value>) {
     let Ok(data) = env.data() else {
         eprintln!("aoex cfgs: warning: AO_DATA is not set — the change of {key} is not in the audit");
         return;
     };
     let c = cfgs_lib::audit::Change {
-        account: audit_account(env),
+        account: account.unwrap_or_else(|| audit_account(env)),
         action: action.into(),
         key: key.into(),
         layer: layer.into(),

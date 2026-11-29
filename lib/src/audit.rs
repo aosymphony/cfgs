@@ -20,7 +20,8 @@ use serde_json::Value;
 pub struct Change {
     /// when (RFC 3339, UTC)
     pub ts: String,
-    /// who: the account of the session, else the OS user
+    /// who: the account of the session, else the OS user; `install:<account>`
+    /// for the installer's conversion (`migrate units --installer`)
     pub account: String,
     /// `set` · `reset` · `force` · `unforce` · `migrate-units`
     pub action: String,

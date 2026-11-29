@@ -429,3 +429,44 @@ fn migrate_units_converts_a_nodes_bare_sizes_with_the_former_reading() {
     assert_eq!(changes.matches("migrate-units").count(), 2, "{changes}");
     assert!(e.cfgs(&["migrate", "units", "--check"]).status.success(), "nothing left");
 }
+
+// tests: migrate units
+/// THE INSTALLER'S RUN (ao-ao deploy/host/migrate-units.sh): an estate with
+/// accounts refuses the conversion without a session; the install has none
+/// and converts as the account that owns the installation — the audit says
+/// so. A file that cannot be rewritten fails the run after the others were
+/// converted, and the check still names what remains.
+#[test]
+fn migrate_units_as_the_installer_needs_no_session_and_names_what_it_could_not_convert() {
+    let e = estate();
+    let users = e.data.join("ao/users.toml");
+    std::fs::create_dir_all(users.parent().unwrap()).unwrap();
+    user_lib::Auth::with_paths(users, e.home.join("config/roles.yaml")).register("anna", "correct-horse-1", &[], None).unwrap();
+    std::fs::create_dir_all(e.data.join("pkmg/policies/pack")).unwrap();
+    std::fs::create_dir_all(e.data.join("prot/policies/backup")).unwrap();
+    std::fs::write(e.data.join("pkmg/policies/pack/big.yaml"), "container-max-size: 2G\n").unwrap();
+    std::fs::write(e.data.join("prot/policies/backup/backup.yaml"), "full-container-min-size: 4G\n").unwrap();
+    // no session: refused, nothing written
+    let o = e.cfgs(&["migrate", "units"]);
+    assert!(!o.status.success() && err(&o).contains("log in (`aoex user login`)"), "{}", err(&o));
+    assert_eq!(std::fs::read_to_string(e.data.join("pkmg/policies/pack/big.yaml")).unwrap(), "container-max-size: 2G\n");
+    // the rewrite of prot's file has no place for its new copy: that file stays, the other is converted
+    std::fs::create_dir(e.data.join("prot/policies/backup/backup.yaml.units-tmp")).unwrap();
+    let o = e.cfgs(&["migrate", "units", "--installer"]);
+    assert_eq!(o.status.code(), Some(1), "{}", err(&o));
+    assert!(out(&o).contains("converted 1 size value(s) in 1 file(s)"), "{}", out(&o));
+    assert!(err(&o).contains("1 file(s) not converted") && err(&o).contains("backup.yaml"), "{}", err(&o));
+    assert_eq!(std::fs::read_to_string(e.data.join("pkmg/policies/pack/big.yaml")).unwrap(), "container-max-size: 2GiB\n");
+    assert_eq!(std::fs::read_to_string(e.data.join("prot/policies/backup/backup.yaml")).unwrap(), "full-container-min-size: 4G\n");
+    let rows = cfgs_lib::audit::read(&e.data, None, None);
+    assert_eq!(rows.iter().filter(|r| r.action == "migrate-units").count(), 1, "what was converted is audited");
+    assert!(rows.iter().all(|r| r.account == "install:anna"), "{rows:?}");
+    let o = e.cfgs(&["migrate", "units", "--check"]);
+    assert!(o.status.code() == Some(1) && err(&o).contains("1 size value(s) in 1 file(s) carry no unit"), "{}", err(&o));
+    // the place free again: the rest converts, a further run converts nothing
+    std::fs::remove_dir(e.data.join("prot/policies/backup/backup.yaml.units-tmp")).unwrap();
+    assert!(e.cfgs(&["migrate", "units", "--installer"]).status.success());
+    assert!(out(&e.cfgs(&["migrate", "units", "--installer"])).contains("nothing to convert"));
+    assert_eq!(cfgs_lib::audit::read(&e.data, None, None).iter().filter(|r| r.action == "migrate-units").count(), 2);
+    assert!(e.cfgs(&["migrate", "units", "--check"]).status.success());
+}
