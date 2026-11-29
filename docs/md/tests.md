@@ -27,7 +27,7 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 
 ## 2. The commands and their tests
 
-9 commands; 7 have every test kind their class requires.
+10 commands; 8 have every test kind their class requires.
 One row per command and test: the kind, the test, what it proves.
 A scenario with cases names them; `exit` in the check column means only the exit code is checked, `asserted` that the outcome is.
 `<family>:<scenario>` is a scenario of another family that calls the command.
@@ -68,6 +68,9 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list kvs` | integration | `aoex-cfgs` `an_estate_setting_is_set_read_and_reset_in_its_file` | test | an estate setting is set read and reset in its file |
 | `list kvs` | integration | `aoex-cfgs` `the_listing_follows_the_groups` | test | the listing follows the groups |
 | `list kvs` | integration | `aoex-cfgs` `the_released_forms_are_refused_and_the_other_order_is_the_command` | test | the released forms are refused and the other order is the command |
+| `migrate envs` | cli | `migrate-envs` | asserted | the former variables of renamed settings a node still holds — get reads them, the check fails, the dry run lists them and writes nothing, the migration renames each line (value kept) or drops a shadowed one and audits i… |
+| `migrate envs` | unit | `aoex-cfgs` `migrate_envs_renames_former_variables_and_set_reads_both` | test | migrate envs renames former variables and set reads both |
+| `migrate envs` | integration | `ao:unit-activation-sizes` (unit-activation-sizes) | exit | the units step renames the former variables of renamed settings, then converts the node's size values without their unit before anything restarts — count and files printed, each change audited, a second run converts not… |
 | `migrate units` | cli | `migrate-units` | asserted | the size values of a node without their unit — the activation check fails, the dry run lists them and writes nothing, the conversion rewrites each with its family's former reading and audits it, the version history is l… |
 | `migrate units` | unit | `aoex-cfgs` `migrate_units_lists_checks_and_converts_with_the_audit` | test | migrate units lists checks and converts with the audit |
 | `migrate units` | integration | `ao:unit-activation-sizes` (unit-activation-sizes) | exit | the units step renames the former variables of renamed settings, then converts the node's size values without their unit before anything restarts — count and files printed, each change audited, a second run converts not… |
