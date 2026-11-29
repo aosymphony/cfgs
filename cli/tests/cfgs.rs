@@ -410,7 +410,7 @@ fn a_dry_run_says_the_change_and_writes_nothing() {
 fn migrate_units_converts_a_nodes_bare_sizes_with_the_former_reading() {
     let e = estate();
     std::fs::create_dir_all(e.home.join("config/bnch")).unwrap();
-    std::fs::write(e.home.join("config/bnch/bench.env"), "AO_BENCH_CEPHFS_SIZE=16G\n").unwrap();
+    std::fs::write(e.home.join("config/bnch/bench.env"), "AO_BNCH_BENCH_CEPHFS_SIZE=16G\n").unwrap();
     std::fs::create_dir_all(e.data.join("prot/policies/backup")).unwrap();
     std::fs::write(e.data.join("prot/policies/backup/backup.yaml"), "full-container-min-size: 2G\ncontainer-archiver-frame-size: 8MiB\n").unwrap();
     // the activation check fails and names the values
@@ -419,11 +419,11 @@ fn migrate_units_converts_a_nodes_bare_sizes_with_the_former_reading() {
     assert!(out(&o).contains("bnch.bench.cephfs.size  16G → 16GiB") && err(&o).contains("2 size value(s) in 2 file(s) carry no unit"), "{}{}", out(&o), err(&o));
     // the dry run writes nothing
     assert!(e.cfgs(&["migrate", "units", "--dry-run"]).status.success());
-    assert_eq!(std::fs::read_to_string(e.home.join("config/bnch/bench.env")).unwrap(), "AO_BENCH_CEPHFS_SIZE=16G\n");
+    assert_eq!(std::fs::read_to_string(e.home.join("config/bnch/bench.env")).unwrap(), "AO_BNCH_BENCH_CEPHFS_SIZE=16G\n");
     // the conversion: the binary unit the value meant, an explicit one left alone, every change audited
     let o = e.cfgs(&["migrate", "units"]);
     assert!(o.status.success(), "{}", err(&o));
-    assert_eq!(std::fs::read_to_string(e.home.join("config/bnch/bench.env")).unwrap(), "AO_BENCH_CEPHFS_SIZE=16GiB\n");
+    assert_eq!(std::fs::read_to_string(e.home.join("config/bnch/bench.env")).unwrap(), "AO_BNCH_BENCH_CEPHFS_SIZE=16GiB\n");
     assert_eq!(std::fs::read_to_string(e.data.join("prot/policies/backup/backup.yaml")).unwrap(), "full-container-min-size: 2GiB\ncontainer-archiver-frame-size: 8MiB\n");
     let changes = out(&e.cfgs(&["list", "changes"]));
     assert_eq!(changes.matches("migrate-units").count(), 2, "{changes}");

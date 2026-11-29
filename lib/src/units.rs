@@ -65,12 +65,8 @@ pub struct EnvRule {
 
 /// THE SIZE SETTINGS OF THE ENVIRONMENT FILES.
 pub const ENV_RULES: &[EnvRule] = &[
-    EnvRule { key: "bnch.bench.cephfs.size", file: "config/bnch/bench.env", var: "AO_BENCH_CEPHFS_SIZE", part: Part::Whole, reading: Reading::Binary },
-    EnvRule { key: "bnch.bench.rbd.size", file: "config/bnch/bench.env", var: "AO_BENCH_RBD_SIZE", part: Part::Whole, reading: Reading::Binary },
-    EnvRule { key: "bnch.bench.mirror.size", file: "config/bnch/bench.env", var: "AO_BENCH_MIRROR_SIZE", part: Part::Whole, reading: Reading::Binary },
-    EnvRule { key: "bnch.bench.s3.sizes", file: "config/bnch/bench.env", var: "AO_BENCH_S3_SIZES", part: Part::List, reading: Reading::Binary },
-    // the same settings under their derived variables (parameter wave 4; the
-    // former AO_BENCH_* names above are read until their alias ends)
+    // the bench sizes under their derived variables (the former AO_BENCH_*
+    // names are refused; migrate envs renames them first)
     EnvRule { key: "bnch.bench.cephfs.size", file: "config/bnch/bench.env", var: "AO_BNCH_BENCH_CEPHFS_SIZE", part: Part::Whole, reading: Reading::Binary },
     EnvRule { key: "bnch.bench.rbd.size", file: "config/bnch/bench.env", var: "AO_BNCH_BENCH_RBD_SIZE", part: Part::Whole, reading: Reading::Binary },
     EnvRule { key: "bnch.bench.mirror.size", file: "config/bnch/bench.env", var: "AO_BNCH_BENCH_MIRROR_SIZE", part: Part::Whole, reading: Reading::Binary },
@@ -374,7 +370,7 @@ mod tests {
         std::fs::create_dir_all(home.join("config/ao")).unwrap();
         std::fs::create_dir_all(home.join("config/vvft")).unwrap();
         std::fs::create_dir_all(home.join("config/tape")).unwrap();
-        std::fs::write(home.join("config/bnch/bench.env"), "# the bench\nAO_BENCH_CEPHFS_SIZE=16G\nexport AO_BENCH_RBD_SIZE=\"8GiB\"\nAO_BENCH_MIRROR_SIZE='4G' # a comment\nAO_BENCH_JOBS=8\n").unwrap();
+        std::fs::write(home.join("config/bnch/bench.env"), "# the bench\nAO_BNCH_BENCH_CEPHFS_SIZE=16G\nexport AO_BNCH_BENCH_RBD_SIZE=\"8GiB\"\nAO_BNCH_BENCH_MIRROR_SIZE='4G' # a comment\nAO_BENCH_JOBS=8\n").unwrap();
         std::fs::write(home.join("config/ao/ceph.env"), "AO_CEPH_OSD_MEMORY_TARGET=auto\n").unwrap();
         std::fs::write(home.join("config/vvft/vvft.env"), "AO_VVFT_CLASS_LAB_CAPS=cpus=8,memory=32G\n").unwrap();
         std::fs::write(home.join("config/tape/libraries.yaml"), "libraries:\n  emu:\n    capacity: 12T\n    block_size: 65536\n").unwrap();
@@ -399,7 +395,7 @@ mod tests {
         );
         apply(&found).unwrap();
         assert!(scan(&home, Some(&data)).is_empty(), "nothing left");
-        assert_eq!(std::fs::read_to_string(home.join("config/bnch/bench.env")).unwrap(), "# the bench\nAO_BENCH_CEPHFS_SIZE=16GiB\nexport AO_BENCH_RBD_SIZE=\"8GiB\"\nAO_BENCH_MIRROR_SIZE='4GiB' # a comment\nAO_BENCH_JOBS=8\n");
+        assert_eq!(std::fs::read_to_string(home.join("config/bnch/bench.env")).unwrap(), "# the bench\nAO_BNCH_BENCH_CEPHFS_SIZE=16GiB\nexport AO_BNCH_BENCH_RBD_SIZE=\"8GiB\"\nAO_BNCH_BENCH_MIRROR_SIZE='4GiB' # a comment\nAO_BENCH_JOBS=8\n");
         assert_eq!(std::fs::read_to_string(data.join("pkmg/policies/pack/big.yaml")).unwrap(), "name: big\nparameters:\n  container-max-size: '2GiB'\n  mode: full\n");
         assert_eq!(std::fs::read_to_string(data.join("pkmg/policies/pack/versions/big.1.yaml")).unwrap(), "container-max-size: '1G'\n", "the history is left as written");
     }

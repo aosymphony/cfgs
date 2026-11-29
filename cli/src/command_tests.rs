@@ -175,3 +175,35 @@ fn migrate_envs_renames_former_variables_and_set_reads_both() {
     assert!(text.contains("AO_REN_ENGINE_LISTEN=… in $AO_HOME/config/ren.env (the former name REN_LISTEN is read until v1.1.37)"), "{text}");
     assert!(text.contains("parameter --listen (card variable LISTEN)"), "{text}");
 }
+
+// tests: migrate envs, get
+#[test]
+fn a_retired_former_variable_is_refused_and_migrate_envs_renames_it() {
+    let e = Estate::new();
+    // a renamed setting whose release is over: the former REN_LISTEN refused
+    std::fs::create_dir_all(e.env.ao_home.join("ren/specs/configs")).unwrap();
+    std::fs::write(
+        e.env.ao_home.join("ren/specs/configs/settings.yaml"),
+        "family: ren\nsettings:\n  - { key: ren.engine.listen, group: engines, scope: estate, store: env-file, file: config/ren.env, env_retired: {name: REN_LISTEN, until: v1.1.37}, parameter: listen, label: listen, type: string, default: '127.0.0.1:1', help: \"Where it listens.\" }\n",
+    )
+    .unwrap();
+    let s = e.setting("ren.engine.listen");
+    std::fs::write(e.env.ao_home.join("config/ren.env"), "REN_LISTEN=0.0.0.0:9\n").unwrap();
+    // no reader takes it; get refuses, naming the variable and the release
+    assert_eq!(stores::setting_env_value(&e.env.ao_home, &s), None);
+    let err = e.run(&["get", "key", "ren.engine.listen"]).unwrap_err();
+    assert!(err.contains("REN_LISTEN, an old name refused since v1.1.37 — the setting is AO_REN_ENGINE_LISTEN now; `aoex cfgs migrate envs` renames it"), "{err}");
+    let err = e.run(&["migrate", "envs", "--check"]).unwrap_err();
+    assert!(err.contains("1 former variable(s)") && err.contains("1 of them refused already"), "{err}");
+    // the conversion is still automatic
+    e.run(&["migrate", "envs"]).unwrap();
+    assert_eq!(e.file("config/ren.env"), "AO_REN_ENGINE_LISTEN=0.0.0.0:9\n");
+    e.run(&["migrate", "envs", "--check"]).unwrap();
+    e.run(&["get", "key", "ren.engine.listen"]).unwrap();
+    // set takes a retired line out too
+    std::fs::write(e.env.ao_home.join("config/ren.env"), "REN_LISTEN=old\n").unwrap();
+    e.run(&["set", "kv", "ren.engine.listen", "10.0.0.1:2"]).unwrap();
+    assert_eq!(e.file("config/ren.env"), "AO_REN_ENGINE_LISTEN=10.0.0.1:2\n");
+    let text = setting_text(&s, None);
+    assert!(text.contains("(the former name REN_LISTEN is refused since v1.1.37 — aoex cfgs migrate envs renames it)"), "{text}");
+}
