@@ -47,7 +47,7 @@ settings:
     group: security                       # one of the fleet's fifteen groups (§7)
     scope: estate                         # user | instance | estate
     store: ao-env                         # where the value lives (§3)
-    env: AO_WFEN_SERVICE_ACCOUNT          # the variable, for ao-env / env-file
+    env: AO_WFEN_ENGINE_SERVICE_ACCOUNT          # the variable, for ao-env / env-file
     label: service account                # as a window shows it
     type: string                          # enum | int | bool | string | colour | path | count | map | url
     default: wfen
@@ -61,7 +61,7 @@ settings:
     scope: estate
     store: env-file
     file: config/wfen.env                 # relative to $AO_HOME
-    env: AO_WFEN_MODE
+    env: AO_WFEN_ENGINE_MODE
     label: mode
     type: enum
     values:
@@ -239,7 +239,7 @@ aoex cfgs get key fgui.general.colour-mode
 
 # estate — a line of an environment file; the service is named, not restarted
 aoex cfgs set kv wfen.engine.service-account bs29
-#   wfen.engine.service-account = bs29   (AO_WFEN_SERVICE_ACCOUNT in /appl/ao/config/ao.env)
+#   wfen.engine.service-account = bs29   (AO_WFEN_ENGINE_SERVICE_ACCOUNT in /appl/ao/config/ao.env)
 #     takes effect from the next command started; after a restart of ao-wfen.service
 #     a running service reads it at its start — restart ao-wfen.service (cfgs never restarts a service)
 aoex cfgs list kvs wfen --scope estate

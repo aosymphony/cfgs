@@ -39,7 +39,7 @@ fn serve_is_the_families_rest_api() {
         .env("HOME", dir.path().join("user"))
         .env_remove("AO_SESSION")
         .env_remove("AO_CFGS_CATALOGUE_ROOT")
-        .env_remove("AO_STND_CATALOGUE")
+        .env_remove("AO_STND_CATALOGUE_DIR")
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
