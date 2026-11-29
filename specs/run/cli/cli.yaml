@@ -276,7 +276,8 @@ commands:
           letter was binary: 8G → 8GiB; where KB/MB/GB were read as
           binary too, 4GB → 4GiB). Every change goes into cfgs' audit
           (before and after). A policy's version history is left as it was
-          written. Needs `configure` on ao; it restarts nothing.
+          written. Needs `configure` on ao; it restarts nothing. The
+          install runs it itself, before a family's units restart.
         parameters:
           dry-run:
             help: |-
@@ -291,11 +292,28 @@ commands:
           check:
             help: |-
               true = the ACTIVATION CHECK: exit 1 while a value
-              without its unit remains (the install runs it before a
-              family's units restart) — nothing written
+              without its unit remains (the install converts, then
+              runs it before a family's units restart) — nothing
+              written
             type: enum
             value: CHECK
             default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
+          installer:
+            help: |-
+              THE INSTALLER'S RUN (hidden; ao-ao
+              deploy/host/migrate-units.sh, before a family's units
+              restart): the conversion without a session — an
+              install has none. Taken only from the operating-system
+              account that owns the installation or its data (or
+              root), which writes these files anyway; the audit names
+              it `install:<account>`
+            type: enum
+            value: INSTALLER
+            default: 'false'
+            hidden: true
             possible_values:
             - 'true'
             - 'false'
