@@ -50,7 +50,7 @@ fn the_three_shipped_catalogues_pass_the_check() {
     eprintln!("{seen} of 3 shipped catalogues checked");
     if let Some(w) = sibling("wfen") {
         let s = w.get("wfen.engine.service-account").expect("the service account is a setting");
-        assert_eq!((s.scope.as_str(), s.store.as_str(), s.env.as_deref()), ("estate", "ao-env", Some("AO_WFEN_SERVICE_ACCOUNT")));
+        assert_eq!((s.scope.as_str(), s.store.as_str(), s.env.as_deref()), ("estate", "ao-env", Some("AO_WFEN_ENGINE_SERVICE_ACCOUNT")));
         assert_eq!(s.restarts(), vec!["ao-wfen.service".to_string()]);
     }
     if let Some(g) = sibling("fgui") {
@@ -291,10 +291,10 @@ fn installed_and_fleet_catalogues_are_found_and_a_bad_one_is_named() {
 fn an_env_file_in_a_new_family_directory_is_written() {
     let t = tempfile::tempdir().unwrap();
     let no_install = t.path().join("config/pkmg/runs.env");
-    assert!(stores::set_env_value(&no_install, "AO_PKMG_WL_LAUNCH", Some("spawn")).unwrap_err().contains("is the installation there"));
+    assert!(stores::set_env_value(&no_install, "AO_PKMG_RUNS_WL_LAUNCH", Some("spawn")).unwrap_err().contains("is the installation there"));
     std::fs::create_dir_all(t.path().join("config")).unwrap();
-    stores::set_env_value(&no_install, "AO_PKMG_WL_LAUNCH", Some("spawn")).unwrap();
-    assert_eq!(stores::env_value(&no_install, "AO_PKMG_WL_LAUNCH").as_deref(), Some("spawn"));
+    stores::set_env_value(&no_install, "AO_PKMG_RUNS_WL_LAUNCH", Some("spawn")).unwrap();
+    assert_eq!(stores::env_value(&no_install, "AO_PKMG_RUNS_WL_LAUNCH").as_deref(), Some("spawn"));
 }
 
 // ── the groups ──────────────────────────────────────────────────────
