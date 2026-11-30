@@ -675,8 +675,7 @@ struct Env {
 
 impl Env {
     fn from_process() -> Self {
-        let var = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty()).map(PathBuf::from);
-        Env { ao_home: var("AO_HOME").unwrap_or_else(|| PathBuf::from("/appl/ao")), ao_data: var("AO_DATA") }
+        Env { ao_home: fndn_prim::place::ao_home(&|k| std::env::var(k).ok()), ao_data: fndn_prim::place::Roots::now().data_named().map(Path::to_path_buf) }
     }
     fn data(&self) -> Result<&Path, String> {
         self.ao_data.as_deref().ok_or_else(|| "AO_DATA is not set — the `aoex` dispatcher sets it from $AO_HOME/config/ao.env".to_string())
@@ -1893,3 +1892,5 @@ fn gen_man(out: &Path) -> Result<(), String> {
 #[cfg(test)]
 #[path = "command_tests.rs"]
 mod command_tests;
+#[cfg(test)]
+mod prim_roots_diff;
