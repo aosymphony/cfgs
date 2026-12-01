@@ -853,9 +853,11 @@ fn caller(env: &Env) -> Result<Option<String>, String> {
 
 /// THE ESTATE'S ACCOUNTS, when it has any: None for an estate without an
 /// account store (local mode). Never opened where there is no store — the
-/// account plane would make its session key there.
+/// account plane would make its session key there. The store is where
+/// op/user opens it (`user_lib::users_file_in`: `AO_USERS_FILE`, else
+/// `<data>/ao/users.toml`).
 fn accounts(env: &Env) -> Result<Option<user_lib::Auth>, String> {
-    let users = env.data()?.join("ao").join("users.toml");
+    let users = user_lib::users_file_in(&env.data()?);
     if !users.is_file() {
         return Ok(None);
     }
