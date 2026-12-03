@@ -49,7 +49,7 @@ settings:
     store: ao-env                         # where the value lives (§3)
     env: AO_WFEN_ENGINE_SERVICE_ACCOUNT          # the variable, for ao-env / env-file
     label: service account                # as a window shows it
-    type: string                          # enum | int | bool | string | colour | path | count | map | url
+    type: string                          # enum | int | bool | string | text | colour | path | count | map | url
     default: wfen
     help: >-
       The account a run no person started acts as — …
@@ -83,7 +83,7 @@ settings:
 | `env_legacy` | a renamed variable's former name and the release from which it is refused (`{name: REN_LISTEN, until: v1.2.0}`): until then every reader takes the variable first, the former name after; `set kv` and `reset key` write the variable and take a former line out; `aoex cfgs migrate envs` renames what a node still holds |
 | `env_retired` | the former name once its release has come (`{name: CTPL_LISTEN, until: v1.1.37}`, the `env_legacy` moved here): no reader takes it; `get key` refuses a key-value whose file still holds it, naming the variable; `set kv` and `reset key` take its line out; `aoex cfgs migrate envs` renames it, and the install runs that and stops an activation while one remains |
 | `parameter` | the registry id of the parameter this key-value is the default of (`workload`, `bench-cephfs-size`): a command not given `--<id>` (or the card variable `<ID>`) takes the key-value; `help` names the parameter (check-params E15: the parameter exists and reads this variable) |
-| `type` | `enum` (with `values`), `int` (with `min`, `max`), `number` (any finite number, with `min`, `max`), `bool`, `string`, `colour` (`#rrggbb`), `path`, `count` (a number or `all`), `map` (name → true/false), `url` (http(s), or empty = off) |
+| `type` | `enum` (with `values`), `int` (with `min`, `max`), `number` (any finite number, with `min`, `max`), `bool`, `string` (not empty), `text` (a text, or empty), `colour` (`#rrggbb`), `path`, `count` (a number or `all`), `map` (name → true/false), `url` (http(s), or empty = off) |
 | `default` | the value when nothing is stored — itself checked against the type |
 | `help`, `examples` | the help text and example values with what they give |
 | `gui` | for a user key-value: where the GUI keeps its browser copy |

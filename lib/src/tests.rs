@@ -29,6 +29,7 @@ settings:
   - { key: demo.engine.mode, group: engines, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_MODE, label: l, type: enum, values: [{value: tiny}, {value: enterprise}], default: tiny, help: h }
   - { key: demo.storage.archiver, group: storage, scope: instance, store: cfgs, label: l, type: enum, values: [{value: tar-zstd}, {value: tar}, {value: zip}], default: tar-zstd, help: h }
   - { key: demo.engine.url, group: engines, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_URL, label: l, type: url, default: "", help: h }
+  - { key: demo.engine.sender, group: engines, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_SENDER, label: l, type: text, default: "", help: h }
 "##;
 
 fn mini() -> Catalogue {
@@ -106,6 +107,10 @@ fn values_are_typed_from_json_or_a_command_line() {
     assert_eq!(validate(&s("demo.look.accent"), &json!("#F5A3A3")).unwrap(), json!("#f5a3a3"));
     assert_eq!(validate(&s("demo.engine.url"), &json!("")).unwrap(), json!(""));
     assert_eq!(validate(&s("demo.engine.url"), &json!("http://m:5000/api/v1/lineage")).unwrap(), json!("http://m:5000/api/v1/lineage"));
+    // `text`: a text, or empty (`string` refuses empty)
+    assert_eq!(validate(&s("demo.engine.sender"), &json!("")).unwrap(), json!(""));
+    assert_eq!(validate(&s("demo.engine.sender"), &json!("AO operations")).unwrap(), json!("AO operations"));
+    assert!(validate(&s("demo.engine.sender"), &json!("a\nb")).is_err());
 }
 
 #[test]

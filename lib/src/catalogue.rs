@@ -252,7 +252,7 @@ impl Setting {
 /// The stores this library knows how to read and write. A catalogue may name
 /// others (a family's own); those are shown and refused for a change.
 pub const STORES: &[&str] = &["user-prefs", "fgui-config", "fgui-settings", "fgui-auth", "login-policy", "ao-env", "env-file", "cfgs", "estate-records"];
-pub const TYPES: &[&str] = &["enum", "int", "number", "bool", "string", "colour", "path", "count", "map", "url"];
+pub const TYPES: &[&str] = &["enum", "int", "number", "bool", "string", "colour", "path", "count", "map", "url", "text"];
 
 /// A record's name in a record key: letters, digits, `-`, `_`; not hidden,
 /// at most 63.
@@ -441,6 +441,7 @@ pub fn allowed(s: &Setting) -> String {
         "map" => "a JSON object of name → true | false".into(),
         "path" => "a path, or empty".into(),
         "url" => "an http:// or https:// address, or empty (off)".into(),
+        "text" => "a text, or empty".into(),
         _ => "a text".into(),
     }
 }
@@ -559,6 +560,20 @@ pub fn validate(s: &Setting, v: &Value) -> Result<Value, String> {
             } else {
                 refuse(&format!("`{t}` is not an http(s) address"))
             }
+        }
+        // a text whose empty value means "none" or "the default the help names"
+        "text" => {
+            let t = match v {
+                Value::Null => String::new(),
+                _ => match as_text(v) {
+                    Some(t) => t,
+                    None => return refuse("not a text"),
+                },
+            };
+            if t.chars().any(|c| c.is_control()) {
+                return refuse("control characters");
+            }
+            Ok(Value::String(t))
         }
         _ => {
             let Some(t) = as_text(v) else { return refuse("not a text") };
