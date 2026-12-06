@@ -55,8 +55,8 @@ pub fn estate_store(ao_data: Option<&Path>) -> Option<PathBuf> {
             }
         }
     }
-    let d = data.join("cephfs").join("estate");
-    d.is_dir().then_some(d)
+    // the node's own tree (`aoex ao serve store` keeps it), else a shared file system's
+    [data.join("estate"), data.join("cephfs").join("estate")].into_iter().find(|d| d.is_dir())
 }
 
 /// The records file of a setting: in the estate store, else under
