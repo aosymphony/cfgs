@@ -18,7 +18,7 @@ fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.48" }
 command-spec = { git = "https://github.com/aosymphony/clap.git", tag = "v1.1.48", features = ["clap-bridge", "rest"] }
 cfgs-lib = { path = "../lib" }
 # the caller's session and its permission (an estate with accounts)
-user-lib = { git = "https://github.com/aosymphony/user.git", tag = "v1.1.48", default-features = false }
+usrl-lib = { git = "https://github.com/aosymphony/usrl.git", tag = "v1.1.48", default-features = false }
 clap = { version = "4", features = ["derive", "env", "string"] }
 clap_mangen = "0.2"
 serde_json = "1"

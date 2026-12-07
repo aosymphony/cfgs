@@ -758,7 +758,7 @@ impl Daemons {
             })
             .unwrap_or_default();
         let agent = ureq::AgentBuilder::new().timeout_connect(Duration::from_millis(800)).timeout(Duration::from_secs(15)).build();
-        Daemons { ports, session: user_lib::current_session(), agent, rows: Default::default() }
+        Daemons { ports, session: usrl_lib::current_session(), agent, rows: Default::default() }
     }
 
     fn port(&self, family: &str) -> Option<u16> {
@@ -848,20 +848,20 @@ fn caller(env: &Env) -> Result<Option<String>, String> {
     let Some(auth) = accounts(env)? else {
         return Ok(Some(stores::local_user()));
     };
-    Ok(user_lib::current_session().and_then(|t| auth.session(&t)).map(|i| i.user))
+    Ok(usrl_lib::current_session().and_then(|t| auth.session(&t)).map(|i| i.user))
 }
 
 /// THE ESTATE'S ACCOUNTS, when it has any: None for an estate without an
 /// account store (local mode). Never opened where there is no store — the
 /// account plane would make its session key there. The store is where
-/// op/user opens it (`user_lib::users_file_in`: `AO_USERS_FILE`, else
+/// op/usrm opens it (`usrl_lib::users_file_in`: `AO_USERS_FILE`, else
 /// `<data>/ao/users.toml`).
-fn accounts(env: &Env) -> Result<Option<user_lib::Auth>, String> {
-    let users = user_lib::users_file_in(&env.data()?);
+fn accounts(env: &Env) -> Result<Option<usrl_lib::Auth>, String> {
+    let users = usrl_lib::users_file_in(&env.data()?);
     if !users.is_file() {
         return Ok(None);
     }
-    let auth = user_lib::Auth::with_paths(users, roles_file(env));
+    let auth = usrl_lib::Auth::with_paths(users, roles_file(env));
     Ok(auth.enrolled().then_some(auth))
 }
 
@@ -1186,7 +1186,7 @@ fn require_on(env: &Env, perm: &str, object: Option<&str>) -> Result<(), String>
     let Some(auth) = accounts(env)? else {
         return Ok(());
     };
-    let tok = user_lib::current_session().ok_or_else(|| format!("log in (`aoex user login`) — this change needs the {perm} permission"))?;
+    let tok = usrl_lib::current_session().ok_or_else(|| format!("log in (`aoex usrm login`) — this change needs the {perm} permission"))?;
     let who = auth.require_permission(&tok, perm)?;
     if let Some(obj) = object {
         let _ = auth.compile_rights();
@@ -1436,7 +1436,7 @@ fn change_layered(ctx: &Ctx, s: &Setting, typed: Option<Value>, family: Option<&
             known_family(ctx, f)?;
             At::Layer(f.to_string())
         }
-        None if s.is_user() => At::Account(caller(env)?.ok_or_else(|| format!("{}: log in (`aoex user login`) — it is kept per account; or name --family F (ao = global)", s.key))?),
+        None if s.is_user() => At::Account(caller(env)?.ok_or_else(|| format!("{}: log in (`aoex usrm login`) — it is kept per account; or name --family F (ao = global)", s.key))?),
         None => At::Layer(GLOBAL.into()),
     };
     if let At::Layer(f) = &at {
@@ -1669,7 +1669,7 @@ SCOPES
   estate    one value for every GUI of the estate
   host      a line of an environment file of the installation — one value
 
-WHO MAY CHANGE WHAT (an estate with accounts; `aoex user login` first)
+WHO MAY CHANGE WHAT (an estate with accounts; `aoex usrm login` first)
   your account's values          your session
   global (family ao), force      configure on ao
   a family's value               configure on that family (ao:<family>)

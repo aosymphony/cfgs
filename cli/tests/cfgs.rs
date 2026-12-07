@@ -169,10 +169,10 @@ fn an_estate_with_accounts_asks_for_the_permission() {
     let e = estate();
     let users = e.data.join("ao/users.toml");
     std::fs::create_dir_all(users.parent().unwrap()).unwrap();
-    user_lib::Auth::with_paths(users, e.home.join("config/roles.yaml")).register("anna", "correct-horse-1", &[], None).unwrap();
+    usrl_lib::Auth::with_paths(users, e.home.join("config/roles.yaml")).register("anna", "correct-horse-1", &[], None).unwrap();
     let o = e.cfgs(&["set", "kv", "demo.engine.account", "anna"]);
     assert!(!o.status.success(), "{}", out(&o));
-    assert!(err(&o).contains("log in (`aoex user login`) — this change needs the configure permission"), "{}", err(&o));
+    assert!(err(&o).contains("log in (`aoex usrm login`) — this change needs the configure permission"), "{}", err(&o));
     let o = Command::new(env!("CARGO_BIN_EXE_aoex-cfgs"))
         .args(["set", "kv", "demo.engine.account", "anna"])
         .env("AO_HOME", &e.home)
@@ -441,14 +441,14 @@ fn migrate_units_as_the_installer_needs_no_session_and_names_what_it_could_not_c
     let e = estate();
     let users = e.data.join("ao/users.toml");
     std::fs::create_dir_all(users.parent().unwrap()).unwrap();
-    user_lib::Auth::with_paths(users, e.home.join("config/roles.yaml")).register("anna", "correct-horse-1", &[], None).unwrap();
+    usrl_lib::Auth::with_paths(users, e.home.join("config/roles.yaml")).register("anna", "correct-horse-1", &[], None).unwrap();
     std::fs::create_dir_all(e.data.join("pkmg/policies/pack")).unwrap();
     std::fs::create_dir_all(e.data.join("prot/policies/backup")).unwrap();
     std::fs::write(e.data.join("pkmg/policies/pack/big.yaml"), "container-max-size: 2G\n").unwrap();
     std::fs::write(e.data.join("prot/policies/backup/backup.yaml"), "full-container-min-size: 4G\n").unwrap();
     // no session: refused, nothing written
     let o = e.cfgs(&["migrate", "units"]);
-    assert!(!o.status.success() && err(&o).contains("log in (`aoex user login`)"), "{}", err(&o));
+    assert!(!o.status.success() && err(&o).contains("log in (`aoex usrm login`)"), "{}", err(&o));
     assert_eq!(std::fs::read_to_string(e.data.join("pkmg/policies/pack/big.yaml")).unwrap(), "container-max-size: 2G\n");
     // the rewrite of prot's file has no place for its new copy: that file stays, the other is converted
     std::fs::create_dir(e.data.join("prot/policies/backup/backup.yaml.units-tmp")).unwrap();
