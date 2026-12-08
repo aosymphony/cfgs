@@ -282,7 +282,7 @@ key-value belongs to the OS user.
    `store`; cfgs shows such a key-value and refuses to change it — the store
    joins cfgs-lib's list when cfgs can write it.
 
-The catalogues shipped: 52 catalogues, 647 key-values, 16 groups.
+The catalogues shipped: 56 catalogues, 1079 key-values, 16 groups.
 
 - ao (205: the estate's install key-values, the Ceph cluster's desired state (group ceph) and the gates' `ao.gate.*`);
 - bnch (51: the benchmarks' parameters, the bench store and the named variants, group bench — `bnch.bench.*` in `config/bnch/bench.env`);
@@ -295,6 +295,7 @@ The catalogues shipped: 52 catalogues, 647 key-values, 16 groups.
 - prot (14: the correlation, the storage, the scan and the notices, the benchmark prot's thresholds and variants);
 - migr, obsv (a correlation key-value beside the two below);
 - prvd (1);
+- acse (78: the price catalogue of the sales enablement, group sales — `acse.*` in `config/acse/acse.env`; internal);
 - every other family its `<family>.runs.wl-launch` and `wl-fast`;
 - every key-value names its group; the gate ao-ao `gate/check-config-groups.py` checks the fleet's.
 
