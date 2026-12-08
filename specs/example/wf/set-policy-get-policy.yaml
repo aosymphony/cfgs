@@ -42,7 +42,7 @@ tasks:
 - name: get-it
   depends_on: [set-a-policy]
   command: >-
-    set -e; aoex cfgs get policy --command "${COMMAND}" --name "${NAME}" > "${WORK}/get.txt" && aoex util show file --file "${WORK}/get.txt"; aoex util check text --file "${WORK}/get.txt" --matches '--group  *storage'
+    set -e; aoex cfgs get policy --command "${COMMAND}" --name "${NAME}" > "${WORK}/get.txt" && aoex util show file --file "${WORK}/get.txt"; aoex util check text --file "${WORK}/get.txt" --matches='--group  *storage'
 - name: use-it
   depends_on: [get-it]
   # the policy supplies --group; nothing else is given
