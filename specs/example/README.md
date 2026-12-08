@@ -9,9 +9,9 @@ What ships under `specs/example`: one runnable workflow per example (`wf/`) and 
 ## Run them
 
 ```sh
-scripts/aoex.sh cfgs example --list        # the examples by name
-scripts/aoex.sh cfgs example all           # every example, as a smoke test
-scripts/aoex.sh cfgs example force-key
+aoex sdlc run example --family cfgs --list true        # the examples by name
+aoex sdlc run example --family cfgs           # every example, as a smoke test
+aoex sdlc run example --family cfgs --name force-key
 ```
 
 ## Reading the key-values — group `execute`
