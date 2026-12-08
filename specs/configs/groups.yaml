@@ -55,3 +55,6 @@ groups:
   - id: bench
     title: benchmarks
     help: The benchmarks' parameters — the thresholds, the nodes, sizes, jobs, durations, the fill and the watchdog, the quiet nodes and the benchmark lock — and the named variants (a benchmark with a parameter set, run by `--variant <name>`); a run's own parameters override them.
+  - id: sales
+    title: sales and pricing
+    help: The price catalogue of the sales enablement (internal) — the list prices per unit and edition, the edition factors and the positioning band, the bundle, term and partner discounts, the appliance, support and credit terms; every quote is computed from it, so a price changes without a release.
