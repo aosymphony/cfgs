@@ -38,11 +38,11 @@ tasks:
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv demo.storage.retention-days 14 > /dev/null; aoex cfgs set kv "${KEY}" zip --family ctnr > /dev/null;
     aoex cfgs reset key "${KEY}" --family ctnr > /dev/null; aoex cfgs force key demo.storage.retention-days > /dev/null;
-    aoex cfgs list changes | tee "${WORK}/all.txt"; test "$(wc -l < "${WORK}/all.txt")" -ge 4
+    aoex cfgs list changes > "${WORK}/all.txt" && aoex util show file --file "${WORK}/all.txt"; aoex util check value --value "$(wc -l < "${WORK}/all.txt")" --ge 4
 - name: one-key-since-a-date
   depends_on: [four-changes]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs list changes "${KEY}" --since "${SINCE}" | tee "${WORK}/key.txt"; test "$(wc -l < "${WORK}/key.txt")" -eq 2
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs list changes "${KEY}" --since "${SINCE}" > "${WORK}/key.txt" && aoex util show file --file "${WORK}/key.txt"; aoex util check value --value "$(wc -l < "${WORK}/key.txt")" --eq 2
 - name: as-json-with-the-chain
   depends_on: [one-key-since-a-date]
   command: >-
@@ -53,4 +53,4 @@ tasks:
   # tampering with the scratch audit: the first line removed, the chain no longer verifies
   command: >-
     unset AO_CFGS_CATALOGUE_ROOT; a="${AO_DATA}/state/cfgs/audit.jsonl"; sed -i 1d "$a"; rc=0; aoex cfgs list changes > "${WORK}/broken.txt" 2>&1 || rc=$?;
-    cat "${WORK}/broken.txt"; test "$rc" -eq 1 && grep -q 'chain is broken' "${WORK}/broken.txt"
+    aoex util show file --file "${WORK}/broken.txt"; aoex util check value --value "$rc" --eq 1 && aoex util check text --file "${WORK}/broken.txt" --contains 'chain is broken'

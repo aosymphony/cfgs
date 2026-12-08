@@ -35,20 +35,20 @@ tasks:
   depends_on: [a-scratch-estate]
   # the layers from weakest to strongest, then every family's key-values by group
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs help > "${WORK}/help.txt"; head -20 "${WORK}/help.txt";
-    grep -q 'GLOBAL AND FAMILY CONFIGURATION' "${WORK}/help.txt" && grep -q 'demo.engine.mode' "${WORK}/help.txt"
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs help > "${WORK}/help.txt"; aoex util show file --file "${WORK}/help.txt" --lines 20;
+    aoex util check text --file "${WORK}/help.txt" --contains 'GLOBAL AND FAMILY CONFIGURATION' && aoex util check text --file "${WORK}/help.txt" --matches 'demo.engine.mode'
 - name: one-family-and-one-group
   depends_on: [the-whole-text]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs help demo | tee "${WORK}/demo.txt";
-    grep -q 'demo.storage.retention-days' "${WORK}/demo.txt";
-    aoex cfgs help storage | tee "${WORK}/storage.txt"; grep -q 'demo.storage.archiver' "${WORK}/storage.txt"
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs help demo > "${WORK}/demo.txt" && aoex util show file --file "${WORK}/demo.txt";
+    aoex util check text --file "${WORK}/demo.txt" --matches 'demo.storage.retention-days';
+    aoex cfgs help storage > "${WORK}/storage.txt" && aoex util show file --file "${WORK}/storage.txt"; aoex util check text --file "${WORK}/storage.txt" --matches 'demo.storage.archiver'
 - name: one-key-in-full
   depends_on: [one-family-and-one-group]
   # every value with its meaning, the default, where it is stored, the value in force
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs help "${TOPIC}" | tee "${WORK}/key.txt"; grep -q 'tar-zstd' "${WORK}/key.txt"
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs help "${TOPIC}" > "${WORK}/key.txt" && aoex util show file --file "${WORK}/key.txt"; aoex util check text --file "${WORK}/key.txt" --contains 'tar-zstd'
 - name: an-unknown-topic-is-refused
   depends_on: [one-key-in-full]
   command: >-
-    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs help demo.nope > "${WORK}/nope.txt" 2>&1 || rc=$?; cat "${WORK}/nope.txt"; test "$rc" -ne 0
+    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs help demo.nope > "${WORK}/nope.txt" 2>&1 || rc=$?; aoex util show file --file "${WORK}/nope.txt"; aoex util check value --value "$rc" --ne 0

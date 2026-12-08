@@ -30,27 +30,27 @@ tasks:
 - name: a-node-with-a-bare-size
   # the run's own AO_HOME: one environment file, one value without its unit, one with
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; mkdir -p "${WORK}" "${HOME}" "${AO_HOME}/config/bnch" "${AO_DATA}";
-    printf '# the roots\n' > "${AO_HOME}/config/ao.env";
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex util create directory --directory "${WORK}" && aoex util create directory --directory "${HOME}" && aoex util create directory --directory "${AO_HOME}/config/bnch" && aoex util create directory --directory "${AO_DATA}";
+    aoex util write file --file "${AO_HOME}/config/ao.env" --text '# the roots';
     printf 'AO_BNCH_BENCH_CEPHFS_SIZE=16G\nAO_BNCH_BENCH_RBD_SIZE=8GiB\n' > "${AO_HOME}/config/bnch/bench.env"
 - name: the-check-names-it
   depends_on: [a-node-with-a-bare-size]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs migrate units --check > "${WORK}/check.txt" 2>&1 || rc=$?;
-    cat "${WORK}/check.txt"; test "$rc" = 1; grep -q '16G → 16GiB' "${WORK}/check.txt"
+    aoex util show file --file "${WORK}/check.txt"; aoex util check value --value "$rc" --eq 1; aoex util check text --file "${WORK}/check.txt" --contains '16G → 16GiB'
 - name: the-dry-run-writes-nothing
   depends_on: [the-check-names-it]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units --dry-run | tee "${WORK}/dry.txt";
-    grep -q '^DRY RUN' "${WORK}/dry.txt"; grep -qx 'AO_BNCH_BENCH_CEPHFS_SIZE=16G' "${AO_HOME}/config/bnch/bench.env"
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units --dry-run > "${WORK}/dry.txt" && aoex util show file --file "${WORK}/dry.txt";
+    aoex util check text --file "${WORK}/dry.txt" --matches '^DRY RUN'; grep -qx 'AO_BNCH_BENCH_CEPHFS_SIZE=16G' "${AO_HOME}/config/bnch/bench.env"
 - name: the-conversion
   depends_on: [the-dry-run-writes-nothing]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units | tee "${WORK}/apply.txt";
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units > "${WORK}/apply.txt" && aoex util show file --file "${WORK}/apply.txt";
     grep -qx 'AO_BNCH_BENCH_CEPHFS_SIZE=16GiB' "${AO_HOME}/config/bnch/bench.env"; grep -qx 'AO_BNCH_BENCH_RBD_SIZE=8GiB' "${AO_HOME}/config/bnch/bench.env";
-    aoex cfgs list changes | tee "${WORK}/changes.txt"; grep -q 'migrate-units' "${WORK}/changes.txt"
+    aoex cfgs list changes > "${WORK}/changes.txt" && aoex util show file --file "${WORK}/changes.txt"; aoex util check text --file "${WORK}/changes.txt" --contains 'migrate-units'
 - name: the-check-then-passes
   depends_on: [the-conversion]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units --check | tee "${WORK}/check2.txt";
-    grep -q 'every size value of this node carries its unit' "${WORK}/check2.txt"
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units --check > "${WORK}/check2.txt" && aoex util show file --file "${WORK}/check2.txt";
+    aoex util check text --file "${WORK}/check2.txt" --contains 'every size value of this node carries its unit'
