@@ -247,7 +247,7 @@ aoex cfgs list kvs wfen --scope estate
 
 ## 5. Who may change what
 
-On an estate with accounts (`aoex user login` first):
+On an estate with accounts (`aoex usrm login` first):
 
 | key-value | needs | checked by |
 |---|---|---|

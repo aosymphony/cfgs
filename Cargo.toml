@@ -6,7 +6,7 @@ members = ["lib", "cli"]
 
 # PBKDF2 at debug opt-level makes a session check in a test take seconds;
 # the hashing crates are optimised even in dev builds (as in ao-user).
-[profile.dev.package.user-lib]
+[profile.dev.package.usrl-lib]
 opt-level = 3
 [profile.dev.package.pbkdf2]
 opt-level = 3

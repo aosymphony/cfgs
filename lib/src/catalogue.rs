@@ -276,7 +276,7 @@ pub fn daemon_store(store: &str) -> bool {
 
 /// A store kept once for EVERY family's daemon (one write reaches all):
 /// the accounts' preferences, the estate's authorization policy and its
-/// login policy (the accounts plane's `[policy]`, `aoex user login-policy`).
+/// login policy (the accounts plane's `[policy]`, `aoex usrm login-policy`).
 /// The others (fgui-config, fgui-settings) are one per family.
 pub fn shared_store(store: &str) -> bool {
     matches!(store, "user-prefs" | "fgui-auth" | "login-policy")

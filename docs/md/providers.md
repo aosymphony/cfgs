@@ -22,7 +22,7 @@ topic: providers
 ## What it reads
 
 - The key-value catalogues of the installed families, or of a fleet of checkouts (`--catalogue-root`).
-- The account store and the roles (`$AO_DATA/ao/users.toml`, `$AO_HOME/config/roles.yaml`) for the permission check — family user's ([`../../../user/docs/md/configs.md`](../../../user/docs/md/configs.md)).
+- The account store and the roles (`$AO_DATA/ao/users.toml`, `$AO_HOME/config/roles.yaml`) for the permission check — family user's ([`../../../usrm/docs/md/configs.md`](../../../usrm/docs/md/configs.md)).
 
 ## Where providers are configured
 
