@@ -44,7 +44,7 @@ the catalogue travels with the family; `aoex cfgs` reads the installed ones.
 family: wfen
 settings:
   - key: wfen.engine.service-account      # <family>.<part>.<name>
-    group: security                       # one of the fleet's fifteen groups (§7)
+    group: security                       # one of the fleet's sixteen groups (§7)
     scope: estate                         # user | instance | estate
     store: ao-env                         # where the value lives (§3)
     env: AO_WFEN_ENGINE_SERVICE_ACCOUNT          # the variable, for ao-env / env-file
@@ -75,7 +75,7 @@ settings:
 | field | |
 |---|---|
 | `key` | `<family>.<part>.<name>` — the owning family first; the key is the value's name in every store, so it is never renamed |
-| `group` | one of the fleet's **fifteen groups** (§7.1) — exactly one; an unknown group or none is a catalogue error (a `section` still written is read and must be declared) |
+| `group` | one of the fleet's **sixteen groups** (§7.1) — exactly one; an unknown group or none is a catalogue error (a `section` still written is read and must be declared) |
 | `scope` | `user` (each account its own value), `instance` (one value for every user of a family's GUI daemon, or of the estate's GUI policy), `estate` (one value for the host) |
 | `store` | where the value lives — §3 |
 | `field` | the name inside the store, where it differs from the key's last part |
@@ -176,7 +176,7 @@ aoex cfgs force key <key|group> [--clear]
 ```
 
 - **`help`** — with no topic: the command, the layers, the scopes, who may
-  change what, when a change counts, the fifteen groups, then every family's
+  change what, when a change counts, the sixteen groups, then every family's
   key-values by group (scope, values, default). With a family, a group, a
   family's group or a key: that part in full — the help text, every value
   with its meaning, the default, the group and scope, the layers, where it is
@@ -282,7 +282,7 @@ key-value belongs to the OS user.
    `store`; cfgs shows such a key-value and refuses to change it — the store
    joins cfgs-lib's list when cfgs can write it.
 
-The catalogues shipped: 52 catalogues, 647 key-values, 15 groups.
+The catalogues shipped: 56 catalogues, 1079 key-values, 16 groups.
 
 - ao (205: the estate's install key-values, the Ceph cluster's desired state (group ceph) and the gates' `ao.gate.*`);
 - bnch (51: the benchmarks' parameters, the bench store and the named variants, group bench — `bnch.bench.*` in `config/bnch/bench.env`);
@@ -295,6 +295,7 @@ The catalogues shipped: 52 catalogues, 647 key-values, 15 groups.
 - prot (14: the correlation, the storage, the scan and the notices, the benchmark prot's thresholds and variants);
 - migr, obsv (a correlation key-value beside the two below);
 - prvd (1);
+- acse (78: the price catalogue of the sales enablement, group sales — `acse.*` in `config/acse/acse.env`; internal);
 - every other family its `<family>.runs.wl-launch` and `wl-fast`;
 - every key-value names its group; the gate ao-ao `gate/check-config-groups.py` checks the fleet's.
 
@@ -328,6 +329,7 @@ of the Configuration window's windows, of `list kvs` and of `help`:
 | messages | message mode, file and rows, traces, the refresh interval, lineage events, the estate watch |
 | gates | the fleet gates: each gate's severity (fail · warn · off), the families it counts, its thresholds (`ao.gate.<name>.*`; waivers: `aoex sdlc gate waiver`) |
 | bench | the benchmarks: thresholds, nodes, sizes, jobs, durations, the fill, the watchdog, the quiet nodes, the benchmark lock, the bench store, and the named variants (`<family>.bench.*`; a run's own parameters override them) |
+| sales | the price catalogue of the sales enablement (internal): list prices per unit and edition, edition factors, the positioning band, bundle, term and partner discounts, appliance, support and credit terms — every quote is computed from it |
 
 ### 7.2 The layers
 
