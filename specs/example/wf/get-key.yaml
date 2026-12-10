@@ -35,17 +35,17 @@ tasks:
 - name: the-default
   depends_on: [a-scratch-estate]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs get key "${KEY}" | tee "${WORK}/default.txt"; grep -q '= 30 .*\[default\]' "${WORK}/default.txt"
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs get key "${KEY}" > "${WORK}/default.txt" && aoex util show file --file "${WORK}/default.txt"; grep -q '= 30 .*\[default\]' "${WORK}/default.txt"
 - name: a-global-value
   depends_on: [the-default]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv "${KEY}" 14 > /dev/null; aoex cfgs get key "${KEY}" | tee "${WORK}/global.txt"; grep -q '= 14 .*\[global\]' "${WORK}/global.txt"
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv "${KEY}" 14 > /dev/null; aoex cfgs get key "${KEY}" > "${WORK}/global.txt" && aoex util show file --file "${WORK}/global.txt"; grep -q '= 14 .*\[global\]' "${WORK}/global.txt"
 - name: one-familys-own-value
   depends_on: [a-global-value]
   # the family's own value wins for it; every other family still inherits the global one
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv "${KEY}" 90 --family "${FAMILY}" > /dev/null;
-    aoex cfgs get key "${FAMILY}" "${KEY}" | tee "${WORK}/own.txt"; grep -q '= 90' "${WORK}/own.txt";
+    aoex cfgs get key "${FAMILY}" "${KEY}" > "${WORK}/own.txt" && aoex util show file --file "${WORK}/own.txt"; aoex util check text --file "${WORK}/own.txt" --contains '= 90';
     aoex cfgs get key ctnr "${KEY}" | grep -q '= 14 .*\[global\]'
 - name: as-json
   depends_on: [one-familys-own-value]
@@ -55,5 +55,5 @@ tasks:
 - name: an-unknown-key-is-refused
   depends_on: [as-json]
   command: >-
-    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs get key demo.storage.nope 2> "${WORK}/nope.err" || rc=$?; cat "${WORK}/nope.err";
-    test "$rc" -ne 0 && grep -q 'unknown key-value' "${WORK}/nope.err"
+    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs get key demo.storage.nope 2> "${WORK}/nope.err" || rc=$?; aoex util show file --file "${WORK}/nope.err";
+    aoex util check value --value "$rc" --ne 0 && aoex util check text --file "${WORK}/nope.err" --contains 'unknown key-value'

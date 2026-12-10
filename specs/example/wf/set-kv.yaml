@@ -36,24 +36,24 @@ tasks:
 - name: a-dry-run
   depends_on: [a-scratch-estate]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv "${KEY}" "${VALUE}" --dry-run true | tee "${WORK}/dry.txt";
-    grep -q 'DRY RUN' "${WORK}/dry.txt"; ! grep -q 'AO_DEMO_ACCOUNT' "${AO_HOME}/config/ao.env"
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv "${KEY}" "${VALUE}" --dry-run true > "${WORK}/dry.txt" && aoex util show file --file "${WORK}/dry.txt";
+    aoex util check text --file "${WORK}/dry.txt" --contains 'DRY RUN'; aoex util check text --file "${AO_HOME}/config/ao.env" --contains 'AO_DEMO_ACCOUNT' --count 0
 - name: an-estate-key-value-into-its-file
   depends_on: [a-dry-run]
   # ao.env gets the line; the output names the service to restart
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv "${KEY}" "${VALUE}" | tee "${WORK}/set.txt"; grep -q 'restart ao-demo.service' "${WORK}/set.txt";
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv "${KEY}" "${VALUE}" > "${WORK}/set.txt" && aoex util show file --file "${WORK}/set.txt"; aoex util check text --file "${WORK}/set.txt" --matches 'restart ao-demo.service';
     grep -qx "AO_DEMO_ACCOUNT=${VALUE}" "${AO_HOME}/config/ao.env";
-    aoex cfgs set kv demo.engine.mode enterprise > /dev/null; cat "${AO_HOME}/config/demo.env"; grep -qx 'AO_DEMO_MODE=enterprise' "${AO_HOME}/config/demo.env"
+    aoex cfgs set kv demo.engine.mode enterprise > /dev/null; aoex util show file --file "${AO_HOME}/config/demo.env"; grep -qx 'AO_DEMO_MODE=enterprise' "${AO_HOME}/config/demo.env"
 - name: a-layered-key-value
   depends_on: [an-estate-key-value-into-its-file]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv demo.storage.archiver tar | tee "${WORK}/global.txt"; grep -q 'global (family ao)' "${WORK}/global.txt";
-    aoex cfgs set kv demo.notify.endpoint https://hooks.example.org/ctnr --family ctnr | tee "${WORK}/own.txt";
-    aoex cfgs get key ctnr demo.notify.endpoint | grep -q 'hooks.example.org/ctnr'
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv demo.storage.archiver tar > "${WORK}/global.txt" && aoex util show file --file "${WORK}/global.txt"; aoex util check text --file "${WORK}/global.txt" --contains 'global (family ao)';
+    aoex cfgs set kv demo.notify.endpoint https://hooks.example.org/ctnr --family ctnr > "${WORK}/own.txt" && aoex util show file --file "${WORK}/own.txt";
+    aoex cfgs get key ctnr demo.notify.endpoint | aoex util check text --file - --matches 'hooks.example.org/ctnr'
 - name: a-wrong-value-is-refused
   depends_on: [a-layered-key-value]
   # the refusal names what is allowed; the file keeps its value
   command: >-
-    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs set kv demo.engine.mode turbo 2> "${WORK}/turbo.err" || rc=$?; cat "${WORK}/turbo.err";
-    test "$rc" -ne 0 && grep -q 'is not one of its values' "${WORK}/turbo.err" && grep -qx 'AO_DEMO_MODE=enterprise' "${AO_HOME}/config/demo.env"
+    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs set kv demo.engine.mode turbo 2> "${WORK}/turbo.err" || rc=$?; aoex util show file --file "${WORK}/turbo.err";
+    aoex util check value --value "$rc" --ne 0 && aoex util check text --file "${WORK}/turbo.err" --contains 'is not one of its values' && grep -qx 'AO_DEMO_MODE=enterprise' "${AO_HOME}/config/demo.env"

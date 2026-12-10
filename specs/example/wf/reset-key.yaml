@@ -41,20 +41,20 @@ tasks:
 - name: the-family-falls-back-to-global
   depends_on: [three-layers]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs reset key "${KEY}" --family "${FAMILY}" | tee "${WORK}/r1.txt";
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs reset key "${KEY}" --family "${FAMILY}" > "${WORK}/r1.txt" && aoex util show file --file "${WORK}/r1.txt";
     aoex cfgs get key "${FAMILY}" "${KEY}" | grep -q '= tar .*\[global\]'
 - name: global-falls-back-to-the-default
   depends_on: [the-family-falls-back-to-global]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs reset key "${KEY}" | tee "${WORK}/r2.txt"; aoex cfgs get key "${KEY}" | grep -q '= tar-zstd .*\[default\]'
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs reset key "${KEY}" > "${WORK}/r2.txt" && aoex util show file --file "${WORK}/r2.txt"; aoex cfgs get key "${KEY}" | grep -q '= tar-zstd .*\[default\]'
 - name: an-estate-key-value-leaves-its-file
   depends_on: [global-falls-back-to-the-default]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs reset key demo.engine.account; ! grep -q AO_DEMO_ACCOUNT "${AO_HOME}/config/ao.env" || exit 1;
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs reset key demo.engine.account; aoex util check text --file "${AO_HOME}/config/ao.env" --contains AO_DEMO_ACCOUNT --count 0 || exit 1;
     aoex cfgs get key demo.engine.account | grep -q '\[default\]'
 - name: a-whole-group
   depends_on: [an-estate-key-value-leaves-its-file]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv demo.storage.archiver zip > /dev/null; aoex cfgs set kv demo.storage.retention-days 7 > /dev/null;
-    aoex cfgs reset key --group "${SETTINGS_GROUP}" | tee "${WORK}/group.txt";
-    aoex cfgs list kvs demo --group "${SETTINGS_GROUP}" | tee "${WORK}/after.txt"; ! grep -q '\[global\]' "${WORK}/after.txt"
+    aoex cfgs reset key --group "${SETTINGS_GROUP}" > "${WORK}/group.txt" && aoex util show file --file "${WORK}/group.txt";
+    aoex cfgs list kvs demo --group "${SETTINGS_GROUP}" > "${WORK}/after.txt" && aoex util show file --file "${WORK}/after.txt"; ! grep -q '\[global\]' "${WORK}/after.txt"

@@ -37,19 +37,19 @@ tasks:
 - name: set-a-policy
   depends_on: [a-scratch-estate]
   command: >-
-    set -e; aoex cfgs set policy --command "${COMMAND}" --name "${NAME}" --group "${SETTINGS_GROUP}" --description 'the storage key-values only' | tee "${WORK}/set.txt";
-    grep -q 'version 1' "${WORK}/set.txt"
+    set -e; aoex cfgs set policy --command "${COMMAND}" --name "${NAME}" --group "${SETTINGS_GROUP}" --description 'the storage key-values only' > "${WORK}/set.txt" && aoex util show file --file "${WORK}/set.txt";
+    aoex util check text --file "${WORK}/set.txt" --contains 'version 1'
 - name: get-it
   depends_on: [set-a-policy]
   command: >-
-    set -e; aoex cfgs get policy --command "${COMMAND}" --name "${NAME}" | tee "${WORK}/get.txt"; grep -q -- '--group  *storage' "${WORK}/get.txt"
+    set -e; aoex cfgs get policy --command "${COMMAND}" --name "${NAME}" > "${WORK}/get.txt" && aoex util show file --file "${WORK}/get.txt"; aoex util check text --file "${WORK}/get.txt" --matches='--group  *storage'
 - name: use-it
   depends_on: [get-it]
   # the policy supplies --group; nothing else is given
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs list kvs --policy "${NAME}" | tee "${WORK}/use.txt"; grep -q 'STORAGE' "${WORK}/use.txt"; ! grep -q 'ENGINES' "${WORK}/use.txt"
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs list kvs --policy "${NAME}" > "${WORK}/use.txt" && aoex util show file --file "${WORK}/use.txt"; aoex util check text --file "${WORK}/use.txt" --contains 'STORAGE'; aoex util check text --file "${WORK}/use.txt" --contains 'ENGINES' --count 0
 - name: version-two-and-the-defaults
   depends_on: [use-it]
   command: >-
-    set -e; aoex cfgs set policy --command "${COMMAND}" --name "${NAME}" --group "${SETTINGS_GROUP}" --family ctnr | tee "${WORK}/v2.txt"; grep -q 'version 2' "${WORK}/v2.txt";
+    set -e; aoex cfgs set policy --command "${COMMAND}" --name "${NAME}" --group "${SETTINGS_GROUP}" --family ctnr > "${WORK}/v2.txt" && aoex util show file --file "${WORK}/v2.txt"; aoex util check text --file "${WORK}/v2.txt" --contains 'version 2';
     ls "${AO_DATA}/cfgs/policies/list.kvs/versions"; aoex cfgs get policy --name default --json | head -c 600; echo

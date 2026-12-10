@@ -36,20 +36,20 @@ tasks:
 - name: every-key-value
   depends_on: [a-scratch-estate]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs list kvs | tee "${WORK}/all.txt";
-    grep -q 'STORAGE' "${WORK}/all.txt" && grep -q 'demo.engine.account .*\[default\]' "${WORK}/all.txt"
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs list kvs > "${WORK}/all.txt" && aoex util show file --file "${WORK}/all.txt";
+    aoex util check text --file "${WORK}/all.txt" --contains 'STORAGE' && grep -q 'demo.engine.account .*\[default\]' "${WORK}/all.txt"
 - name: one-catalogue-one-group-one-scope
   depends_on: [every-key-value]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs list kvs demo | tee "${WORK}/demo.txt"; ! grep -q 'cfgs.catalogue.root' "${WORK}/demo.txt" || exit 1;
-    aoex cfgs list kvs --group "${SETTINGS_GROUP}" | tee "${WORK}/group.txt"; ! grep -q 'demo.engine.mode' "${WORK}/group.txt" || exit 1;
-    aoex cfgs list kvs --scope "${SCOPE}" | tee "${WORK}/scope.txt"; grep -q 'demo.engine.mode' "${WORK}/scope.txt"; ! grep -q 'demo.storage.archiver' "${WORK}/scope.txt"
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs list kvs demo > "${WORK}/demo.txt" && aoex util show file --file "${WORK}/demo.txt"; aoex util check text --file "${WORK}/demo.txt" --matches 'cfgs.catalogue.root' --count 0 || exit 1;
+    aoex cfgs list kvs --group "${SETTINGS_GROUP}" > "${WORK}/group.txt" && aoex util show file --file "${WORK}/group.txt"; aoex util check text --file "${WORK}/group.txt" --matches 'demo.engine.mode' --count 0 || exit 1;
+    aoex cfgs list kvs --scope "${SCOPE}" > "${WORK}/scope.txt" && aoex util show file --file "${WORK}/scope.txt"; aoex util check text --file "${WORK}/scope.txt" --matches 'demo.engine.mode'; aoex util check text --file "${WORK}/scope.txt" --matches 'demo.storage.archiver' --count 0
 - name: one-familys-view
   depends_on: [one-catalogue-one-group-one-scope]
   # a global value and one family's own: the family sees its own, every other family the global
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv demo.storage.archiver tar > /dev/null; aoex cfgs set kv demo.storage.archiver zip --family "${FAMILY}" > /dev/null;
-    aoex cfgs list kvs demo --family "${FAMILY}" | tee "${WORK}/family.txt"; grep -q 'demo.storage.archiver .*zip' "${WORK}/family.txt";
+    aoex cfgs list kvs demo --family "${FAMILY}" > "${WORK}/family.txt" && aoex util show file --file "${WORK}/family.txt"; aoex util check text --file "${WORK}/family.txt" --matches 'demo.storage.archiver .*zip';
     aoex cfgs list kvs demo | grep -q 'demo.storage.archiver .*tar .*\[global\]'
 - name: as-json
   depends_on: [one-familys-view]

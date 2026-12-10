@@ -37,22 +37,22 @@ tasks:
   depends_on: [a-scratch-estate]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set kv "${ITEM}" tar > /dev/null; aoex cfgs set kv "${ITEM}" zip --family ctnr > /dev/null;
-    aoex cfgs get key ctnr "${ITEM}" | grep -q '= zip'
+    aoex cfgs get key ctnr "${ITEM}" | aoex util check text --file - --contains '= zip'
 - name: force-overrules-the-family
   depends_on: [a-global-value-and-an-override]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs force key "${ITEM}" | tee "${WORK}/force.txt"; grep -q 'forced' "${WORK}/force.txt";
-    aoex cfgs get key ctnr "${ITEM}" | tee "${WORK}/ctnr.txt"; grep -q '\[forced\]' "${WORK}/ctnr.txt";
-    rc=0; aoex cfgs set kv "${ITEM}" zip --family ctnr 2> "${WORK}/below.err" || rc=$?; cat "${WORK}/below.err";
-    test "$rc" -ne 0 && grep -q 'forced by global' "${WORK}/below.err"
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs force key "${ITEM}" > "${WORK}/force.txt" && aoex util show file --file "${WORK}/force.txt"; aoex util check text --file "${WORK}/force.txt" --contains 'forced';
+    aoex cfgs get key ctnr "${ITEM}" > "${WORK}/ctnr.txt" && aoex util show file --file "${WORK}/ctnr.txt"; grep -q '\[forced\]' "${WORK}/ctnr.txt";
+    rc=0; aoex cfgs set kv "${ITEM}" zip --family ctnr 2> "${WORK}/below.err" || rc=$?; aoex util show file --file "${WORK}/below.err";
+    aoex util check value --value "$rc" --ne 0 && aoex util check text --file "${WORK}/below.err" --contains 'forced by global'
 - name: clear-lifts-it
   depends_on: [force-overrules-the-family]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; [ "${CLEAR}" = true ] && aoex cfgs force key "${ITEM}" --clear; aoex cfgs get key ctnr "${ITEM}" | grep -q '= zip'
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex util check value --value "${CLEAR}" --eq true && aoex cfgs force key "${ITEM}" --clear; aoex cfgs get key ctnr "${ITEM}" | aoex util check text --file - --contains '= zip'
 - name: a-group-and-an-estate-key-value
   depends_on: [clear-lifts-it]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs force key storage | tee "${WORK}/group.txt"; aoex cfgs get key ctnr "${ITEM}" | grep -q '\[forced\]';
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs force key storage > "${WORK}/group.txt" && aoex util show file --file "${WORK}/group.txt"; aoex cfgs get key ctnr "${ITEM}" | grep -q '\[forced\]';
     aoex cfgs force key storage --clear > /dev/null;
-    rc=0; aoex cfgs force key demo.engine.mode 2> "${WORK}/estate.err" || rc=$?; cat "${WORK}/estate.err";
-    test "$rc" -ne 0 && grep -q 'not layered' "${WORK}/estate.err"
+    rc=0; aoex cfgs force key demo.engine.mode 2> "${WORK}/estate.err" || rc=$?; aoex util show file --file "${WORK}/estate.err";
+    aoex util check value --value "$rc" --ne 0 && aoex util check text --file "${WORK}/estate.err" --contains 'not layered'
