@@ -600,3 +600,200 @@ fn the_variable_is_derived_and_a_former_name_checked() {
     let errs = catalogue::check(&catalogue::parse(bad).unwrap()).join("\n");
     assert!(errs.contains("must be another shell name") && errs.contains("is not a release") && errs.contains("is a registry id"), "{errs}");
 }
+
+// ── the layers of an environment setting ────────────────────────────
+
+use envlayers::{env_layered, host_bound, inherited, project, EnvAt, EnvLayers, MARK};
+use std::collections::{BTreeMap, HashMap};
+
+/// An installation: the catalogue of `demo` and the closure, as installed.
+struct Host {
+    s: Scratch,
+    home: PathBuf,
+    cat: Catalogue,
+}
+
+const ENV_MINI: &str = r##"
+family: demo
+settings:
+  - { key: demo.period.start, group: runs, scope: estate, store: env-file, file: config/demo.env, label: l, type: string, default: "00:00", help: h, applies: [next-command] }
+  - { key: demo.period.jobs, group: resources, scope: estate, store: ao-env, label: l, type: int, min: 1, max: 99, default: 4, help: h }
+  - { key: demo.period.model, group: ai, scope: estate, store: env-file, file: config/demo.env, accounts: true, label: l, type: text, default: "", help: h }
+  - { key: demo.period.account, group: security, scope: estate, store: env-file, file: config/demo.env, label: l, type: string, default: wfen, help: h }
+  - { key: demo.period.listen, group: connections, scope: estate, store: env-file, file: config/demo.env, label: l, type: string, default: "127.0.0.1:1", help: h, applies: ["restart:ao-demo.service"] }
+  - { key: demo.period.root, group: storage, scope: estate, store: env-file, file: config/demo.env, host_only: true, label: l, type: text, default: "", help: h }
+"##;
+
+impl Host {
+    fn new() -> Host {
+        let s = scratch();
+        let home = s._t.path().join("home");
+        for (p, t) in [(format!("demo/{CATALOGUE_REL}"), ENV_MINI), (format!("ao/{}", layers::DEPS_REL), DEPS), ("config/demo.env".into(), "AO_DEMO_PERIOD_START=01:00 # the host\n"), ("config/ao.env".into(), "AO_DEMO_PERIOD_JOBS=8\n")] {
+            let p = home.join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, t).unwrap();
+        }
+        let cat = parse(ENV_MINI).unwrap();
+        assert!(check(&cat).is_empty(), "{:#?}", check(&cat));
+        Host { s, home, cat }
+    }
+    fn l(&self) -> EnvLayers<'_> {
+        EnvLayers { ao_home: &self.home, ao_data: &self.s.data, deps: &self.s.deps }
+    }
+    fn set(&self, f: &str, key: &str, v: Value) {
+        self.l().write(self.cat.get(key).unwrap(), &EnvAt::Family(f.into()), Some(&v)).unwrap();
+    }
+    fn project(&self, target: &str, caller: Option<&str>, env: &[(&str, &str)]) -> BTreeMap<String, String> {
+        let m: HashMap<String, String> = env.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        project(&self.home, &self.s.data, target, caller, &|| Some("bs29".into()), &|k| m.get(k).cloned())
+    }
+}
+use serde_json::Value;
+
+/// EVERY SHIPPED SETTING RESOLVES AS BEFORE while no family and no account
+/// holds a value: for every family as the target, alone and in a run of each
+/// of its callers, the value is the file's line (else the default) and the
+/// dispatcher sets no variable. Then with a value of ONE setting at one
+/// family, every other setting still does.
+#[test]
+fn every_shipped_environment_setting_resolves_as_before_without_a_layer() {
+    let root = discover::fleet_root(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    let cats = fleet(&root);
+    assert!(cats.problems.is_empty(), "{:#?}", cats.problems);
+    let t = tempfile::tempdir().unwrap();
+    let (home, data) = (t.path().join("home"), t.path().join("data"));
+    std::fs::create_dir_all(home.join("config")).unwrap();
+    std::fs::create_dir_all(&data).unwrap();
+    let deps = Deps::fleet(&root);
+    let envs: Vec<&Setting> = cats.all().map(|(_, s)| s).filter(|s| catalogue::env_store(&s.store)).collect();
+    // every second setting has a line of its own in its file: an example's
+    // value, else its default
+    for (i, s) in envs.iter().enumerate().filter(|(i, _)| i % 2 == 0) {
+        let v = s.examples.iter().filter_map(|e| validate(s, &Value::String(e.value.clone())).ok()).find(|v| stores::env_text(v).is_ok()).unwrap_or_else(|| s.default.clone());
+        let Ok(t) = stores::env_text(&v) else { continue };
+        stores::set_setting_env(&home, s, Some(&t)).unwrap_or_else(|e| panic!("{i} {e}"));
+    }
+    // the reading before there were layers
+    let before = |s: &Setting| stores::setting_env_value(&home, s).and_then(|(v, _)| validate(s, &Value::String(v)).ok()).unwrap_or_else(|| s.default.clone());
+    let l = EnvLayers { ao_home: &home, ao_data: &data, deps: &deps };
+    let mut families: Vec<String> = deps.families().map(str::to_string).chain(cats.families.iter().map(|(c, _)| c.family.clone())).collect();
+    families.sort();
+    families.dedup();
+    let none = |_: &str| None;
+    for s in &envs {
+        let was = before(s);
+        for f in &families {
+            let r = l.resolve(s, f, None, Some("bs29"));
+            assert_eq!((&r.value, r.forced, r.candidates.len()), (&was, false, 0), "{} for {f}", s.key);
+            assert!(r.source == "global" || r.source == "default", "{}: {}", s.key, r.source);
+            assert_eq!(l.value(s, f, Some("prot"), None, &none), was, "{} for {f} in a run of prot", s.key);
+        }
+    }
+    for f in &families {
+        assert!(project(&home, &data, f, Some("prot"), &|| panic!("no account is asked for"), &none).is_empty(), "{f}");
+    }
+    // one value of one setting at one family changes that one alone
+    let one = cats.all().map(|(_, s)| s).find(|s| s.key == "pkmg.runs.chain-lock-wait");
+    if let Some(one) = one {
+        l.write(one, &EnvAt::Family("prot".into()), Some(&json!(7))).unwrap();
+        for s in envs.iter().filter(|s| s.key != one.key) {
+            assert_eq!(l.resolve(s, "prot", None, None).value, before(s), "{}", s.key);
+        }
+        assert_eq!(l.resolve(one, "prot", None, None).value, json!(7));
+        assert_eq!(l.resolve(one, "pkmg", None, None).value, before(one));
+        assert_eq!(l.resolve(one, "pkmg", Some("prot"), None).value, json!(7), "a run of prot gives pkmg its value");
+    }
+    let n = envs.iter().filter(|s| env_layered(s)).count();
+    eprintln!("{} environment settings of {} families: {n} layered, {} with one value for the host", envs.len(), families.len(), envs.len() - n);
+}
+
+#[test]
+fn an_environment_setting_has_the_layers_of_every_other() {
+    let h = Host::new();
+    let s = h.cat.get("demo.period.start").unwrap();
+    let r = |t: &str, c: Option<&str>| {
+        let r = h.l().resolve(s, t, c, None);
+        (shown(&r.value), r.source)
+    };
+    let is = |v: &str, f: &str| (v.to_string(), f.to_string());
+    assert_eq!(r("ctnr", Some("prot")), is("01:00", "global"), "the host's line is the global value");
+    h.set("prot", "demo.period.start", json!("03:00"));
+    h.set("pkmg", "demo.period.start", json!("02:00"));
+    assert_eq!(r("ctnr", Some("prot")), is("03:00", "prot"));
+    assert_eq!(r("ctnr", Some("pkmg")), is("02:00", "pkmg"));
+    assert_eq!(r("ctnr", None), is("01:00", "global"), "outside a run no caller's value");
+    assert_eq!(h.l().resolve(s, "ctnr", None, None).candidates.len(), 2);
+    assert_eq!(r("ctnr", Some("ictm")), is("01:00", "global"), "ictm does not run ctnr");
+    h.set("ctnr", "demo.period.start", json!("04:00"));
+    assert_eq!(r("ctnr", Some("prot")), is("04:00", "own"));
+    // forced: the host's value over them all; a set below is refused, a reset not
+    layers::set_forced(&h.s.data, &layers::Item::Key(s.key.clone()), true).unwrap();
+    assert_eq!(r("ctnr", Some("prot")), is("01:00", "forced"));
+    assert!(h.project("ctnr", Some("prot"), &[]).is_empty(), "a forced setting is the host's line: nothing to set");
+    let e = h.l().write(s, &EnvAt::Family("ctnr".into()), Some(&json!("05:00"))).unwrap_err();
+    assert!(e.contains("forced by global"), "{e}");
+    h.l().write(s, &EnvAt::Family("ctnr".into()), None).unwrap();
+    layers::set_forced(&h.s.data, &layers::Item::Key(s.key.clone()), false).unwrap();
+    assert_eq!(r("ctnr", Some("prot")), is("03:00", "prot"), "the reset gave the running product's value back");
+    layers::set_forced(&h.s.data, &layers::Item::Group("runs".into()), true).unwrap();
+    assert_eq!(r("ctnr", Some("prot")), is("01:00", "forced"), "its group is forced");
+}
+
+#[test]
+fn an_account_has_its_own_value_only_where_the_setting_allows_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let h = Host::new();
+    let m = h.cat.get("demo.period.model").unwrap();
+    let me = EnvAt::Account("bs29".into());
+    h.l().write(m, &me, Some(&json!("small"))).unwrap();
+    h.set("ctnr", "demo.period.model", json!("large"));
+    assert_eq!(h.l().resolve(m, "ctnr", None, Some("bs29")).value, json!("small"));
+    assert_eq!(h.l().resolve(m, "ctnr", None, Some("horst")).value, json!("large"));
+    assert_eq!(h.project("ctnr", None, &[]).get("AO_DEMO_PERIOD_MODEL").map(String::as_str), Some("small"));
+    let p = h.s.data.join("ao/cfgs/env-accounts/bs29.json");
+    assert_eq!(std::fs::metadata(p).unwrap().permissions().mode() & 0o777, 0o600);
+    assert!(h.l().write(h.cat.get("demo.period.start").unwrap(), &me, Some(&json!("1"))).unwrap_err().contains("not a per-account setting"));
+}
+
+#[test]
+fn what_has_one_value_for_the_host_is_refused_a_layer() {
+    let h = Host::new();
+    for k in ["demo.period.account", "demo.period.listen", "demo.period.root"] {
+        let s = h.cat.get(k).unwrap();
+        assert!(host_bound(s).is_some(), "{k}");
+        assert!(h.l().write(s, &EnvAt::Family("prot".into()), Some(&json!("x"))).unwrap_err().contains("one value for the host"), "{k}");
+    }
+    // written past the library, it still does not count
+    let p = envlayers::env_layer_path(&h.s.data, "prot");
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(&p, r#"{"values":{"demo.period.account":"root","demo.period.jobs":500,"../x.y.z":"1"}}"#).unwrap();
+    assert!(h.project("prot", None, &[]).is_empty(), "a host-bound key, a value out of range and a key of no family");
+    // a file that cannot be read is an error for a writer, not an empty layer
+    std::fs::write(&p, "{").unwrap();
+    assert!(h.l().write(h.cat.get("demo.period.start").unwrap(), &EnvAt::Family("prot".into()), Some(&json!("1"))).is_err());
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), "{");
+}
+
+#[test]
+fn the_dispatcher_sets_only_what_a_layer_gives() {
+    let h = Host::new();
+    h.set("prot", "demo.period.start", json!("03:00"));
+    h.set("ctnr", "demo.period.jobs", json!(2));
+    let want = |v: &[(&str, &str)]| v.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<BTreeMap<_, _>>();
+    assert_eq!(h.project("prot", None, &[]), want(&[("AO_DEMO_PERIOD_START", "03:00")]));
+    assert_eq!(h.project("ctnr", Some("prot"), &[]), want(&[("AO_DEMO_PERIOD_JOBS", "2"), ("AO_DEMO_PERIOD_START", "03:00")]));
+    assert!(h.project("pkmg", None, &[]).is_empty());
+    // a variable given to the call wins; one that repeats the host's line does not
+    assert_eq!(h.project("ctnr", None, &[("AO_DEMO_PERIOD_JOBS", "5")]), want(&[]));
+    assert_eq!(h.project("ctnr", None, &[("AO_DEMO_PERIOD_JOBS", "8")]), want(&[("AO_DEMO_PERIOD_JOBS", "2")]));
+    // what a dispatcher above set for prot is not taken for the caller's
+    let mark = r#"{"AO_DEMO_PERIOD_START":"03:00"}"#;
+    let above = [("AO_DEMO_PERIOD_START", "03:00"), (MARK, mark)];
+    let m: HashMap<&str, &str> = above.into_iter().collect();
+    assert_eq!(inherited(&|k| m.get(k).map(|v| v.to_string())), ["AO_DEMO_PERIOD_START"]);
+    let s = h.cat.get("demo.period.start").unwrap();
+    assert_eq!(h.l().value(s, "pkmg", None, None, &|k| m.get(k).map(|v| v.to_string())), json!("01:00"), "pkmg's is the host's");
+    let m: HashMap<&str, &str> = [("AO_DEMO_PERIOD_START", "09:00"), (MARK, mark)].into_iter().collect();
+    assert!(inherited(&|k| m.get(k).map(|v| v.to_string())).is_empty(), "changed since: the caller's own");
+    assert_eq!(h.l().value(s, "pkmg", None, None, &|k| m.get(k).map(|v| v.to_string())), json!("09:00"));
+}

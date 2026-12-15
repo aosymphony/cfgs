@@ -151,6 +151,15 @@ pub struct Setting {
     /// estate-wide value).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub nodes: bool,
+    /// AN ENVIRONMENT SETTING OF THE HOST ALONE (`host_only: true`): it has
+    /// no family and no account layer (`envlayers`) — what a family must
+    /// not differ in, beyond the kinds that are never layered.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub host_only: bool,
+    /// An environment setting an ACCOUNT may have its own value of
+    /// (`accounts: true`), over the family's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub accounts: bool,
 }
 
 impl Setting {
@@ -370,6 +379,14 @@ pub fn check(c: &Catalogue) -> Vec<String> {
         }
         if env_store(&s.store) && s.env_name().is_none() {
             bad.push(format!("{}: store {} names its variable (env) — a record key derives none", s.key, s.store));
+        }
+        if (s.host_only || s.accounts) && !env_store(&s.store) {
+            bad.push(format!("{}: host_only and accounts belong to a setting in an environment file", s.key));
+        }
+        if s.accounts {
+            if let Some(why) = crate::envlayers::host_bound(s) {
+                bad.push(format!("{}: accounts: true, but it has one value for the host — {why}", s.key));
+            }
         }
         for (field, l) in [("env_legacy", &s.env_legacy), ("env_retired", &s.env_retired)] {
             let Some(l) = l else { continue };

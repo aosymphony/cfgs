@@ -25,9 +25,11 @@
 //! and every account — a lower layer is read-only and a write there is
 //! refused, naming the forcing layer.
 //!
-//! The setting that is not layered (an environment file of the
-//! installation, the estate's authorization policy, a daemon's running
-//! switches) keeps its one value; it is not inherited and not forced.
+//! The setting that is not layered (the estate's authorization policy, a
+//! daemon's running switches) keeps its one value; it is not inherited and
+//! not forced. A setting in an environment file of the installation has the
+//! same layers by a module of its own (`envlayers`): its global value is
+//! the host's line.
 //!
 //! WHERE A LAYER LIVES: `fgui-config` in the family's GUI file it always
 //! lived in (`$AO_DATA/<family>/fgui/config.json`, a field — absent is
@@ -230,10 +232,15 @@ impl Item {
 
 /// Is the setting forced by the global configuration — itself, or its group?
 pub fn forced(ao_data: &Path, s: &Setting) -> bool {
-    layered(s) && {
-        let g = load_layer(ao_data, GLOBAL);
-        g.forced.iter().any(|k| k == &s.key) || g.forced_groups.iter().any(|x| x == &s.group)
-    }
+    layered(s) && force_names(ao_data, s)
+}
+
+/// Does family ao's force name the setting — itself, or its group?
+/// (For a layered setting that is [`forced`]; for an environment setting
+/// `envlayers` asks it.)
+pub(crate) fn force_names(ao_data: &Path, s: &Setting) -> bool {
+    let g = load_layer(ao_data, GLOBAL);
+    g.forced.iter().any(|k| k == &s.key) || g.forced_groups.iter().any(|x| x == &s.group)
 }
 
 /// Force (true) or free (false) a setting or a group.

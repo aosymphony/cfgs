@@ -21,6 +21,10 @@
 //!   setting (global ao · the running product · the family's own · the
 //!   account; a forced global over all), resolved identically for the
 //!   GUI and `aoex cfgs`;
+//! - [`envlayers`] — the same layers for a setting in an environment file
+//!   of the installation: the host's line is the global value, a family and
+//!   an account may have their own, and the `aoex` dispatcher hands the
+//!   value in force to the command it starts;
 //! - [`records`] — the estate's records (store `estate-records`): one YAML
 //!   file of a family's records in the estate store, a key-value per record
 //!   field (`moni.rules.<rule>.interval-secs`), estate-wide or per node;
@@ -36,6 +40,7 @@
 pub mod audit;
 pub mod catalogue;
 pub mod discover;
+pub mod envlayers;
 pub mod envs;
 pub mod exits;
 pub mod groups;
