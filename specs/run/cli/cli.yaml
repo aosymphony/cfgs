@@ -442,9 +442,10 @@ commands:
           (a per-account key-value) or the GLOBAL value (family ao); with
           --family F that family's override (`--family ao` is the global
           one). A key-value forced by global is refused below it. An
-          estate key-value goes into its environment file, and the command
-          names the service that must restart; a GUI daemon's switch to
-          its daemon.
+          estate key-value goes into its environment file — the global
+          value — and the command names the service that must restart;
+          with --family F it is F's own value, handed to F's commands. A
+          GUI daemon's switch goes to its daemon.
         parameters:
           family:
             help: |-

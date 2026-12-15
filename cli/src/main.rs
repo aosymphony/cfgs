@@ -25,6 +25,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use cfgs_lib::catalogue::{daemon_store, env_store, records_store, shared_store};
+use cfgs_lib::envlayers::{env_layered, host_bound, EnvAt, EnvLayers};
 use cfgs_lib::layers::{self, in_view, scope_tag, At, Item, Layers, Resolved, GLOBAL};
 use cfgs_lib::{allowed, groups, layered, permission_for, shown, stores, validate, Catalogue, Catalogues, Deps, Setting};
 use clap::{Parser, Subcommand};
@@ -196,8 +197,10 @@ enum SetCmd {
     /// per-account key-value) or the GLOBAL value (family ao); with --family
     /// F that family's override (`--family ao` is the global one). A
     /// key-value forced by global is refused below it. An estate key-value
-    /// goes into its environment file, and the command names the service
-    /// that must restart; a GUI daemon's switch to its daemon.
+    /// goes into its environment file — the global value — and the command
+    /// names the service that must restart; with --family F it is F's own
+    /// value, handed to F's commands. A GUI daemon's switch goes to its
+    /// daemon.
     #[command(name = "kv")]
     Kv {
         key: String,
@@ -971,6 +974,17 @@ fn shown_value(ctx: &Ctx, d: &Daemons, s: &Setting, target: &str, run: Option<&s
         let l = Layers::new(data, ctx.deps);
         return Ok(Shown::Layered(l.resolve(s, target, run, user.as_deref())));
     }
+    // an environment setting: the host's line, unless a layer over it holds
+    // a value (or family ao forces it)
+    if env_layered(s) {
+        if let Some(data) = ctx.env.ao_data.as_deref() {
+            let user = if s.accounts { caller(ctx.env)? } else { None };
+            let r = EnvLayers { ao_home: &ctx.env.ao_home, ao_data: data, deps: ctx.deps }.resolve(s, target, run, user.as_deref());
+            if r.forced || r.own.is_some() || r.caller.is_some() || r.account.is_some() || !r.candidates.is_empty() {
+                return Ok(Shown::Layered(r));
+            }
+        }
+    }
     let only = (target != GLOBAL && !shared_store(&s.store) && daemon_store(&s.store)).then_some(target);
     values(ctx.env, d, s, only).map(Shown::Plain)
 }
@@ -992,7 +1006,7 @@ fn cell(sh: &Shown) -> (String, String) {
 }
 
 fn shown_json(s: &Setting, sh: &Shown) -> Value {
-    let mut o = json!({ "key": s.key, "group": s.group, "scope": scope_tag(s), "layered": layered(s), "default": s.default });
+    let mut o = json!({ "key": s.key, "group": s.group, "scope": scope_tag(s), "layered": layered(s) || env_layered(s), "default": s.default });
     match sh {
         Shown::Layered(r) => {
             o["value"] = r.value.clone();
@@ -1073,7 +1087,15 @@ fn view_title(target: &str) -> String {
 
 fn list(ctx: &Ctx, catalogue: Option<&str>, family: Option<&str>, group: Option<&str>, scope: Option<&str>, run: Option<&str>, as_json: bool) -> Result<(), String> {
     let target = family.unwrap_or(GLOBAL);
-    let rows = selected(ctx.cats, catalogue, scope, group, target)?;
+    let mut rows = selected(ctx.cats, catalogue, scope, group, target)?;
+    // another family's environment setting this family holds a value of
+    if let (Some(data), true) = (ctx.env.ao_data.as_deref(), target != GLOBAL) {
+        let l = EnvLayers { ao_home: &ctx.env.ao_home, ao_data: data, deps: ctx.deps };
+        let at = EnvAt::Family(target.to_string());
+        let held = selected(ctx.cats, catalogue, scope, group, GLOBAL)?;
+        rows.extend(held.into_iter().filter(|(c, s)| c.family != target && env_layered(s) && l.held(&at, s).is_some()));
+        rows.sort_by_key(|(c, s)| (groups::rank(&s.group), c.family.clone()));
+    }
     if rows.is_empty() {
         return Err("no key-value matches".into());
     }
@@ -1146,7 +1168,7 @@ fn get(ctx: &Ctx, key: &str, family: Option<&str>, run: Option<&str>, as_json: b
             if target != GLOBAL {
                 println!("  own         {}", opt(&r.own));
             }
-            if s.is_user() {
+            if s.is_user() || s.accounts {
                 println!("  account     {}", opt(&r.account));
             }
             if !r.candidates.is_empty() {
@@ -1154,7 +1176,7 @@ fn get(ctx: &Ctx, key: &str, family: Option<&str>, run: Option<&str>, as_json: b
                 println!("  candidates  {}   (in a run of that family; outside a run none is used)", c.join(", "));
             }
             if !r.forced {
-                if s.is_user() && r.account.is_some() {
+                if (s.is_user() || s.accounts) && r.account.is_some() {
                     println!("  reset to inherited (your account) → {} [{}]", shown(&r.family_value), r.family_from);
                 } else if target != GLOBAL && r.own.is_some() {
                     println!("  reset to inherited ({target}) → {} [{}]", shown(&r.inherited), r.inherited_from);
@@ -1169,7 +1191,8 @@ fn get(ctx: &Ctx, key: &str, family: Option<&str>, run: Option<&str>, as_json: b
                     println!("{} = {}   [{}: {}]", s.key, shown(&c.value), f.as_deref().unwrap_or(""), c.source);
                 }
             }
-            println!("  scope       {} · group {} · one value, not inherited", scope_tag(s), s.group);
+            let how = if env_layered(s) { "the host's value, inherited by every family" } else { "one value, not inherited" };
+            println!("  scope       {} · group {} · {how}", scope_tag(s), s.group);
         }
     }
     Ok(())
@@ -1315,10 +1338,14 @@ fn change(ctx: &Ctx, key: &str, value: Option<Value>, family: Option<&str>) -> R
     }
     let env = ctx.env;
     if env_store(&s.store) {
-        if family.is_some() {
-            return Err(format!("{}: one value for the host (scope host) — it has no family layer; drop --family", s.key));
-        }
-        return change_env(env, s, typed, ctx.dry);
+        return match family {
+            Some(f) if f != GLOBAL => change_env_layer(ctx, s, typed, EnvAt::Family(f.to_string())),
+            None if s.accounts => {
+                let who = caller(env)?.ok_or_else(|| format!("{}: log in (`aoex usrm login`) — it is kept per account; or name --family F (ao = the host's)", s.key))?;
+                change_env_layer(ctx, s, typed, EnvAt::Account(who))
+            }
+            _ => change_env(env, s, typed, ctx.dry),
+        };
     }
     if !daemon_store(&s.store) {
         return Err(format!("{}: it lives in `{}`, a store cfgs does not write — change it the way its family documents", s.key, s.store));
@@ -1486,6 +1513,51 @@ fn change_layered(ctx: &Ctx, s: &Setting, typed: Option<Value>, family: Option<&
     Ok(())
 }
 
+/// A VALUE OF AN ENVIRONMENT SETTING OVER THE HOST'S LINE: a family's or an
+/// account's own, in its layer file (cfgs-lib `envlayers`). A family's needs
+/// the permission the host's line needs (`configure` on ao, not only on the
+/// family): these settings name programs, directories and addresses.
+fn change_env_layer(ctx: &Ctx, s: &Setting, typed: Option<Value>, at: EnvAt) -> Result<(), String> {
+    let env = ctx.env;
+    let data = env.data()?;
+    if let Some(why) = host_bound(s) {
+        return Err(format!("{}: one value for the host (scope host) — it has no family layer ({why}); drop --family", s.key));
+    }
+    let (layer, owner) = match &at {
+        EnvAt::Family(f) => {
+            known_family(ctx, f)?;
+            require_on(env, permission_for(s).unwrap_or("configure"), Some("ao")).map_err(|e| format!("{}: {e}", s.key))?;
+            ("family", f.clone())
+        }
+        EnvAt::Account(u) => ("account", u.clone()),
+    };
+    let words = match &at {
+        EnvAt::Family(f) => layer_words(&At::Layer(f.clone())),
+        EnvAt::Account(u) => layer_words(&At::Account(u.clone())),
+    };
+    let l = EnvLayers { ao_home: &env.ao_home, ao_data: data, deps: ctx.deps };
+    let old = l.held(&at, s);
+    if ctx.dry {
+        if typed.is_some() && l.forced(s) {
+            return Err(format!("{}: forced by global (family ao) — only the host's value counts", s.key));
+        }
+        dry_said(&format!("{} {} → {}   ({words})", s.key, old.as_ref().map(shown).unwrap_or_else(|| "(not set)".into()), typed.as_ref().map(shown).unwrap_or_else(|| "(inherited)".into())));
+        return Ok(());
+    }
+    l.write(s, &at, typed.as_ref())?;
+    audit(env, if typed.is_some() { "set" } else { "reset" }, &s.key, layer, &owner, old, typed.clone());
+    match (&typed, &at) {
+        (Some(v), _) => println!("{} = {}   ({words})", s.key, shown(v)),
+        (None, EnvAt::Family(f)) => {
+            let now = l.resolve(s, f, None, None);
+            println!("{} reset to inherited at {words} — now {} [{}]", s.key, shown(&now.value), now.source);
+        }
+        (None, _) => println!("{} reset to inherited at {words}", s.key),
+    }
+    println!("  takes effect from the next command started (`aoex` hands it to the command); a running service keeps the host's value");
+    Ok(())
+}
+
 fn reset_group(ctx: &Ctx, group: &str, family: Option<&str>) -> Result<(), String> {
     check_group(Some(group))?;
     let f = family.unwrap_or(GLOBAL);
@@ -1494,13 +1566,30 @@ fn reset_group(ctx: &Ctx, group: &str, family: Option<&str>) -> Result<(), Strin
     let data = ctx.env.data()?;
     let l = Layers::new(data, ctx.deps);
     let at = At::Layer(f.to_string());
-    let before: Vec<(String, Option<Value>)> = ctx.cats.all().map(|(_, s)| s).filter(|s| s.group == group).map(|s| (s.key.clone(), layers::layer_value(data, f, s))).collect();
+    let envs = EnvLayers { ao_home: &ctx.env.ao_home, ao_data: data, deps: ctx.deps };
+    let env_at = EnvAt::Family(f.to_string());
+    // the host's lines are no layer of a family: a reset of ao's group keeps them
+    let env_held: Vec<&Setting> = ctx.cats.all().map(|(_, s)| s).filter(|s| f != GLOBAL && s.group == group && env_layered(s) && envs.held(&env_at, s).is_some()).collect();
+    if !env_held.is_empty() {
+        require_on(ctx.env, "configure", Some("ao"))?;
+    }
+    let before: Vec<(String, Option<Value>)> = ctx
+        .cats
+        .all()
+        .map(|(_, s)| s)
+        .filter(|s| s.group == group)
+        .map(|s| (s.key.clone(), if env_layered(s) { if f == GLOBAL { None } else { envs.held(&env_at, s) } } else { layers::layer_value(data, f, s) }))
+        .collect();
     if ctx.dry {
         let held: Vec<String> = before.iter().filter(|(_, v)| v.is_some()).map(|(k, v)| format!("{k} {} → (inherited)", v.as_ref().map(shown).unwrap_or_default())).collect();
         dry_said(&format!("group {group} at {}: {} key-value(s) would be reset{}{}", layer_words(&at), held.len(), if held.is_empty() { "" } else { " — " }, held.join(", ")));
         return Ok(());
     }
-    let done = l.reset_group(ctx.cats.all().map(|(_, s)| s), group, &at)?;
+    let mut done = l.reset_group(ctx.cats.all().map(|(_, s)| s), group, &at)?;
+    for s in env_held {
+        envs.write(s, &env_at, None)?;
+        done.push(s.key.clone());
+    }
     for k in &done {
         let old = before.iter().find(|(b, _)| b == k).and_then(|(_, v)| v.clone());
         audit(ctx.env, "reset", k, if f == GLOBAL { "global" } else { "family" }, if f == GLOBAL { "" } else { f }, old, None);
@@ -1518,7 +1607,7 @@ fn force(ctx: &Ctx, item: &str, on: bool) -> Result<(), String> {
     match &it {
         Item::Key(k) => {
             let s = find(ctx.cats, k)?;
-            if !layered(s) {
+            if !layered(s) && !env_layered(s) {
                 return Err(format!("{k}: one value for the {} (store {}) — not layered, nothing to force", scope_tag(s), s.store));
             }
         }
@@ -1531,7 +1620,7 @@ fn force(ctx: &Ctx, item: &str, on: bool) -> Result<(), String> {
     require_on(ctx.env, "configure", Some("ao")).map_err(|e| format!("{item}: forcing is the global configuration's — {e}"))?;
     let data = ctx.env.data()?;
     let was = match &it {
-        Item::Key(k) => find(ctx.cats, k).map(|s| layers::forced(data, s)).unwrap_or(false),
+        Item::Key(k) => find(ctx.cats, k).map(|s| layers::forced(data, s) || EnvLayers { ao_home: &ctx.env.ao_home, ao_data: data, deps: ctx.deps }.forced(s)).unwrap_or(false),
         Item::Group(_) => false,
     };
     if ctx.dry {
@@ -1544,7 +1633,7 @@ fn force(ctx: &Ctx, item: &str, on: bool) -> Result<(), String> {
         (Item::Key(k), true) => {
             let s = find(ctx.cats, k)?;
             let l = Layers::new(data, ctx.deps);
-            let r = l.resolve(s, GLOBAL, None, None);
+            let r = if env_layered(s) { EnvLayers { ao_home: &ctx.env.ao_home, ao_data: data, deps: ctx.deps }.resolve(s, GLOBAL, None, None) } else { l.resolve(s, GLOBAL, None, None) };
             println!("{k}: forced — the global value {} [{}] holds for every family and every account", shown(&r.value), r.global.as_ref().map(|_| "global").unwrap_or("default"));
         }
         (Item::Group(g), true) => println!("group {g}: forced — the global value of each of its layered key-values holds for every family and every account"),
@@ -1667,13 +1756,17 @@ SCOPES
   family    one value per family, inherited from global
   instance  one family GUI daemon's running switch
   estate    one value for every GUI of the estate
-  host      a line of an environment file of the installation — one value
+  host      a line of an environment file of the installation: the global
+            value. A family may have its own (set kv --family F), which
+            `aoex` hands to its commands; help <key> says which key-values
+            have one value for the host
 
 WHO MAY CHANGE WHAT (an estate with accounts; `aoex usrm login` first)
   your account's values          your session
   global (family ao), force      configure on ao
   a family's value               configure on that family (ao:<family>)
-  host key-values                configure
+  host key-values, and a         configure on ao
+  family's own value of one
   the authorization policy (fgui.general.auth-errors)   admin-users
   the documents gate's exemptions
   (user.account-documents.exempt)                       admin-users
@@ -1774,10 +1867,19 @@ fn where_text(s: &Setting) -> String {
         "cfgs" => "$AO_DATA/<family>/cfgs/layer.json (ao's = global; a family's own overrides it)".into(),
         "fgui-settings" => format!("$AO_DATA/<family>/fgui/settings.json, field {} (each family's GUI daemon)", s.store_field()),
         "fgui-auth" => "$AO_DATA/ao/fgui-auth.toml (the estate's; through any GUI daemon)".into(),
-        "ao-env" => format!("{}=… in $AO_HOME/config/ao.env{}", s.env_name().as_deref().unwrap_or("?"), legacy_text(s)),
-        "env-file" => format!("{}=… in $AO_HOME/{}{}", s.env_name().as_deref().unwrap_or("?"), s.file.as_deref().unwrap_or("?"), legacy_text(s)),
+        "ao-env" => format!("{}=… in $AO_HOME/config/ao.env{}{}", s.env_name().as_deref().unwrap_or("?"), legacy_text(s), env_layer_text(s)),
+        "env-file" => format!("{}=… in $AO_HOME/{}{}{}", s.env_name().as_deref().unwrap_or("?"), s.file.as_deref().unwrap_or("?"), legacy_text(s), env_layer_text(s)),
         "estate-records" => format!("the estate's records: <estate store>/{} (else $AO_HOME/config/{}), field {} — one source for every node{}", s.file.as_deref().unwrap_or("?"), s.file.as_deref().unwrap_or("?"), s.key.split('.').skip(1).collect::<Vec<_>>().join("."), if s.nodes { "; a node's override under nodes.<node> (--node)" } else { "" }),
         other => format!("store `{other}` (not one cfgs writes)"),
+    }
+}
+
+/// Where a family's own value of an environment setting lives.
+fn env_layer_text(s: &Setting) -> &'static str {
+    if env_layered(s) {
+        " (global); a family's own value in $AO_DATA/<family>/cfgs/env.json"
+    } else {
+        ""
     }
 }
 
@@ -1814,6 +1916,12 @@ fn setting_text(s: &Setting, cur: Option<(String, String)>) -> String {
                 "global · the running family · own · account — inherited, overridable, may be forced by global"
             } else {
                 "global · the running family · own — inherited, overridable, may be forced by global"
+            }
+        } else if env_layered(s) {
+            if s.accounts {
+                "global (the host's line) · the running family · own · account — inherited, overridable, may be forced by global"
+            } else {
+                "global (the host's line) · the running family · own — inherited, overridable, may be forced by global"
             }
         } else {
             "one value — not inherited"

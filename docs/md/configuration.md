@@ -89,6 +89,8 @@ settings:
 | `gui` | for a user key-value: where the GUI keeps its browser copy |
 | `applies` | when a change counts: `now`, `next-command`, `restart:<unit>` (any number); none is `now` |
 | `nodes` | store `estate-records` only: the value may differ per node of the estate (`set kv … --node N` writes that node's override beside the estate-wide value) |
+| `host_only` | an environment key-value with one value for the host: no family and no account layer (§7.2.1) |
+| `accounts` | an environment key-value an account may have its own value of, over the family's (§7.2.1) |
 | `aliases` | the former keys of a renamed key-value, accepted by `get key`, `set kv`, `reset key`, `force key` and `help` for one release (a note names the new key); the stored value does not move |
 
 The check (cfgs-lib `check`, run on every catalogue `aoex cfgs` reads) refuses:
@@ -122,6 +124,7 @@ A catalogue that fails is named and left out; the others stand.
 | `fgui-auth` | `$AO_DATA/ao/fgui-auth.toml`, the estate's GUI authorization policy | through any one GUI daemon |
 | `ao-env` | a `NAME=value` line of `$AO_HOME/config/ao.env` | directly |
 | `env-file` | a `NAME=value` line of `$AO_HOME/<file>` (`config/wfen.env`) | directly |
+| — a family's value of an environment key-value | `$AO_DATA/<family>/cfgs/env.json` (§7.2.1) | directly |
 | `cfgs` | `$AO_DATA/<family>/cfgs/layer.json` — a layered value only cfgs-lib reads (§7) | directly |
 | `estate-records` | `<estate store>/<file>` — a family's YAML file of records in the shared filesystem every node mounts (else `$AO_HOME/config/<file>`); one source for every node (§3.1) | directly |
 
@@ -204,7 +207,7 @@ aoex cfgs force key <key|group> [--clear]
   (**reset to inherited**); `reset key --group G` does it for every key-value of
   the group. A key-value that is **not layered** is written where it lives
   (§3): a GUI daemon's switch through the daemon (`--family F` names it), an
-  environment key-value in its file (no `--family`: one value for the host),
+  environment key-value in its file (the global value; `--family F` writes F's own, §7.2.1),
   naming when the change counts and the service to restart.
 - **`--node N`** — a key-value of the estate's records (§3.1) that may differ per node: `set kv` and `reset key` write and remove that node's override; `get key` shows the value in force on that node (its override, else the estate's).
 - **`force key`** — force the global value of a layered key-value, or of every
@@ -370,9 +373,41 @@ else the default), the global one (back to the default).
 
 **Not layered** — one value, not inherited, never forced:
 
-- the environment key-values of the installation (store `ao-env`, `env-file`: one value for the host, read by the services from their environment);
+- an environment key-value with one value for the host (§7.2.1);
 - the estate's authorization policy (`fgui-auth`);
 - a GUI daemon's running switches (`fgui-settings`: auto-spawn, the document engine).
+
+#### 7.2.1 The layers of an environment key-value
+
+An environment key-value (store `ao-env`, `env-file`) has the same layers, in the same order:
+
+| | layer | where |
+|---|---|---|
+| 1 | the catalogue's default | the catalogue |
+| 2 | **global** — the host's line | its environment file, as always |
+| 3 | **the running product or suite** | that family's `$AO_DATA/<family>/cfgs/env.json` |
+| 4 | **own** | the target family's `$AO_DATA/<family>/cfgs/env.json` |
+| 5 | **account** — only for a key-value with `accounts: true` | `$AO_DATA/ao/cfgs/env-accounts/<account>.json` (0600) |
+
+- `aoex cfgs set kv <key> <value> --family F` writes F's own value; without `--family`, or with `--family ao`, the host's line is written.
+- `aoex cfgs force key <key|group>` makes the host's value hold over every family and account.
+- Where no family and no account holds a value, the value is the host's line, else the default; the source is then `host` or `default`.
+- A family's own value needs `configure` on `ao`, as the host's line does: these key-values name programs, directories and addresses.
+
+How a command takes it:
+
+- `aoex <family> …` sets the variables whose value in force comes from a layer over the host's line, for the command it starts.
+- `AO_CFGS_LAYERED` names them, so a nested `aoex` resolves them again for its own family.
+- A variable given to the call wins over every layer, as it wins over the file.
+- A variable that repeats the host's line counts as the host's line.
+- A running service keeps the host's value from its start; the workflow engine asks per family for what it decides per family (the processing period, ao-wfen [schedule-algebra](../../../wfen/docs/md/schedule-algebra.md) §5).
+
+One value for the host, never layered and never forced:
+
+- a key-value of the group security, ceph or gates;
+- a key-value of the family ao (the installation itself);
+- a key-value only a service reads at its start (`applies` names nothing but `restart:<unit>`);
+- a key-value whose catalogue says `host_only: true`.
 
 ### 7.3 The views
 

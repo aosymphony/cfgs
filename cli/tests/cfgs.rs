@@ -248,9 +248,9 @@ fn global_and_family_configuration_on_the_command_line() {
     // reset a whole group at a layer
     assert!(ok(&["reset", "key", "--group", "tables", "--family", "pkmg"]).contains("1 key-value(s): demo.tables.max-length"));
     assert!(ok(&["reset", "key", "--group", "tables", "--family", "pkmg"]).contains("nothing to reset"));
-    // an estate setting has no family layer; nothing not layered is forced
-    assert!(err(&e.cfgs(&["set", "kv", "demo.engine.mode", "tiny", "--family", "pkmg"])).contains("drop --family"));
-    assert!(err(&e.cfgs(&["force", "key", "demo.engine.mode"])).contains("not layered"));
+    // a security setting has one value for the host: no family layer, no force
+    assert!(err(&e.cfgs(&["set", "kv", "demo.engine.account", "tiny", "--family", "pkmg"])).contains("drop --family"));
+    assert!(err(&e.cfgs(&["force", "key", "demo.engine.account"])).contains("not layered"));
     assert!(err(&e.cfgs(&["force", "key", "colours"])).contains("nor a group"));
 }
 
@@ -469,4 +469,46 @@ fn migrate_units_as_the_installer_needs_no_session_and_names_what_it_could_not_c
     assert!(out(&e.cfgs(&["migrate", "units", "--installer"])).contains("nothing to convert"));
     assert_eq!(cfgs_lib::audit::read(&e.data, None, None).iter().filter(|r| r.action == "migrate-units").count(), 2);
     assert!(e.cfgs(&["migrate", "units", "--check"]).status.success());
+}
+
+/// AN ENVIRONMENT SETTING HAS THE LAYERS OF EVERY OTHER: the host's line is
+/// the global value, a family's own stands over it, `get key` names where a
+/// value is from, a force refuses it, a group reset of the family takes it
+/// out and leaves the host's line.
+#[test]
+fn a_family_has_its_own_value_of_an_environment_setting() {
+    let e = estate();
+    let ok = |a: &[&str]| {
+        let o = e.cfgs(a);
+        assert!(o.status.success(), "{a:?}: {}", err(&o));
+        out(&o)
+    };
+    let before = ok(&["list", "kvs", "--json"]);
+    assert!(ok(&["get", "key", "demo.engine.mode"]).contains("= tiny   [default]"));
+    ok(&["set", "kv", "demo.engine.mode", "tiny"]);
+    assert!(ok(&["get", "key", "ctnr", "demo.engine.mode"]).contains("= tiny   [host]"));
+    assert!(ok(&["set", "kv", "demo.engine.mode", "enterprise", "--family", "pkmg", "--dry-run"]).contains("DRY RUN"));
+    assert!(!e.data.join("pkmg/cfgs/env.json").exists());
+    assert!(ok(&["set", "kv", "demo.engine.mode", "enterprise", "--family", "pkmg"]).contains("pkmg's own value"));
+    assert_eq!(std::fs::read_to_string(e.home.join("config/demo.env")).unwrap(), "AO_DEMO_MODE=tiny\n", "the host's line stays");
+    assert!(ok(&["get", "key", "pkmg", "demo.engine.mode"]).contains("= enterprise   [own]"));
+    assert!(ok(&["get", "key", "demo.engine.mode"]).contains("= tiny   [host]"));
+    assert!(ok(&["get", "key", "ctnr", "demo.engine.mode"]).contains("candidates  pkmg = enterprise"));
+    assert!(ok(&["get", "key", "ctnr", "demo.engine.mode", "--for", "pkmg"]).contains("= enterprise   [pkmg]"));
+    assert!(ok(&["list", "kvs", "--family", "pkmg"]).contains("demo.engine.mode"), "pkmg's view holds the value it has");
+    let o = e.cfgs(&["set", "kv", "demo.engine.mode", "turbo", "--family", "pkmg"]);
+    assert!(!o.status.success() && err(&o).contains("is not one of its values"), "{}", err(&o));
+    let o = e.cfgs(&["set", "kv", "demo.engine.account", "anna", "--family", "pkmg"]);
+    assert!(!o.status.success() && err(&o).contains("a security setting protects the whole host"), "{}", err(&o));
+    assert!(ok(&["force", "key", "demo.engine.mode"]).contains("the global value tiny [global]"));
+    assert!(ok(&["get", "key", "pkmg", "demo.engine.mode"]).contains("= tiny   [forced]"));
+    let o = e.cfgs(&["set", "kv", "demo.engine.mode", "tiny", "--family", "ctnr"]);
+    assert!(!o.status.success() && err(&o).contains("forced by global"), "{}", err(&o));
+    ok(&["force", "key", "demo.engine.mode", "--clear"]);
+    assert!(ok(&["reset", "key", "--group", "engines", "--family", "pkmg"]).contains("demo.engine.mode"));
+    assert!(ok(&["get", "key", "pkmg", "demo.engine.mode"]).contains("= tiny   [host]"));
+    let log = ok(&["list", "changes", "demo.engine.mode"]);
+    assert!(log.contains("family pkmg"), "{log}");
+    ok(&["reset", "key", "demo.engine.mode"]);
+    assert_eq!(ok(&["list", "kvs", "--json"]), before, "as before the test");
 }
