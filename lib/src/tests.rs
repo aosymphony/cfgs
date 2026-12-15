@@ -161,6 +161,9 @@ fn the_permission_follows_the_scope() {
     assert_eq!(p("demo.engine.spawn"), Some("configure"));
     assert_eq!(p("demo.engine.account"), Some("configure"));
     assert_eq!(p("demo.look.auth"), Some("admin-users"));
+    // the documents gate's bypass: an administrator's, not a configurer's
+    let exempt = Setting { key: "user.account-documents.exempt".into(), ..c.get("demo.engine.account").unwrap().clone() };
+    assert_eq!(permission_for(&exempt), Some("admin-users"));
 }
 
 #[test]

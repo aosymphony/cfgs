@@ -1675,6 +1675,8 @@ WHO MAY CHANGE WHAT (an estate with accounts; `aoex usrm login` first)
   a family's value               configure on that family (ao:<family>)
   host key-values                configure
   the authorization policy (fgui.general.auth-errors)   admin-users
+  the documents gate's exemptions
+  (user.account-documents.exempt)                       admin-users
 
 WHEN A CHANGE COUNTS
   A GUI key-value at once (an open GUI takes it within 30 s or on focus). An

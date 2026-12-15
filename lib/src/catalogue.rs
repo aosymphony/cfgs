@@ -593,14 +593,15 @@ pub fn validate(s: &Setting, v: &Value) -> Result<Value, String> {
 /// suffices), `configure` for an instance or an estate one (PUT /config,
 /// /queue/config, /docs/engine; the installation's environment files),
 /// `admin-users` for the authorization policy (PUT /auth/policy) — that
-/// setting would otherwise be its own bypass.
+/// setting would otherwise be its own bypass — and for the accounts the
+/// documents gate never holds (the gate's bypass).
 pub fn permission_for(s: &Setting) -> Option<&'static str> {
     if s.is_user() {
         return None;
     }
     // the login policy too: the accounts plane checks the admin session
     // itself (set_policy), this is the window's gate before it
-    if s.store == "fgui-auth" || s.store == "login-policy" {
+    if s.store == "fgui-auth" || s.store == "login-policy" || s.key == "user.account-documents.exempt" {
         return Some("admin-users");
     }
     Some("configure")
