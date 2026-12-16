@@ -3,8 +3,8 @@
 # FORCING A GLOBAL VALUE in a scratch estate (no accounts): `force key` puts the
 # global value over every family — a family's own override is then refused
 # and shown as overruled; `force key --clear` lifts it and the family's value is
-# in force again; a whole group can be forced; an estate (not layered)
-# setting cannot be forced.
+# in force again; a whole group can be forced; a setting with one value for the
+# host (`host_only`: not layered) cannot be forced.
 name: force-clear
 description: |-
   Scenario: force a global value over a family override, a set below it refused, --clear lifts it, a group forced and cleared, a non-layered setting refused.
@@ -30,7 +30,7 @@ tasks:
     printf '%s\n'
     'family: demo'
     'settings:'
-    '  - { key: demo.engine.mode, group: engines, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_MODE, label: mode, type: enum, values: [{value: tiny, meaning: "capped"}, {value: enterprise, meaning: "no caps"}], default: tiny, help: "The engine mode." }'
+    '  - { key: demo.engine.mode, group: engines, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_MODE, label: mode, type: enum, values: [{value: tiny, meaning: "capped"}, {value: enterprise, meaning: "no caps"}], default: tiny, host_only: true, help: "The engine mode, one for the host." }'
     '  - { key: demo.storage.archiver, group: storage, scope: instance, store: cfgs, label: archiver, type: enum, values: [{value: tar-zstd}, {value: tar}, {value: zip}], default: tar-zstd, help: "The container archiver." }'
     > "${AO_HOME}/demo/specs/configs/settings.yaml";
     aoex cfgs set kv demo.storage.archiver tar > /dev/null;
