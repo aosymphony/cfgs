@@ -578,6 +578,34 @@ fn every_setting_has_a_scope_tag() {
 }
 
 #[test]
+fn a_setting_is_common_or_the_familys() {
+    use layers::{view_item, ViewItem};
+    let c = mini();
+    for s in &c.settings {
+        assert_eq!(view_item(s, GLOBAL) == ViewItem::Common, layered(s), "{}: in ao every layered one", s.key);
+        assert_eq!(view_item(s, "ctnr") == ViewItem::Common, layered(s), "{}: in a family the others' layered ones", s.key);
+        assert_eq!(view_item(s, s.family()), ViewItem::Family, "{}: its own catalogue", s.key);
+    }
+    assert_eq!((ViewItem::parse("common"), ViewItem::parse("x")), (Some(ViewItem::Common), None));
+}
+
+#[test]
+fn who_keeps_an_own_value_is_named_unless_the_global_one_is_forced() {
+    let x = scratch();
+    let l = x.layers();
+    let c = mini();
+    let s = c.get("demo.storage.archiver").unwrap();
+    let keep = |s: &Setting| l.keep_own(s, ["ao", "ctnr", "pkmg", "prot"]);
+    l.write(s, &at("ao"), Some(&json!("tar"))).unwrap();
+    assert!(keep(s).is_empty(), "the global value itself is no family's own");
+    l.write(s, &at("ctnr"), Some(&json!("zip"))).unwrap();
+    assert_eq!(keep(s), vec![layers::Candidate { family: "ctnr".into(), value: json!("zip") }]);
+    assert!(keep(c.get("demo.engine.account").unwrap()).is_empty(), "not layered: one value");
+    layers::set_forced(&x.data, &layers::Item::Key(s.key.clone()), true).unwrap();
+    assert!(keep(s).is_empty(), "the forced value reaches every family");
+}
+
+#[test]
 fn a_family_view_holds_its_own_the_layered_and_its_daemon_switches() {
     let c = mini();
     let v = |k: &str, f: &str| layers::in_view(c.get(k).unwrap(), f);
