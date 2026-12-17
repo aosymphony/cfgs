@@ -35,7 +35,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 
 | command | kind | test | check | what it proves |
 |---|---|---|---|---|
-| `delete policy` | — | — | — | not tested yet |
+| `delete policy` | — | — | — | excluded by the test plan |
 | `force key` | cli | `force-clear` | asserted | force a global value over a family override, a set below it refused, --clear lifts it, a group forced and cleared, a non-layered setting refused. |
 | `force key` | unit | `cfgs-lib` `a_whole_group_is_forced_and_reset` | test | a whole group is forced and reset |
 | `force key` | integration | `aoex-cfgs` `global_and_family_configuration_on_the_command_line` | test | global and family configuration on the command line |
@@ -112,12 +112,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 
 ## 3. Not tested yet
 
-A required kind without a test, and the rule that requires it.
-
-| command | missing | required because |
-|---|---|---|
-| `delete policy` | cli | every command |
-| `delete policy` | unit | a spec command of a family with Rust crates |
+Every command has every required kind.
 
 ## 4. Called, the result not checked
 
@@ -127,6 +122,7 @@ None.
 
 | command | reason |
 |---|---|
+| `delete policy` | the router's own commands (ao-clap, the same code in every family) — tested once, by aoex's scenario policy-router |
 | `get policy` | the router's own commands (ao-clap, the same code in every family) — tested once, by aoex's scenario policy-router |
 | `set policy` | the router's own commands (ao-clap, the same code in every family) — tested once, by aoex's scenario policy-router |
 
