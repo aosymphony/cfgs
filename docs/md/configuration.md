@@ -420,3 +420,15 @@ value with its source; `aoex cfgs list kvs --family F` is the same view. The GUI
 the command line resolve with the same code (cfgs-lib `layers`), so they cannot
 disagree.
 
+The GUI's window shows the key-values under two items. Which one is decided
+here, by `view_item` (cfgs-lib `layers`):
+
+| item | holds |
+|---|---|
+| common | in a family: every layered key-value of another family's catalogue; in ao: every layered key-value |
+| family | in a family: its own catalogue and what is not layered; in ao: what is not layered — one value for the host, the estate or ao itself |
+
+- A change under *common* in family F is F's own value, as `aoex cfgs set kv <key> <value> --family F`; its reset is `aoex cfgs reset key <key> --family F`.
+- `keep_own` names, for a global value, the families with a value of their own: a change of the global value does not reach them; none is named while the value is forced.
+- An environment key-value (stores `ao-env`, `env-file`) has one value for the host: it stands under *family*.
+

@@ -468,6 +468,16 @@ impl<'a> Layers<'a> {
         }
     }
 
+    /// WHOM A CHANGE OF THE GLOBAL VALUE DOES NOT REACH: the families of
+    /// `families` with a value of their own, and that value. None while the
+    /// global value is forced — then it holds over all of them.
+    pub fn keep_own<'f>(&self, s: &Setting, families: impl IntoIterator<Item = &'f str>) -> Vec<Candidate> {
+        if !layered(s) || self.forced(s) {
+            return Vec::new();
+        }
+        families.into_iter().filter(|f| *f != GLOBAL).filter_map(|f| self.layer_value(f, s).map(|value| Candidate { family: f.to_string(), value })).collect()
+    }
+
     /// An account's stored values, as [`stores::load_prefs`] — read once.
     pub fn prefs(&self, user: &str) -> Arc<Map<String, Value>> {
         self.reads.prefs(self.ao_data, user)
@@ -581,4 +591,36 @@ pub fn scope_tag(s: &Setting) -> &'static str {
 /// its GUI daemon's running switches.
 pub fn in_view(s: &Setting, target: &str) -> bool {
     target == GLOBAL || s.family() == target || layered(s) || s.store == "fgui-settings"
+}
+
+/// THE TWO ITEMS OF A FAMILY'S CONFIGURATION: every setting of the view
+/// stands in exactly one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ViewItem {
+    /// what every family inherits from family ao and may override
+    Common,
+    /// the family's own catalogue and its daemon's switches; in family ao
+    /// every setting that is not layered
+    Family,
+}
+
+impl ViewItem {
+    pub fn parse(s: &str) -> Option<ViewItem> {
+        match s {
+            "common" => Some(ViewItem::Common),
+            "family" => Some(ViewItem::Family),
+            _ => None,
+        }
+    }
+}
+
+/// The item a setting stands under in `target`'s configuration. One that is
+/// not layered is never common: a family cannot have its own value of it.
+pub fn view_item(s: &Setting, target: &str) -> ViewItem {
+    if layered(s) && (target == GLOBAL || s.family() != target) {
+        ViewItem::Common
+    } else {
+        ViewItem::Family
+    }
 }
