@@ -190,6 +190,14 @@ commands:
               the command
             type: string
             value: COMMAND
+          json:
+            help: |-
+              `--output json` in its former spelling (still taken)
+            value: JSON
+            hidden: true
+            possible_values:
+            - 'true'
+            - 'false'
           output:
             help: |-
               The form of the answer: text, or json — one JSON
@@ -200,14 +208,6 @@ commands:
             possible_values:
             - text
             - json
-          json:
-            help: |-
-              `--output json` in its former spelling (still taken)
-            value: JSON
-            hidden: true
-            possible_values:
-            - 'true'
-            - 'false'
   help:
     about: Explain the key-values, or one family, group or key in full
     about_long: |-
