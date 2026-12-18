@@ -85,6 +85,7 @@ impl Estate {
             .env_remove("AO_USERS_FILE")
             .env_remove("AO_RUN_FAMILY")
             .env_remove("AO_FORMER_AS_OF")
+            .env_remove("AO_FORMER_QUIET")
             .env("USER", "anna");
         c
     }
@@ -433,6 +434,11 @@ fn the_former_forms_run_with_a_warning_until_their_release() {
     // the new form: silent
     let o = e.cfgs(&["set", "key", "--key", "demo.engine.account", "--value", "carl", "--dry-run", "true"]);
     assert!(o.status.success() && err(&o).is_empty(), "{}", err(&o));
+    // AN INTERNAL CALL (the caller sets AO_FORMER_QUIET on the child): the old form runs, no warning
+    let o = e.command(&["set", "kv", "demo.engine.account", "erin", "--dry-run"]).env("AO_FORMER_QUIET", "1").output().unwrap();
+    assert!(o.status.success() && err(&o).is_empty(), "{}", err(&o));
+    let o = e.command(&["set", "kv", "demo.engine.account", "erin"]).env("AO_FORMER_QUIET", "1").env("AO_FORMER_AS_OF", "1.1.69").output().unwrap();
+    assert!(o.status.code() == Some(2) && err(&o).contains("refused since v1.1.69"), "the refusal stays loud: {}", err(&o));
     // FROM THE RELEASE THE TABLE NAMES: refused, the message names the new form; nothing runs
     let at = |args: &[&str]| e.command(args).env("AO_FORMER_AS_OF", "1.1.69").output().unwrap();
     let o = at(&["set", "kv", "demo.engine.account", "dora"]);
