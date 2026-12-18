@@ -2,21 +2,22 @@
 # get key.sh — standalone shell form of ../../../specs/run/wf/atomic/get.key.yaml.
 # Show the value of one key-value in force and where it comes from
 # 1 step(s).
-# Required (export as environment variables): SETTING
+# Required (export as environment variables): KEY
 # Optional (--flag, or environment variable): --workflow, --workload,
-# --family, --node, --run-family, --json, --time-limit, --memory-limit
+# --family, --node, --run-family, --output, --time-limit, --memory-
+# limit
 # Generated from the wfen workflow by ao/gen-wf-scripts.py — edit the yaml.
 
 set -euo pipefail
 
-: "${SETTING:?required — set the SETTING environment variable}"
+: "${KEY:?required — set the KEY environment variable}"
 
 WORKFLOW="${WORKFLOW:-wfen}"
 WORKLOAD="${WORKLOAD:-wlen}"
 FAMILY="${FAMILY:-}"
 NODE="${NODE:-}"
 RUN_FAMILY="${RUN_FAMILY:-}"
-JSON="${JSON:-false}"
+OUTPUT="${OUTPUT:-text}"
 TIME_LIMIT="${TIME_LIMIT:-}"
 MEMORY_LIMIT="${MEMORY_LIMIT:-}"
 
@@ -27,7 +28,7 @@ while [ $# -gt 0 ]; do
     --family) FAMILY="$2"; shift 2 ;;
     --node) NODE="$2"; shift 2 ;;
     --run-family) RUN_FAMILY="$2"; shift 2 ;;
-    --json) JSON="$2"; shift 2 ;;
+    --output) OUTPUT="$2"; shift 2 ;;
     --time-limit) TIME_LIMIT="$2"; shift 2 ;;
     --memory-limit) MEMORY_LIMIT="$2"; shift 2 ;;
     -h | --help) grep "^# " "$0" | sed "s/^# //"; exit 0 ;;
@@ -38,6 +39,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: key"
-${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs get key ${SETTING} --family "${FAMILY}" --node "${NODE}" --for "${RUN_FAMILY}" --json "${JSON}"
+${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs get key --key "${KEY}" --family "${FAMILY}" --node "${NODE}" --for "${RUN_FAMILY}" --output "${OUTPUT}"
 
 log "get key complete."

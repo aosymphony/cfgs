@@ -1,0 +1,16 @@
+# specs/run/cli/former.yaml — the former forms of this family's commands (accepted with a warning until `until`, then refused).
+family: cfgs
+until: v1.1.69
+commands:          # a renamed command: old words -> new words (without "aoex cfgs")
+  - {old: "set kv", new: "set key"}
+  - {old: "list kvs", new: "list keys"}
+flags:             # a renamed flag. commands: the NEW command paths it applies to
+  - {old: --json, new: "--output json", until: ""}   # until: "" = stays accepted (the --json alias)
+positionals:       # words that were positional objects: in their old order, the flags they are now. command = the NEW command path
+  - {command: "set key", flags: [--key, --value]}
+  - {command: "get key", flags: [--family, --key], align: end}   # get key [<family>] <key>: one word is the key
+  - {command: "reset key", flags: [--key]}
+  - {command: "force key", flags: [--key]}                       # the word was a key or a group's id: --key takes both for this release
+  - {command: "list keys", flags: [--catalogue-family]}
+  - {command: "list changes", flags: [--key]}                    # the word was a key or a group's id
+by-hand:

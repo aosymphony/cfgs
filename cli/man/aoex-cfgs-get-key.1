@@ -4,15 +4,18 @@
 .SH NAME
 aoex\-cfgs\-get\-key \- Show the value of one key\-value in force and where it comes from
 .SH SYNOPSIS
-\fBaoex\-cfgs\-get\-key\fR [\fB\-\-family\fR] [\fB\-\-node\fR] [\fB\-\-for\fR] [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fI[FAMILY] KEY\fR> 
+\fBaoex\-cfgs\-get\-key\fR <\fB\-\-key\fR> [\fB\-\-family\fR] [\fB\-\-node\fR] [\fB\-\-for\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
 .SH DESCRIPTION
 Show the value of one key\-value in force and where it comes from.
 .PP
-One key\-value\*(Aqs value in force for a family, where it comes from and every layer behind it: `get key <key>` (the global one) or `get key <family> <key>`.
+One key\-value\*(Aqs value in force for a family, where it comes from and every layer behind it: `get key \-\-key <key>` (the global one) or `get key \-\-key <key> \-\-family <family>`.
 .SH OPTIONS
 .TP
+\fB\-\-key\fR \fI<KEY>\fR
+The key (`fgui.tables.max\-length`)
+.TP
 \fB\-\-family\fR \fI<FAMILY>\fR
-The family (as the first argument). Empty = the family the first argument names, else the global value (family ao)
+The family whose value in force is shown. Empty = the global value (family ao)
 .TP
 \fB\-\-node\fR \fI<NODE>\fR
 A per\-node value of the estate\*(Aqs records (a key\-value whose help says it may differ per node): the value in force on that node (its override, else the estate\-wide value). Empty = the estate\-wide value
@@ -23,11 +26,18 @@ The family whose command is running (default: AO_RUN_FAMILY)
 May also be specified with the \fBAO_RUN_FAMILY\fR environment variable. 
 .RE
 .TP
-\fB\-\-json\fR
-JSON instead of text
+\fB\-\-output\fR \fI<OUTPUT>\fR [default: text]
+The form of the answer: text or json
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+text
+.IP \(bu 2
+json
+.RE
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
-.TP
-<\fI[FAMILY] KEY\fR>
-`<key>`, or `<family> <key>`

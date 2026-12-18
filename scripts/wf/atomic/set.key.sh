@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# set kv.sh — standalone shell form of ../../../specs/run/wf/atomic/set.kv.yaml.
-# Change one key-value where it lives
+# set key.sh — standalone shell form of ../../../specs/run/wf/atomic/set.key.yaml.
+# Change the value of one key where it lives
 # 1 step(s).
 # Required (export as environment variables): KEY, VALUE
 # Optional (--flag, or environment variable): --workflow, --workload,
@@ -36,7 +36,7 @@ done
 
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
-log "Step 1/1: kv"
-${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs set kv "${KEY}" "${VALUE}" --family "${FAMILY}" --node "${NODE}" --dry-run "${DRY_RUN}"
+log "Step 1/1: key"
+${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs set key --key "${KEY}" --value "${VALUE}" --family "${FAMILY}" --node "${NODE}" --dry-run "${DRY_RUN}"
 
-log "set kv complete."
+log "set key complete."

@@ -3,7 +3,7 @@
 #
 # `aoex cfgs set policy` / `get policy`: a PARAMETER POLICY is a named set of
 # a command's parameter values, stored in versions under $AO_DATA/cfgs/policies.
-# Here a policy `storage-view` of `list kvs` (only the storage group, as one
+# Here a policy `storage-view` of `list keys` (only the storage group, as one
 # family sees it), shown with `get policy`, used with `--policy`; a second set
 # writes version 2. Every command also has its default policy, named like it.
 
@@ -12,10 +12,10 @@ kind: atomic
 group: govern
 card: set policy
 description: |-
-  A parameter policy of list kvs set, shown, used with --policy and set again as version 2; the commands' default policies shown.
+  A parameter policy of list keys set, shown, used with --policy and set again as version 2; the commands' default policies shown.
 runner: shell
 variables:
-  COMMAND: 'list kvs'      # --command: the command whose parameters the policy holds
+  COMMAND: 'list keys'      # --command: the command whose parameters the policy holds
   NAME: 'storage-view'     # --name: the policy's name
   SETTINGS_GROUP: 'storage'  # --group: the parameter the policy stores
   WORK: ''                 # the run's scratch (bound by the sandbox)
@@ -47,9 +47,9 @@ tasks:
   depends_on: [get-it]
   # the policy supplies --group; nothing else is given
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs list kvs --policy "${NAME}" > "${WORK}/use.txt" && aoex util show file --file "${WORK}/use.txt"; aoex util check text --file "${WORK}/use.txt" --contains 'STORAGE'; aoex util check text --file "${WORK}/use.txt" --contains 'ENGINES' --count 0
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs list keys --policy "${NAME}" > "${WORK}/use.txt" && aoex util show file --file "${WORK}/use.txt"; aoex util check text --file "${WORK}/use.txt" --contains 'STORAGE'; aoex util check text --file "${WORK}/use.txt" --contains 'ENGINES' --count 0
 - name: version-two-and-the-defaults
   depends_on: [use-it]
   command: >-
     set -e; aoex cfgs set policy --command "${COMMAND}" --name "${NAME}" --group "${SETTINGS_GROUP}" --family ctnr > "${WORK}/v2.txt" && aoex util show file --file "${WORK}/v2.txt"; aoex util check text --file "${WORK}/v2.txt" --contains 'version 2';
-    ls "${AO_DATA}/cfgs/policies/list.kvs/versions"; aoex cfgs get policy --name default --json | head -c 600; echo
+    ls "${AO_DATA}/cfgs/policies/list.keys/versions"; aoex cfgs get policy --name default --output json | head -c 600; echo

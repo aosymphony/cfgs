@@ -36,12 +36,12 @@ tasks:
 - name: the-check-names-it
   depends_on: [a-node-with-a-bare-size]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs migrate units --check > "${WORK}/check.txt" 2>&1 || rc=$?;
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs migrate units --check true > "${WORK}/check.txt" 2>&1 || rc=$?;
     aoex util show file --file "${WORK}/check.txt"; aoex util check value --value "$rc" --eq 1; aoex util check text --file "${WORK}/check.txt" --contains '16G → 16GiB'
 - name: the-dry-run-writes-nothing
   depends_on: [the-check-names-it]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units --dry-run > "${WORK}/dry.txt" && aoex util show file --file "${WORK}/dry.txt";
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units --dry-run true > "${WORK}/dry.txt" && aoex util show file --file "${WORK}/dry.txt";
     aoex util check text --file "${WORK}/dry.txt" --matches '^DRY RUN'; grep -qx 'AO_BNCH_BENCH_CEPHFS_SIZE=16G' "${AO_HOME}/config/bnch/bench.env"
 - name: the-conversion
   depends_on: [the-dry-run-writes-nothing]
@@ -52,5 +52,5 @@ tasks:
 - name: the-check-then-passes
   depends_on: [the-conversion]
   command: >-
-    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units --check > "${WORK}/check2.txt" && aoex util show file --file "${WORK}/check2.txt";
+    set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs migrate units --check true > "${WORK}/check2.txt" && aoex util show file --file "${WORK}/check2.txt";
     aoex util check text --file "${WORK}/check2.txt" --contains 'every size value of this node carries its unit'

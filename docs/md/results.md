@@ -11,9 +11,9 @@ topic: results
 
 | Command | Result | Where |
 |---|---|---|
-| `help`, `list kvs`, `get key` | **the explanation, the list, the value** with its source — printed (`--json` for `list kvs` and `get key`) | stdout |
-| `set kv`, `reset key` | **the changed value** in its store | the key-value's store ([`configuration.md`](configuration.md) §3) |
-| `force key` | **the force** (or, with `--clear`, its removal) | family ao's layer, `$AO_DATA/ao/cfgs/layer.json` |
+| `help`, `list keys`, `get key` | **the explanation, the list, the value** with its source — printed (`--output json` for `list keys` and `get key`) | stdout |
+| `set key`, `reset key` | **the changed value** in its store | the key-value's store ([`configuration.md`](configuration.md) §3) |
+| `force key` | **the force** (or, with `--clear true`, its removal) | family ao's layer, `$AO_DATA/ao/cfgs/layer.json` |
 | `set policy` | **the policy's next version** | `$AO_DATA/cfgs/policies/` |
 
 - A changed value is not a recorded output: the store holds it; `aoex cfgs get key` shows it with its source.

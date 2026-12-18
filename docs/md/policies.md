@@ -9,13 +9,13 @@ topic: policies
 
 ## Parameter policies
 
-- The commands a policy may be set for, by their path: `list kvs`, `list changes`, `get key`, `set kv`, `reset key`, `force key`.
-- `list kvs`' `--scope` is never stored in a policy: it clashes with the policy's own scope.
+- The commands a policy may be set for, by their path: `list keys`, `list changes`, `get key`, `set key`, `reset key`, `force key`.
+- `list keys`' `--scope` is never stored in a policy: it clashes with the policy's own scope.
 
 ```sh
 # list pkmg's configuration, storage group, as JSON — under a name
-aoex cfgs set policy --command "list kvs" --name pkmg-storage --family pkmg --group storage --json true
-aoex cfgs list kvs --policy pkmg-storage
+aoex cfgs set policy --command "list keys" --name pkmg-storage --family pkmg --group storage --output json
+aoex cfgs list keys --policy pkmg-storage
 
 aoex cfgs get policy --name pkmg-storage     # one, as yaml
 ```

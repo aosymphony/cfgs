@@ -27,4 +27,4 @@ topic: providers
 ## Where providers are configured
 
 - A family's providers are declared and controlled by that family (`specs/provision/providers.yaml`, `aoex <family> prvd …`).
-- Their key-values, where a family has made them changeable, are key-values like any other and are changed with `aoex cfgs set kv`.
+- Their key-values, where a family has made them changeable, are key-values like any other and are changed with `aoex cfgs set key`.

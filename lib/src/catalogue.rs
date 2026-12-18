@@ -147,7 +147,7 @@ pub struct Setting {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aliases: Vec<String>,
     /// store estate-records: the value may differ per NODE of the estate
-    /// (`set kv … --node N` writes that node's override beside the
+    /// (`set key … --node N` writes that node's override beside the
     /// estate-wide value).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub nodes: bool,

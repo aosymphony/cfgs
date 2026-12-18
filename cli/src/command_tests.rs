@@ -46,44 +46,43 @@ impl Estate {
     }
 }
 
-// tests: set kv, get key
+// tests: set key, get key
 #[test]
 fn set_writes_a_setting_where_it_lives_and_get_reads_it_back() {
     let e = Estate::new();
-    e.run(&["set", "kv", "demo.engine.account", "anna"]).unwrap();
+    e.run(&["set", "key", "--key", "demo.engine.account", "--value", "anna"]).unwrap();
     assert!(e.file("config/ao.env").contains("AO_DEMO_ACCOUNT=anna"), "{}", e.file("config/ao.env"));
-    e.run(&["set", "kv", "demo.engine.mode", "enterprise"]).unwrap();
+    e.run(&["set", "key", "--key", "demo.engine.mode", "--value", "enterprise"]).unwrap();
     assert!(e.file("config/demo.env").contains("AO_DEMO_MODE=enterprise"));
     // a value outside the catalogue's values is refused, nothing written
-    assert!(e.run(&["set", "kv", "demo.engine.mode", "turbo"]).is_err());
+    assert!(e.run(&["set", "key", "--key", "demo.engine.mode", "--value", "turbo"]).is_err());
     assert!(!e.file("config/demo.env").contains("turbo"));
     // a dry run checks and writes nothing
-    e.run(&["set", "kv", "demo.engine.account", "bob", "--dry-run"]).unwrap();
+    e.run(&["set", "key", "--key", "demo.engine.account", "--value", "bob", "--dry-run", "true"]).unwrap();
     assert!(e.file("config/ao.env").contains("AO_DEMO_ACCOUNT=anna"));
     // layered: global, then a family's override wins for that family only
-    e.run(&["set", "kv", "demo.storage.archiver", "tar"]).unwrap();
-    e.run(&["set", "kv", "demo.storage.archiver", "zip", "--family", "ctnr"]).unwrap();
+    e.run(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar"]).unwrap();
+    e.run(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "ctnr"]).unwrap();
     let s = e.setting("demo.storage.archiver");
     assert_eq!(cfgs_lib::layers::layer_value(e.data(), "ctnr", &s), Some(Value::String("zip".into())));
     assert_eq!(cfgs_lib::layers::layer_value(e.data(), "pkmg", &s), None, "pkmg inherits");
-    for a in [&["get", "key", "demo.engine.account"][..], &["get", "key", "ctnr", "demo.storage.archiver", "--json"], &["get", "key", "demo.storage.archiver", "--family", "pkmg"]] {
+    for a in [&["get", "key", "--key", "demo.engine.account"][..], &["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver", "--output", "json"], &["get", "key", "--key", "demo.storage.archiver", "--family", "pkmg"]] {
         e.run(a).unwrap();
     }
-    assert!(e.run(&["get", "key", "demo.nope"]).is_err(), "an unknown key is refused");
-    assert!(e.run(&["get", "key", "ctnr", "demo.storage.archiver", "--family", "pkmg"]).is_err(), "the family named twice");
+    assert!(e.run(&["get", "key", "--key", "demo.nope"]).is_err(), "an unknown key is refused");
 }
 
 // tests: reset key, list changes
 #[test]
 fn reset_returns_to_the_inherited_value_and_the_audit_lists_every_change() {
     let e = Estate::new();
-    e.run(&["set", "kv", "demo.engine.account", "anna"]).unwrap();
-    e.run(&["set", "kv", "demo.storage.archiver", "tar"]).unwrap();
-    e.run(&["set", "kv", "demo.storage.archiver", "zip", "--family", "ctnr"]).unwrap();
-    e.run(&["reset", "key", "demo.storage.archiver", "--family", "ctnr"]).unwrap();
+    e.run(&["set", "key", "--key", "demo.engine.account", "--value", "anna"]).unwrap();
+    e.run(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar"]).unwrap();
+    e.run(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "ctnr"]).unwrap();
+    e.run(&["reset", "key", "--key", "demo.storage.archiver", "--family", "ctnr"]).unwrap();
     let s = e.setting("demo.storage.archiver");
     assert_eq!(cfgs_lib::layers::layer_value(e.data(), "ctnr", &s), None, "the override is gone");
-    e.run(&["reset", "key", "demo.engine.account"]).unwrap();
+    e.run(&["reset", "key", "--key", "demo.engine.account"]).unwrap();
     assert!(!e.file("config/ao.env").contains("AO_DEMO_ACCOUNT"));
     let rows = cfgs_lib::audit::read(e.data(), None, None);
     let got: Vec<(&str, &str, &str)> = rows.iter().map(|c| (c.action.as_str(), c.key.as_str(), c.layer.as_str())).collect();
@@ -92,7 +91,7 @@ fn reset_returns_to_the_inherited_value_and_the_audit_lists_every_change() {
         [("set", "demo.engine.account", "host"), ("set", "demo.storage.archiver", "global"), ("set", "demo.storage.archiver", "family"), ("reset", "demo.storage.archiver", "family"), ("reset", "demo.engine.account", "host")]
     );
     assert!(cfgs_lib::audit::verify(e.data()).is_ok(), "the chain holds");
-    for a in [&["list", "changes"][..], &["list", "changes", "--json"], &["list", "changes", "demo.storage.archiver"], &["list", "changes", "--since", "2099-01-01"]] {
+    for a in [&["list", "changes"][..], &["list", "changes", "--output", "json"], &["list", "changes", "--key", "demo.storage.archiver"], &["list", "changes", "--since", "2099-01-01"]] {
         e.run(a).unwrap();
     }
     assert_eq!(cfgs_lib::audit::read(e.data(), Some("demo.storage.archiver"), None).len(), 3);
@@ -104,16 +103,16 @@ fn reset_returns_to_the_inherited_value_and_the_audit_lists_every_change() {
     assert!(e.run(&["list", "changes"]).unwrap_err().contains("the chain is broken"));
 }
 
-// tests: list kvs
+// tests: list keys
 #[test]
 fn list_shows_the_catalogue_by_family_group_and_scope() {
     let e = Estate::new();
     for a in [
-        &["list", "kvs"][..],
-        &["list", "kvs", "--json"],
-        &["list", "kvs", "demo", "--group", "storage"],
-        &["list", "kvs", "--scope", "estate"],
-        &["list", "kvs", "--family", "ctnr"],
+        &["list", "keys"][..],
+        &["list", "keys", "--output", "json"],
+        &["list", "keys", "--catalogue-family", "demo", "--group", "storage"],
+        &["list", "keys", "--scope", "estate"],
+        &["list", "keys", "--family", "ctnr"],
     ] {
         e.run(a).unwrap_or_else(|m| panic!("{a:?}: {m}"));
     }
@@ -130,15 +129,15 @@ fn migrate_units_lists_checks_and_converts_with_the_audit() {
     std::fs::write(e.env.ao_home.join("config/vvft/vvft.env"), "AO_VVFT_CLASS_LAB_CAPS=cpus=8,memory=32G\n").unwrap();
     std::fs::create_dir_all(e.data().join("wfen/workflows")).unwrap();
     std::fs::write(e.data().join("wfen/workflows/w.yaml"), "variables:\n  MEMORY_LIMIT: 4GB\n").unwrap();
-    assert!(e.run(&["migrate", "units", "--check"]).unwrap_err().contains("2 size value(s)"));
-    e.run(&["migrate", "units", "--dry-run"]).unwrap();
+    assert!(e.run(&["migrate", "units", "--check", "true"]).unwrap_err().contains("2 size value(s)"));
+    e.run(&["migrate", "units", "--dry-run", "true"]).unwrap();
     assert!(e.file("config/vvft/vvft.env").contains("memory=32G\n"), "a dry run writes nothing");
     e.run(&["migrate", "units"]).unwrap();
     assert_eq!(e.file("config/vvft/vvft.env"), "AO_VVFT_CLASS_LAB_CAPS=cpus=8,memory=32GiB\n");
     assert_eq!(std::fs::read_to_string(e.data().join("wfen/workflows/w.yaml")).unwrap(), "variables:\n  MEMORY_LIMIT: 4GiB\n", "4GB was read as binary");
     let rows = cfgs_lib::audit::read(e.data(), None, None);
     assert_eq!(rows.iter().filter(|r| r.action == "migrate-units").count(), 2);
-    e.run(&["migrate", "units", "--check"]).unwrap();
+    e.run(&["migrate", "units", "--check", "true"]).unwrap();
 }
 
 // tests: migrate envs
@@ -158,17 +157,17 @@ fn migrate_envs_renames_former_variables_and_set_reads_both() {
     std::fs::write(e.env.ao_home.join("config/ren.env"), "# ren\nexport REN_LISTEN='0.0.0.0:9' # all\n").unwrap();
     // the former name is read while it lasts
     assert_eq!(stores::setting_env_value(&e.env.ao_home, &s), Some(("0.0.0.0:9".into(), "REN_LISTEN".into())));
-    assert!(e.run(&["migrate", "envs", "--check"]).unwrap_err().contains("1 former variable(s)"));
-    e.run(&["migrate", "envs", "--dry-run"]).unwrap();
+    assert!(e.run(&["migrate", "envs", "--check", "true"]).unwrap_err().contains("1 former variable(s)"));
+    e.run(&["migrate", "envs", "--dry-run", "true"]).unwrap();
     assert!(e.file("config/ren.env").contains("REN_LISTEN"), "a dry run writes nothing");
     e.run(&["migrate", "envs"]).unwrap();
     assert_eq!(e.file("config/ren.env"), "# ren\nexport AO_REN_ENGINE_LISTEN='0.0.0.0:9' # all\n");
     let rows = cfgs_lib::audit::read(e.data(), None, None);
     assert_eq!(rows.iter().filter(|r| r.action == "migrate-envs").count(), 1);
-    e.run(&["migrate", "envs", "--check"]).unwrap();
+    e.run(&["migrate", "envs", "--check", "true"]).unwrap();
     // set writes the derived name and takes a former line out
     std::fs::write(e.env.ao_home.join("config/ren.env"), "REN_LISTEN=old\n").unwrap();
-    e.run(&["set", "kv", "ren.engine.listen", "10.0.0.1:2"]).unwrap();
+    e.run(&["set", "key", "--key", "ren.engine.listen", "--value", "10.0.0.1:2"]).unwrap();
     assert_eq!(e.file("config/ren.env"), "AO_REN_ENGINE_LISTEN=10.0.0.1:2\n");
     // help names the variable, the former one and the parameter
     let text = setting_text(&s, None);
@@ -191,18 +190,18 @@ fn a_retired_former_variable_is_refused_and_migrate_envs_renames_it() {
     std::fs::write(e.env.ao_home.join("config/ren.env"), "REN_LISTEN=0.0.0.0:9\n").unwrap();
     // no reader takes it; get refuses, naming the variable and the release
     assert_eq!(stores::setting_env_value(&e.env.ao_home, &s), None);
-    let err = e.run(&["get", "key", "ren.engine.listen"]).unwrap_err();
+    let err = e.run(&["get", "key", "--key", "ren.engine.listen"]).unwrap_err();
     assert!(err.contains("REN_LISTEN, an old name refused since v1.1.37 — the setting is AO_REN_ENGINE_LISTEN now; `aoex cfgs migrate envs` renames it"), "{err}");
-    let err = e.run(&["migrate", "envs", "--check"]).unwrap_err();
+    let err = e.run(&["migrate", "envs", "--check", "true"]).unwrap_err();
     assert!(err.contains("1 former variable(s)") && err.contains("1 of them refused already"), "{err}");
     // the conversion is still automatic
     e.run(&["migrate", "envs"]).unwrap();
     assert_eq!(e.file("config/ren.env"), "AO_REN_ENGINE_LISTEN=0.0.0.0:9\n");
-    e.run(&["migrate", "envs", "--check"]).unwrap();
-    e.run(&["get", "key", "ren.engine.listen"]).unwrap();
+    e.run(&["migrate", "envs", "--check", "true"]).unwrap();
+    e.run(&["get", "key", "--key", "ren.engine.listen"]).unwrap();
     // set takes a retired line out too
     std::fs::write(e.env.ao_home.join("config/ren.env"), "REN_LISTEN=old\n").unwrap();
-    e.run(&["set", "kv", "ren.engine.listen", "10.0.0.1:2"]).unwrap();
+    e.run(&["set", "key", "--key", "ren.engine.listen", "--value", "10.0.0.1:2"]).unwrap();
     assert_eq!(e.file("config/ren.env"), "AO_REN_ENGINE_LISTEN=10.0.0.1:2\n");
     let text = setting_text(&s, None);
     assert!(text.contains("(the former name REN_LISTEN is refused since v1.1.37 — aoex cfgs migrate envs renames it)"), "{text}");

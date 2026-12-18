@@ -223,7 +223,7 @@ impl EnvLayers<'_> {
             stores::env_text(v).map_err(|e| format!("{}: {e}", s.key))?;
             // a reset below a force only removes a value that does not count
             if self.forced(s) {
-                return Err(format!("{}: forced by global (family ao) — only the host's value counts; lifting it needs `configure` on ao (`aoex cfgs force key … --clear`)", s.key));
+                return Err(format!("{}: forced by global (family ao) — only the host's value counts; lifting it needs `configure` on ao (`aoex cfgs force key --key … --clear true`)", s.key));
             }
         }
         let p = at.path(self.ao_data)?;

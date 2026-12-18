@@ -78,14 +78,30 @@ commands:
     commands:
       key:
         about: |-
-          FORCE a global value over every family and account — one
-          key-value or a whole group; `--clear` lifts it. Needs
-          `configure` on ao
+          FORCE a global value over every family and account — one key
+          or a whole group; `--clear true` lifts it. Needs `configure` on
+          ao
         parameters:
+          key:
+            help: |-
+              The key (or name --group). Empty = --group names the
+              keys (one of the two is given)
+            type: string
+            value: KEY
+            required_when:
+            - group:
+              - ''
+          group:
+            help: |-
+              Every key of this group
+            type: string
+            value: SETTINGS_GROUP
           clear:
             help: |-
-              Lift the force
+              true = lift the force
+            type: enum
             value: CLEAR
+            default: 'false'
             possible_values:
             - 'true'
             - 'false'
@@ -100,12 +116,6 @@ commands:
             possible_values:
             - 'true'
             - 'false'
-        positionals:
-        - name: item
-          help: |-
-            A key-value's key or a group's id
-          type: string
-          required: true
   get:
     about: 'Show: key — one key''s value in force and where it comes from'
     compiled: true
@@ -117,14 +127,19 @@ commands:
           from.
 
           One key-value's value in force for a family, where it comes from
-          and every layer behind it: `get key <key>` (the global one) or
-          `get key <family> <key>`.
+          and every layer behind it: `get key --key <key>` (the global
+          one) or `get key --key <key> --family <family>`.
         parameters:
+          key:
+            help: |-
+              The key (`fgui.tables.max-length`)
+            type: string
+            value: KEY
+            required: true
           family:
             help: |-
-              The family (as the first argument). Empty = the family
-              the first argument names, else the global value (family
-              ao)
+              The family whose value in force is shown. Empty = the
+              global value (family ao)
             type: string
             value: FAMILY
           node:
@@ -142,20 +157,15 @@ commands:
             type: string
             value: RUN_FAMILY
             env: AO_RUN_FAMILY
-          json:
+          output:
             help: |-
-              JSON instead of text
-            value: JSON
+              The form of the answer: text or json
+            type: enum
+            value: OUTPUT
+            default: text
             possible_values:
-            - 'true'
-            - 'false'
-        positionals:
-        - name: setting
-          help: |-
-            `<key>`, or `<family> <key>`
-          type: string
-          required: true
-          repeatable: true
+            - text
+            - json
       policy:
         about: Show the stored policies, or one of them by name
         about_long: |-
@@ -180,11 +190,21 @@ commands:
               the command
             type: string
             value: COMMAND
+          output:
+            help: |-
+              The form of the answer: text, or json — one JSON
+              object (`{family, policies: […]}`)
+            type: enum
+            value: OUTPUT
+            default: text
+            possible_values:
+            - text
+            - json
           json:
             help: |-
-              Machine-readable: one JSON object (`{family, policies:
-              […]}`)
+              `--output json` in its former spelling (still taken)
             value: JSON
+            hidden: true
             possible_values:
             - 'true'
             - 'false'
@@ -208,7 +228,7 @@ commands:
       type: string
   list:
     about: |-
-      List: kvs — every key with its value in force, by group;
+      List: keys — every key with its value in force, by group;
       changes — who changed which
     compiled: true
     commands:
@@ -220,43 +240,57 @@ commands:
           The changes of the key-values: who set, reset or forced which,
           where, when, and from what to what.
 
-          The audit of every change made through cfgs (`set kv`, `reset
+          The audit of every change made through cfgs (`set key`, `reset
           key`, `force key`): `$AO_DATA/state/cfgs/audit.jsonl`, one
-          hash-chained line per change. With a key (or a group), its
+          hash-chained line per change. With `--key` (or `--group`), its
           changes only; `--since` a date or a time (RFC 3339,
           `2026-11-01`). The chain is checked: a removed or edited line is
           reported (exit 1).
         parameters:
+          key:
+            help: |-
+              Only the changes of this key. Empty = every change (or
+              --group's)
+            type: string
+            value: KEY
+          group:
+            help: |-
+              Only the changes of this group. Empty = every change (or
+              --key's)
+            type: string
+            value: SETTINGS_GROUP
           since:
             help: |-
               From this date or time on (RFC 3339 prefix,
               `2026-11-01`)
             type: string
             value: SINCE
-          json:
+          output:
             help: |-
-              As JSON
-            value: JSON
+              The form of the answer: text or json
+            type: enum
+            value: OUTPUT
+            default: text
             possible_values:
-            - 'true'
-            - 'false'
-        positionals:
-        - name: key
-          help: |-
-            A key or a group's id; empty: every change
-          type: string
-      kvs:
+            - text
+            - json
+      keys:
         about: |-
-          List the key-values by group with their values in force and
-          where each comes from
+          List the keys by group with their values in force and where each
+          comes from
         about_long: |-
-          List the key-values by group with their values in force and
-          where each comes from.
+          List the keys by group with their values in force and where each
+          comes from.
 
-          The key-values by group, with their values in force and where
-          each comes from (global · <product> · own · forced ·
-          account).
+          The keys by group, with their values in force and where each
+          comes from (global · <product> · own · forced · account).
         parameters:
+          catalogue-family:
+            help: |-
+              Only the keys of this family's catalogue. Empty = every
+              installed family's
+            type: string
+            value: CATALOGUE_FAMILY
           family:
             help: |-
               The Configuration of this family: every value as it
@@ -282,18 +316,15 @@ commands:
             type: string
             value: RUN_FAMILY
             env: AO_RUN_FAMILY
-          json:
+          output:
             help: |-
-              JSON instead of text
-            value: JSON
+              The form of the answer: text or json
+            type: enum
+            value: OUTPUT
+            default: text
             possible_values:
-            - 'true'
-            - 'false'
-        positionals:
-        - name: catalogue
-          help: |-
-            Only the key-values of this family's catalogue
-          type: string
+            - text
+            - json
   migrate:
     about: |-
       Migrate: units — the node's size values to an explicit unit;
@@ -431,6 +462,15 @@ commands:
           <SETTINGS_GROUP>` resets every key-value of the group at that
           layer
         parameters:
+          key:
+            help: |-
+              The key (or name --group). Empty = --group names the
+              keys (one of the two is given)
+            type: string
+            value: KEY
+            required_when:
+            - group:
+              - ''
           group:
             help: |-
               Every key-value of this group
@@ -463,23 +503,14 @@ commands:
             possible_values:
             - 'true'
             - 'false'
-        positionals:
-        - name: key
-          help: |-
-            The key-value (or name --group). Empty = --group names
-            the key-values (one of the two is given)
-          type: string
-          required_when:
-          - group:
-            - ''
   set:
-    about: 'Change: kv — one key-value where it lives'
+    about: 'Change: key — the value of one key where it lives'
     compiled: true
     commands:
-      kv:
-        about: Change one key-value where it lives
+      key:
+        about: Change the value of one key where it lives
         about_long: |-
-          Change one key-value where it lives.
+          Change the value of one key where it lives.
 
           A layered key-value: without --family your account's own value
           (a per-account key-value) or the GLOBAL value (family ao); with
@@ -490,6 +521,19 @@ commands:
           with --family F it is F's own value, handed to F's commands. A
           GUI daemon's switch goes to its daemon.
         parameters:
+          key:
+            help: |-
+              The key (`fgui.tables.max-length`)
+            type: string
+            value: KEY
+            required: true
+          value:
+            help: |-
+              Its new value (`aoex cfgs help <key>` names what is
+              allowed)
+            type: string
+            value: VALUE
+            required: true
           family:
             help: |-
               The family whose value is written (its override; ao =
@@ -517,13 +561,6 @@ commands:
             possible_values:
             - 'true'
             - 'false'
-        positionals:
-        - name: key
-          type: string
-          required: true
-        - name: value
-          type: string
-          required: true
       policy:
         about: Set a parameter policy as its next version
         about_long: |-
@@ -544,9 +581,9 @@ commands:
             required: true
             possible_values:
             - list changes
-            - list kvs
+            - list keys
             - get key
-            - set kv
+            - set key
             - reset key
             - force key
             - migrate units
@@ -584,39 +621,45 @@ commands:
         by_command:
           force key:
             about: |-
-              FORCE a global value over every family and account — one
-              key-value or a whole group; `--clear` lifts it. Needs
-              `configure` on ao
+              FORCE a global value over every family and account — one key
+              or a whole group; `--clear true` lifts it. Needs `configure` on
+              ao
             parameters:
+            - key
+            - group
             - clear
           get key:
             about: |-
               Show the value of one key-value in force and where it comes from
             parameters:
+            - key
             - family
             - node
             - for
-            - json
+            - output
           get policy:
             about: Show the stored policies, or one of them by name
             parameters:
-            - json
+            - output
           list changes:
             about: |-
               The changes of the key-values: who set, reset or forced which,
               where, when, and from what to what
             parameters:
+            - key
+            - group
             - since
-            - json
-          list kvs:
+            - output
+          list keys:
             about: |-
-              List the key-values by group with their values in force and
-              where each comes from
+              List the keys by group with their values in force and where each
+              comes from
             parameters:
+            - catalogue-family
             - family
             - group
             - for
-            - json
+            - output
           migrate envs:
             about: |-
               Rename the former variables this node's environment files still
@@ -636,12 +679,15 @@ commands:
               <SETTINGS_GROUP>` resets every key-value of the group at that
               layer
             parameters:
+            - key
             - group
             - family
             - node
-          set kv:
-            about: Change one key-value where it lives
+          set key:
+            about: Change the value of one key where it lives
             parameters:
+            - key
+            - value
             - family
             - node
           set policy:

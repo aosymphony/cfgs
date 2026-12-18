@@ -5,8 +5,8 @@
 //!
 //! The settings are the catalogues the installed families ship
 //! (`$AO_HOME/<family>/specs/configs/settings.yaml`, read by cfgs-lib).
-//! `help` explains them — with no daemon running; `list kvs` and `get key`
-//! show the values in force; `set kv` and `reset key` change one where it
+//! `help` explains them — with no daemon running; `list keys` and `get key`
+//! show the values in force; `set key` and `reset key` change one where it
 //! lives:
 //!
 //! - a family GUI daemon's store (an account's own preferences, a family's
@@ -62,7 +62,7 @@ enum Top {
         /// (`fgui.tables`) or a key-value (`fgui.tables.max-length`).
         topic: Option<String>,
     },
-    /// List: kvs — every key with its value in force, by group; changes — who changed which.
+    /// List: keys — every key with its value in force, by group; changes — who changed which.
     List {
         #[command(subcommand)]
         cmd: ListCmd,
@@ -72,7 +72,7 @@ enum Top {
         #[command(subcommand)]
         cmd: GetCmd,
     },
-    /// Change: kv — one key-value where it lives.
+    /// Change: key — the value of one key where it lives.
     Set {
         #[command(subcommand)]
         cmd: SetCmd,
@@ -112,30 +112,36 @@ enum ListCmd {
     /// The changes of the key-values: who set, reset or forced which, where,
     /// when, and from what to what.
     ///
-    /// The audit of every change made through cfgs (`set kv`, `reset key`,
+    /// The audit of every change made through cfgs (`set key`, `reset key`,
     /// `force key`): `$AO_DATA/state/cfgs/audit.jsonl`, one hash-chained line
-    /// per change. With a key (or a group), its changes only; `--since` a
+    /// per change. With `--key` (or `--group`), its changes only; `--since` a
     /// date or a time (RFC 3339, `2026-11-01`). The chain is checked: a
     /// removed or edited line is reported (exit 1).
     #[command(name = "changes")]
     Changes {
-        /// A key or a group's id; empty: every change.
+        /// Only the changes of this key. Empty = every change (or --group's).
+        #[arg(long, value_name = "KEY", conflicts_with = "group")]
         key: Option<String>,
+        /// Only the changes of this group. Empty = every change (or --key's).
+        #[arg(long, value_name = "SETTINGS_GROUP")]
+        group: Option<String>,
         /// From this date or time on (RFC 3339 prefix, `2026-11-01`).
         #[arg(long)]
         since: Option<String>,
-        /// As JSON.
-        #[arg(long)]
-        json: bool,
+        /// The form of the answer: text or json.
+        #[arg(long, value_name = "OUTPUT", value_parser = ["text", "json"], default_value = "text")]
+        output: String,
     },
-    /// List the key-values by group with their values in force and where each
+    /// List the keys by group with their values in force and where each
     /// comes from.
     ///
-    /// The key-values by group, with their values in force and where each
+    /// The keys by group, with their values in force and where each
     /// comes from (global · <product> · own · forced · account).
-    #[command(name = "kvs")]
-    Kvs {
-        /// Only the key-values of this family's catalogue.
+    #[command(name = "keys")]
+    Keys {
+        /// Only the keys of this family's catalogue. Empty = every
+        /// installed family's.
+        #[arg(long = "catalogue-family", value_name = "CATALOGUE_FAMILY")]
         catalogue: Option<String>,
         /// The Configuration of this family: every value as it holds for
         /// it (its own, inherited from global, or forced). Empty = the
@@ -152,9 +158,9 @@ enum ListCmd {
         /// defaults it gives the families it runs (default: AO_RUN_FAMILY).
         #[arg(long = "for", value_name = "RUN_FAMILY", env = "AO_RUN_FAMILY")]
         caller: Option<String>,
-        /// JSON instead of text.
-        #[arg(long)]
-        json: bool,
+        /// The form of the answer: text or json.
+        #[arg(long, value_name = "OUTPUT", value_parser = ["text", "json"], default_value = "text")]
+        output: String,
     },
 }
 
@@ -163,15 +169,15 @@ enum GetCmd {
     /// Show the value of one key-value in force and where it comes from.
     ///
     /// One key-value's value in force for a family, where it comes from and
-    /// every layer behind it: `get key <key>` (the global one) or
-    /// `get key <family> <key>`.
+    /// every layer behind it: `get key --key <key>` (the global one) or
+    /// `get key --key <key> --family <family>`.
     #[command(name = "key")]
     Key {
-        /// `<key>`, or `<family> <key>`.
-        #[arg(num_args = 1..=2, required = true, value_name = "[FAMILY] KEY")]
-        setting: Vec<String>,
-        /// The family (as the first argument). Empty = the family the
-        /// first argument names, else the global value (family ao).
+        /// The key (`fgui.tables.max-length`).
+        #[arg(long, value_name = "KEY")]
+        key: String,
+        /// The family whose value in force is shown. Empty = the global
+        /// value (family ao).
         #[arg(long)]
         family: Option<String>,
         /// A per-node value of the estate's records (a key-value whose help
@@ -183,15 +189,15 @@ enum GetCmd {
         /// The family whose command is running (default: AO_RUN_FAMILY).
         #[arg(long = "for", value_name = "RUN_FAMILY", env = "AO_RUN_FAMILY")]
         caller: Option<String>,
-        /// JSON instead of text.
-        #[arg(long)]
-        json: bool,
+        /// The form of the answer: text or json.
+        #[arg(long, value_name = "OUTPUT", value_parser = ["text", "json"], default_value = "text")]
+        output: String,
     },
 }
 
 #[derive(Subcommand)]
 enum SetCmd {
-    /// Change one key-value where it lives.
+    /// Change the value of one key where it lives.
     ///
     /// A layered key-value: without --family your account's own value (a
     /// per-account key-value) or the GLOBAL value (family ao); with --family
@@ -201,9 +207,13 @@ enum SetCmd {
     /// names the service that must restart; with --family F it is F's own
     /// value, handed to F's commands. A GUI daemon's switch goes to its
     /// daemon.
-    #[command(name = "kv")]
-    Kv {
+    #[command(name = "key")]
+    Key {
+        /// The key (`fgui.tables.max-length`).
+        #[arg(long, value_name = "KEY")]
         key: String,
+        /// Its new value (`aoex cfgs help <key>` names what is allowed).
+        #[arg(long, value_name = "VALUE", allow_hyphen_values = true)]
         value: String,
         /// The family whose value is written (its override; ao = global).
         /// Empty = your account's own value (a per-account key-value), else
@@ -231,9 +241,9 @@ enum ResetCmd {
     /// key-value of the group at that layer.
     #[command(name = "key")]
     Key {
-        /// The key-value (or name --group). Empty = --group names the
-        /// key-values (one of the two is given).
-        #[arg(required_unless_present = "group")]
+        /// The key (or name --group). Empty = --group names the
+        /// keys (one of the two is given).
+        #[arg(long, value_name = "KEY", required_unless_present = "group")]
         key: Option<String>,
         /// Every key-value of this group.
         #[arg(long, value_name = "SETTINGS_GROUP", conflicts_with = "key")]
@@ -335,14 +345,19 @@ enum MigrateCmd {
 
 #[derive(Subcommand)]
 enum ForceCmd {
-    /// FORCE a global value over every family and account — one key-value or
-    /// a whole group; `--clear` lifts it. Needs `configure` on ao.
+    /// FORCE a global value over every family and account — one key or
+    /// a whole group; `--clear true` lifts it. Needs `configure` on ao.
     #[command(name = "key")]
     Key {
-        /// A key-value's key or a group's id.
-        item: String,
-        /// Lift the force.
-        #[arg(long)]
+        /// The key (or name --group). Empty = --group names the keys (one
+        /// of the two is given).
+        #[arg(long, value_name = "KEY", required_unless_present = "group")]
+        key: Option<String>,
+        /// Every key of this group.
+        #[arg(long, value_name = "SETTINGS_GROUP", conflicts_with = "key")]
+        group: Option<String>,
+        /// true = lift the force.
+        #[arg(long, value_name = "CLEAR", action = clap::ArgAction::Set, default_value_t = false)]
         clear: bool,
         /// true = a DRY RUN: the value checked and the change it would make
         /// reported (where, old → new) — nothing written.
@@ -352,21 +367,24 @@ enum ForceCmd {
     },
 }
 
-/// THE RELEASED FORMS RENAMED (stage 2 of the command naming: verb first,
-/// every command names its object — what it takes: `key` for a command that
-/// takes a key only, `kv` for one that takes a key and a value, `kvs` for
-/// the list of keys with their values): `aoex cfgs get <key>` is `aoex cfgs
-/// get key <key>`, `set <key> <value>` is `set kv <key> <value>`, …
+/// THE RELEASED FORMS RENAMED (verb first, every command names its object,
+/// the key): `aoex cfgs get <key>` is `aoex cfgs get key --key <key>`,
+/// `set <key> <value>` is `set key --key <key> --value <value>`, …
 /// A released form is REFUSED with the new command (exit 2), never run —
 /// as a renamed family is by the `aoex` dispatcher. The verb followed by its
 /// object (in either number), by the router's `policy` (`get policy`, `set
 /// policy`) or by a help flag is no released form (a verb alone is one:
 /// `aoex cfgs list` was the whole list; `history` is `list changes`); the other order
 /// (`key get`) is the command (ao-clap `command_spec::syntax_order`).
-const RENAMED: &[(&str, &str)] = &[("list", "kvs"), ("get", "key"), ("set", "kv"), ("reset", "key"), ("force", "key")];
+/// The former object words `kv` and `kvs` (`set kv <key> <value>`, `list
+/// kvs`) are no released form of this kind: the family's former forms
+/// (`specs/run/cli/former.yaml`, ao-clap `command_spec::former`) read them
+/// as `set key` and `list keys`.
+const RENAMED: &[(&str, &str)] = &[("list", "keys"), ("get", "key"), ("set", "key"), ("reset", "key"), ("force", "key")];
 
-/// Every object word of a renamed verb (either number): a verb followed by
-/// one of them is the new form, or a wrong object the parser names.
+/// Every object word of a renamed verb (either number, and the former
+/// ones): a verb followed by one of them is the new form, a former form the
+/// shared layer rewrites, or a wrong object the parser names.
 const OBJECTS: &[&str] = &["key", "keys", "kv", "kvs", "change", "changes"];
 
 /// The released one-word commands renamed to other words: `history` is
@@ -385,8 +403,7 @@ fn released_form(argv: &[String]) -> Option<String> {
     }
     let verb = argv.get(off)?;
     if let Some((_, new)) = RENAMED_WORDS.iter().find(|(o, _)| o == verb) {
-        let call: Vec<&str> = std::iter::once(*new).chain(argv[off + 1..].iter().map(String::as_str)).collect();
-        return Some(format!("aoex cfgs {verb}: renamed to `{new}` — `aoex cfgs {}`", call.join(" ")));
+        return Some(format!("aoex cfgs {verb}: renamed to `{new}` — `aoex cfgs {new} --help`"));
     }
     let (_, object) = RENAMED.iter().find(|(v, _)| v == verb)?;
     match argv.get(off + 1).map(String::as_str) {
@@ -394,8 +411,7 @@ fn released_form(argv: &[String]) -> Option<String> {
         Some(n) if OBJECTS.contains(&n) => return None,
         _ => {}
     }
-    let new: Vec<&str> = std::iter::once(verb.as_str()).chain(std::iter::once(*object)).chain(argv[off + 1..].iter().map(String::as_str)).collect();
-    Some(format!("aoex cfgs {verb}: renamed to `{verb} {object}` — `aoex cfgs {}`", new.join(" ")))
+    Some(format!("aoex cfgs {verb}: renamed to `{verb} {object}` — `aoex cfgs {verb} {object} --help`"))
 }
 
 /// An empty `AO_CFGS_CATALOGUE_ROOT` (the setting's default, written into an
@@ -488,24 +504,19 @@ fn run_in(env: &Env, cli: Cli) -> Result<(), String> {
     let ctx = Ctx { env, cats: &cats, deps: &deps, dry: false };
     match cli.command {
         Top::Help { topic } => help(&ctx, topic.as_deref()),
-        Top::List { cmd: ListCmd::Kvs { catalogue, family, group, scope, caller, json } } => list(&ctx, catalogue.as_deref(), family.as_deref(), group.as_deref(), scope.as_deref(), caller.as_deref(), json),
-        Top::Get { cmd: GetCmd::Key { setting, family, node, caller, json } } => {
-            let (fam, key) = match (setting.as_slice(), family) {
-                ([f, k], None) => (Some(f.clone()), k.clone()),
-                ([_, _], Some(_)) => return Err("name the family once: `get key <family> <key>` or `get key <key> --family F`".into()),
-                ([k], f) => (f, k.clone()),
-                _ => unreachable!(),
-            };
+        Top::List { cmd: ListCmd::Keys { catalogue, family, group, scope, caller, output } } => list(&ctx, catalogue.as_deref(), family.as_deref(), group.as_deref(), scope.as_deref(), caller.as_deref(), output == "json"),
+        Top::Get { cmd: GetCmd::Key { key, family, node, caller, output } } => {
+            let json = output == "json";
             if let Some(n) = node.as_deref() {
                 return get_record(&ctx, &key, Some(n), json);
             }
-            get(&ctx, &key, fam.as_deref(), caller.as_deref(), json)
+            get(&ctx, &key, family.as_deref(), caller.as_deref(), json)
         }
-        Top::Set { cmd: SetCmd::Kv { key, value, family, node, dry_run } } => change_at(&Ctx { dry: dry_run, ..ctx }, &key, Some(Value::String(value)), family.as_deref(), node.as_deref()),
+        Top::Set { cmd: SetCmd::Key { key, value, family, node, dry_run } } => change_at(&Ctx { dry: dry_run, ..ctx }, &key, Some(Value::String(value)), family.as_deref(), node.as_deref()),
         Top::Reset { cmd: ResetCmd::Key { key: Some(key), family, node, dry_run, .. } } => change_at(&Ctx { dry: dry_run, ..ctx }, &key, None, family.as_deref(), node.as_deref()),
         Top::Reset { cmd: ResetCmd::Key { key: None, group, family, dry_run, .. } } => reset_group(&Ctx { dry: dry_run, ..ctx }, group.as_deref().unwrap_or_default(), family.as_deref()),
-        Top::Force { cmd: ForceCmd::Key { item, clear, dry_run } } => force(&Ctx { dry: dry_run, ..ctx }, &item, !clear),
-        Top::List { cmd: ListCmd::Changes { key, since, json } } => history(&ctx, key.as_deref(), since.as_deref(), json),
+        Top::Force { cmd: ForceCmd::Key { key, group, clear, dry_run } } => force(&Ctx { dry: dry_run, ..ctx }, key.as_deref().or(group.as_deref()).unwrap_or_default(), !clear),
+        Top::List { cmd: ListCmd::Changes { key, group, since, output } } => history(&ctx, key.as_deref().or(group.as_deref()), since.as_deref(), output == "json"),
         Top::Migrate { cmd: MigrateCmd::Units { dry_run, check, installer } } => migrate_units(&Ctx { dry: dry_run, ..ctx }, check, installer),
         Top::Migrate { cmd: MigrateCmd::Envs { dry_run, check, installer } } => migrate_envs(&Ctx { dry: dry_run, ..ctx }, check, installer),
         Top::GenMan { .. } | Top::GenSpecsCli { .. } => unreachable!(),
@@ -933,7 +944,7 @@ fn values(env: &Env, d: &Daemons, s: &Setting, only: Option<&str>) -> Result<Vec
     if records_store(&s.store) {
         // a record key is one key-value per record: its own rows say it
         let cur = match s.placeholder() {
-            Some((_, n)) => Current { value: s.default.clone(), source: format!("per {n} — `aoex cfgs get key {}` with the {n} named", s.key) },
+            Some((_, n)) => Current { value: s.default.clone(), source: format!("per {n} — `aoex cfgs get key --key {}` with the {n} named", s.key) },
             None => record_value(env, s, &s.key, None).unwrap_or(Current { value: s.default.clone(), source: "default".into() }),
         };
         return Ok(vec![(None, cur)]);
@@ -1725,13 +1736,13 @@ aoex cfgs — every family's key-values, explained and changed on the command li
 by the same rules as in the GUI's Configuration window.
 
   aoex cfgs help [<family>|<group>|<family>.<group>|<key>]   this text, or one part
-  aoex cfgs list kvs [<catalogue>] [--family F] [--group G] [--scope S] [--for P] [--json]
-  aoex cfgs get key [<family>] <key> [--for P] [--json]
-  aoex cfgs set kv <key> <value> [--family F]
-  aoex cfgs reset key <key> [--family F]  |  aoex cfgs reset key --group G [--family F]
-  aoex cfgs force key <key|group> [--clear]
-  aoex cfgs list changes [<key|group>] [--since DATE] [--json]
-  Each also in the other order: aoex cfgs key get <key>, aoex cfgs kv set …
+  aoex cfgs list keys [--catalogue-family F] [--family F] [--group G] [--scope S] [--for P] [--output json]
+  aoex cfgs get key --key K [--family F] [--for P] [--output json]
+  aoex cfgs set key --key K --value V [--family F]
+  aoex cfgs reset key --key K [--family F]  |  aoex cfgs reset key --group G [--family F]
+  aoex cfgs force key --key K | --group G [--clear true]
+  aoex cfgs list changes [--key K | --group G] [--since DATE] [--output json]
+  Each also in the other order: aoex cfgs key get --key K, aoex cfgs key set …
 
 A key-value is named <family>.<part>.<name> and belongs to one GROUP. Each
 installed family ships its catalogue ($AO_HOME/<family>/specs/configs/
@@ -1744,10 +1755,10 @@ GLOBAL AND FAMILY CONFIGURATION (a layered key-value — scope family or account
     global    family ao's value — every family inherits it
     <P>       the family whose command is running (AO_RUN_FAMILY, --for P),
               when it runs the family: the default it gives its substrates
-    own       the family's own value (set kv --family F)
-    account   your own value, for a per-account key-value (set kv without
+    own       the family's own value (set key --family F)
+    account   your own value, for a per-account key-value (set key without
               --family)
-  A FORCED global value (force key <key|group>, configure on ao) holds
+  A FORCED global value (force key --key K | --group G, configure on ao) holds
   over every layer; a set below it is refused. reset key removes the value
   of one layer: the next weaker one holds again (reset to inherited).
 
@@ -1757,7 +1768,7 @@ SCOPES
   instance  one family GUI daemon's running switch
   estate    one value for every GUI of the estate
   host      a line of an environment file of the installation: the global
-            value. A family may have its own (set kv --family F), which
+            value. A family may have its own (set key --family F), which
             `aoex` hands to its commands; help <key> says which key-values
             have one value for the host
 
@@ -1945,7 +1956,7 @@ fn setting_text(s: &Setting, cur: Option<(String, String)>) -> String {
         o.push_str("  examples\n");
         for e in &s.examples {
             let v = if e.value.is_empty() { "\"\"".to_string() } else if e.value.contains(' ') { format!("'{}'", e.value) } else { e.value.clone() };
-            o.push_str(&format!("    aoex cfgs set kv {} {v}\n", s.key));
+            o.push_str(&format!("    aoex cfgs set key --key {} --value {v}\n", s.key));
             if !e.gives.is_empty() {
                 o.push_str(&fill(&format!("→ {}", e.gives), 6));
             }
