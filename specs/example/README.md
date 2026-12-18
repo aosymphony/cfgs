@@ -19,21 +19,21 @@ aoex sdlc run example --family cfgs --name force-key
 | Example | Command | What it shows |
 |---|---|---|
 | `help` | `help` | the whole text, one family, one group, one key in full; an unknown topic refused |
-| `list-kvs` | `list kvs` | every key-value by group with its layer; one catalogue, one group, one scope, one family's view, the JSON |
+| `list-keys` | `list keys` | every key-value by group with its layer; one catalogue, one group, one scope, one family's view, the JSON |
 | `get-key` | `get key` | one key-value's value in force: the default, a global value, one family's own value, the JSON; an unknown key refused |
 | `list-changes` | `list changes` | the audit of every change: all, one key since a date, the JSON with the chain verdict; a removed line breaks the chain (exit 1) |
-| `migrate-units` | `migrate units` | a node's size value written without its unit: named by `--check` (exit 1), listed by `--dry-run`, converted and audited, the check then passes |
+| `migrate-units` | `migrate units` | a node's size value written without its unit: named by `--check true` (exit 1), listed by `--dry-run true`, converted and audited, the check then passes |
 
 ## Changing the key-values — group `execute`
 
 | Example | Command | What it shows |
 |---|---|---|
-| `set-kv` | `set kv` | a dry run; an estate key-value into `ao.env` and its own environment file, the service to restart named; a layered one globally and per family; a wrong value refused |
+| `set-key` | `set key` | a dry run; an estate key-value into `ao.env` and its own environment file, the service to restart named; a layered one globally and per family; a wrong value refused |
 | `reset-key` | `reset key` | reset to inherited: family → global → default, an estate key-value out of `ao.env`, a whole group |
-| `force-key` | `force key` | a forced global value overrules a family's override, a set below it refused, `--clear` lifts it; a group; an estate key-value refused |
+| `force-key` | `force key` | a forced global value overrules a family's override, a set below it refused, `--clear true` lifts it; a group; an estate key-value refused |
 
 ## Policies — group `govern`
 
 | Example | Command | What it shows |
 |---|---|---|
-| `set-policy-get-policy` | `set policy`, `get policy` | a parameter policy of `list kvs` set, shown, used with `--policy`, set again as version 2; the default policies |
+| `set-policy-get-policy` | `set policy`, `get policy` | a parameter policy of `list keys` set, shown, used with `--policy`, set again as version 2; the default policies |

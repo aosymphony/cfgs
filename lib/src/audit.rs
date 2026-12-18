@@ -3,7 +3,7 @@
 //! to what. One JSON line per change in `$AO_DATA/state/cfgs/audit.jsonl`
 //! (0600), each carrying the SHA-256 of the line before it (`prev`) — a
 //! removed or edited line breaks the chain ([`verify`]). Written by every
-//! writer of a setting that uses this library (`aoex cfgs set kv | reset key |
+//! writer of a setting that uses this library (`aoex cfgs set key | reset key |
 //! force key`); read by `aoex cfgs list changes`. The file is the fleet's
 //! hash-chained journal (`fndn_prim::journal`, `Chain::CFGS`): an append
 //! takes the file's exclusive lock and reads only its tail, so concurrent

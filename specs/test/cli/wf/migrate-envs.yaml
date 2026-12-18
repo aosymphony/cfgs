@@ -43,18 +43,18 @@ tasks:
   depends_on: [a-node-with-former-variables]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT;
-    aoex cfgs get key demo.http.listen > "${WORK}/get.txt" 2>&1;
+    aoex cfgs get key --key demo.http.listen > "${WORK}/get.txt" 2>&1;
     grep -q '0.0.0.0:9' "${WORK}/get.txt";
     aoex cfgs help demo.http.listen > "${WORK}/help.txt" 2>&1;
     grep -q 'AO_DEMO_HTTP_LISTEN=… in \$AO_HOME/config/demo.env (the former name DEMO_LISTEN is read until v1.2.0)' "${WORK}/help.txt";
-    rc=0; aoex cfgs get key demo.http.timeout > "${WORK}/refused.txt" 2>&1 || rc=$?;
+    rc=0; aoex cfgs get key --key demo.http.timeout > "${WORK}/refused.txt" 2>&1 || rc=$?;
     test "$rc" != 0;
     grep -q 'holds DEMO_TIMEOUT, an old name refused since v1.1.37 — the setting is AO_DEMO_HTTP_TIMEOUT now; `aoex cfgs migrate envs` renames it' "${WORK}/refused.txt"
 - name: the-check-names-them-and-fails
   depends_on: [get-reads-the-former-name]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT;
-    rc=0; aoex cfgs migrate envs --check > "${WORK}/check.txt" 2>&1 || rc=$?;
+    rc=0; aoex cfgs migrate envs --check true > "${WORK}/check.txt" 2>&1 || rc=$?;
     test "$rc" = 1;
     grep -q 'demo.env:2  demo.http.listen  DEMO_LISTEN → AO_DEMO_HTTP_LISTEN' "${WORK}/check.txt";
     grep -q 'demo.http.max-body  DEMO_MAX_BODY — dropped, AO_DEMO_HTTP_MAX_BODY is there and wins' "${WORK}/check.txt";
@@ -64,7 +64,7 @@ tasks:
   depends_on: [the-check-names-them-and-fails]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT;
-    aoex cfgs migrate envs --dry-run > "${WORK}/dry.txt" 2>&1;
+    aoex cfgs migrate envs --dry-run true > "${WORK}/dry.txt" 2>&1;
     grep -q '^DRY RUN' "${WORK}/dry.txt";
     grep -q "^export DEMO_LISTEN='0.0.0.0:9' # all$" "${AO_HOME}/config/demo.env";
     test ! -e "${AO_DATA}/state/cfgs/audit.jsonl"
@@ -82,9 +82,9 @@ tasks:
   depends_on: [the-migration-renames-and-audits]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT;
-    aoex cfgs migrate envs --check > "${WORK}/check2.txt" 2>&1;
+    aoex cfgs migrate envs --check true > "${WORK}/check2.txt" 2>&1;
     grep -q 'nothing to rename' "${WORK}/check2.txt";
-    aoex cfgs get key demo.http.listen > "${WORK}/get2.txt" 2>&1;
+    aoex cfgs get key --key demo.http.listen > "${WORK}/get2.txt" 2>&1;
     grep -q '0.0.0.0:9' "${WORK}/get2.txt";
-    aoex cfgs get key demo.http.timeout > "${WORK}/get3.txt" 2>&1;
+    aoex cfgs get key --key demo.http.timeout > "${WORK}/get3.txt" 2>&1;
     grep -q '45' "${WORK}/get3.txt"

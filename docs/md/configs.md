@@ -11,7 +11,7 @@ topic: configs
 
 | File | What it holds |
 |---|---|
-| `specs/configs/groups.yaml` | the fleet's 13 key-value groups, in the order of the Configuration window, `list kvs` and `help`: engines · runs · resources · storage · connections · security · ai · documents · integration · appearance · tables · messages · gates; embedded in cfgs-lib |
+| `specs/configs/groups.yaml` | the fleet's 13 key-value groups, in the order of the Configuration window, `list keys` and `help`: engines · runs · resources · storage · connections · security · ai · documents · integration · appearance · tables · messages · gates; embedded in cfgs-lib |
 | `specs/msgs/messages.yaml` | the CFGS message catalogue (`CFGS<NNNN><severity>`): the shared policy command (8001–8004) and the dry run (8120–8122) |
 | `specs/deploy/host/repo.conf` | `FAMILY=cfgs`, `BINS="aoex-cfgs"`, `INSTALL_STEPS="bin man docs"`, `CLASS=substrate` |
 

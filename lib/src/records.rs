@@ -10,7 +10,7 @@
 //!
 //! A RECORD KEY names one field of one record: `moni.rules.<rule>.
 //! interval-secs` is the key-value `interval-secs` of every rule; `aoex cfgs
-//! set kv moni.rules.host.interval-secs 30` writes
+//! set key --key moni.rules.host.interval-secs --value 30` writes
 //!
 //! ```yaml
 //! rules:
@@ -174,7 +174,7 @@ pub fn set(file: &Path, path: &[String], v: Option<&Value>, head: &str) -> Resul
 /// The head a records file is written with.
 pub fn head(s: &Setting) -> String {
     format!(
-        "# THE ESTATE'S RECORDS of family {0} — written by cfgs (aoex cfgs set kv {0}.… [--node N],\n# the Configuration window); one source for every node. Do not edit by hand.\n",
+        "# THE ESTATE'S RECORDS of family {0} — written by cfgs (aoex cfgs set key --key {0}.… [--node N],\n# the Configuration window); one source for every node. Do not edit by hand.\n",
         s.family()
     )
 }

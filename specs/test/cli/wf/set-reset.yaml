@@ -40,36 +40,36 @@ tasks:
   depends_on: [a-scratch-estate]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT;
-    aoex cfgs set kv demo.engine.account anna > "${WORK}/set.txt";
+    aoex cfgs set key --key demo.engine.account --value anna > "${WORK}/set.txt";
     grep -q 'restart ao-demo.service' "${WORK}/set.txt";
     grep -qx 'AO_DEMO_ACCOUNT=anna' "${AO_HOME}/config/ao.env";
-    aoex cfgs get key demo.engine.account | grep -q 'demo.engine.account = anna';
-    aoex cfgs set kv demo.engine.mode enterprise > /dev/null;
+    aoex cfgs get key --key demo.engine.account | grep -q 'demo.engine.account = anna';
+    aoex cfgs set key --key demo.engine.mode --value enterprise > /dev/null;
     grep -qx 'AO_DEMO_MODE=enterprise' "${AO_HOME}/config/demo.env"
 - name: a-wrong-value-is-refused
   depends_on: [an-estate-setting-into-its-environment-file]
   command: >-
-    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs set kv demo.engine.mode turbo 2> "${WORK}/turbo.err" || rc=$?;
+    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs set key --key demo.engine.mode --value turbo 2> "${WORK}/turbo.err" || rc=$?;
     test "$rc" -ne 0 && grep -q 'is not one of its values' "${WORK}/turbo.err"
     && grep -qx 'AO_DEMO_MODE=enterprise' "${AO_HOME}/config/demo.env"
 - name: global-and-a-family-override
   depends_on: [a-wrong-value-is-refused]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT;
-    aoex cfgs set kv demo.storage.archiver tar | grep -q 'global (family ao)';
-    aoex cfgs get key ctnr demo.storage.archiver | grep -q '= tar   \[global\]';
-    aoex cfgs set kv demo.storage.archiver zip --family ctnr > /dev/null;
-    aoex cfgs get key ctnr demo.storage.archiver | grep -q '= zip';
-    aoex cfgs get key pkmg demo.storage.archiver | grep -q '= tar   \[global\]'
+    aoex cfgs set key --key demo.storage.archiver --value tar | grep -q 'global (family ao)';
+    aoex cfgs get key --family ctnr --key demo.storage.archiver | grep -q '= tar   \[global\]';
+    aoex cfgs set key --key demo.storage.archiver --value zip --family ctnr > /dev/null;
+    aoex cfgs get key --family ctnr --key demo.storage.archiver | grep -q '= zip';
+    aoex cfgs get key --family pkmg --key demo.storage.archiver | grep -q '= tar   \[global\]'
 - name: reset-to-inherited
   depends_on: [global-and-a-family-override]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT;
-    aoex cfgs reset key demo.storage.archiver --family ctnr > /dev/null;
-    aoex cfgs get key ctnr demo.storage.archiver | grep -q '= tar   \[global\]';
-    aoex cfgs reset key demo.engine.account > /dev/null;
+    aoex cfgs reset key --key demo.storage.archiver --family ctnr > /dev/null;
+    aoex cfgs get key --family ctnr --key demo.storage.archiver | grep -q '= tar   \[global\]';
+    aoex cfgs reset key --key demo.engine.account > /dev/null;
     ! grep -q 'AO_DEMO_ACCOUNT' "${AO_HOME}/config/ao.env" || exit 1;
-    aoex cfgs get key demo.engine.account | grep -q '\[default\]'
+    aoex cfgs get key --key demo.engine.account | grep -q '\[default\]'
 - name: list-changes-is-the-audit-of-all-that
   # every set and reset above, in order, with who, where and from what to
   # what; one key's changes alone; nothing since a day to come; and an edited
@@ -77,7 +77,7 @@ tasks:
   depends_on: [reset-to-inherited]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT;
-    aoex cfgs list changes --json > "${WORK}/changes.json";
+    aoex cfgs list changes --output json > "${WORK}/changes.json";
     python3 -c 'import json,sys; v=json.load(open(sys.argv[1])); c=v["changes"];
     assert v["chain"]=="ok", v["chain"];
     assert [(x["action"], x["key"], x["layer"], x.get("family"), x["old"], x["new"]) for x in c] == [
@@ -88,12 +88,12 @@ tasks:
     aoex cfgs list changes > "${WORK}/changes.txt";
     test "$(wc -l < "${WORK}/changes.txt")" -eq 6;
     grep -Eq ' reset +demo.storage.archiver +family ctnr +zip → null$' "${WORK}/changes.txt";
-    aoex cfgs list changes demo.storage.archiver > "${WORK}/archiver.txt";
+    aoex cfgs list changes --key demo.storage.archiver > "${WORK}/archiver.txt";
     test "$(wc -l < "${WORK}/archiver.txt")" -eq 3; ! grep -q 'demo.engine' "${WORK}/archiver.txt" || exit 1;
     aoex cfgs list changes --since 2099-01-01 | grep -qx 'no change recorded';
-    aoex cfgs list changes demo.nope | grep -q 'no change recorded of demo.nope';
+    aoex cfgs list changes --key demo.nope | grep -q 'no change recorded of demo.nope';
     sed -i '1s/anna/eve/' "${AO_DATA}/state/cfgs/audit.jsonl";
-    aoex cfgs list changes --json > "${WORK}/broken.json" 2> /dev/null || true;
+    aoex cfgs list changes --output json > "${WORK}/broken.json" 2> /dev/null || true;
     python3 -c 'import json,sys; v=json.load(open(sys.argv[1])); assert "the chain is broken" in v["chain"] and v["chain"].startswith("line 2"), v["chain"]' "${WORK}/broken.json";
     aoex cfgs list changes > /dev/null 2> "${WORK}/broken.err" || true;
     grep -q 'line 2: the chain is broken' "${WORK}/broken.err"

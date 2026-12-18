@@ -80,18 +80,18 @@ settings:
 | `store` | where the value lives — §3 |
 | `field` | the name inside the store, where it differs from the key's last part |
 | `env`, `file` | the variable (`ao-env`, `env-file`) and the file (`env-file`, relative to `$AO_HOME`); the variable is derived from the key when `env` is left out — `<family>.<group>.<key>` → `AO_<FAMILY>_<GROUP>_<KEY>` (upper case, `.` and `-` → `_`; the family `ao` is the prefix itself: `ao.ceph.fs.name` → `AO_CEPH_FS_NAME`); a written `env` is the derived name, a fleet variable the parameter registry declares (`AO_WL`, `AO_WF`), or a name the registry still lists as pending (op/ao `specs/params/envs.yaml`, check-params E13) |
-| `env_legacy` | a renamed variable's former name and the release from which it is refused (`{name: REN_LISTEN, until: v1.2.0}`): until then every reader takes the variable first, the former name after; `set kv` and `reset key` write the variable and take a former line out; `aoex cfgs migrate envs` renames what a node still holds |
-| `env_retired` | the former name once its release has come (`{name: CTPL_LISTEN, until: v1.1.37}`, the `env_legacy` moved here): no reader takes it; `get key` refuses a key-value whose file still holds it, naming the variable; `set kv` and `reset key` take its line out; `aoex cfgs migrate envs` renames it, and the install runs that and stops an activation while one remains |
+| `env_legacy` | a renamed variable's former name and the release from which it is refused (`{name: REN_LISTEN, until: v1.2.0}`): until then every reader takes the variable first, the former name after; `set key` and `reset key` write the variable and take a former line out; `aoex cfgs migrate envs` renames what a node still holds |
+| `env_retired` | the former name once its release has come (`{name: CTPL_LISTEN, until: v1.1.37}`, the `env_legacy` moved here): no reader takes it; `get key` refuses a key-value whose file still holds it, naming the variable; `set key` and `reset key` take its line out; `aoex cfgs migrate envs` renames it, and the install runs that and stops an activation while one remains |
 | `parameter` | the registry id of the parameter this key-value is the default of (`workload`, `bench-cephfs-size`): a command not given `--<id>` (or the card variable `<ID>`) takes the key-value; `help` names the parameter (check-params E15: the parameter exists and reads this variable) |
 | `type` | `enum` (with `values`), `int` (with `min`, `max`), `number` (any finite number, with `min`, `max`), `bool`, `string` (not empty), `text` (a text, or empty), `colour` (`#rrggbb`), `path`, `count` (a number or `all`), `map` (name → true/false), `url` (http(s), or empty = off) |
 | `default` | the value when nothing is stored — itself checked against the type |
 | `help`, `examples` | the help text and example values with what they give |
 | `gui` | for a user key-value: where the GUI keeps its browser copy |
 | `applies` | when a change counts: `now`, `next-command`, `restart:<unit>` (any number); none is `now` |
-| `nodes` | store `estate-records` only: the value may differ per node of the estate (`set kv … --node N` writes that node's override beside the estate-wide value) |
+| `nodes` | store `estate-records` only: the value may differ per node of the estate (`set key … --node N` writes that node's override beside the estate-wide value) |
 | `host_only` | an environment key-value with one value for the host: no family and no account layer (§7.2.1) |
 | `accounts` | an environment key-value an account may have its own value of, over the family's (§7.2.1) |
-| `aliases` | the former keys of a renamed key-value, accepted by `get key`, `set kv`, `reset key`, `force key` and `help` for one release (a note names the new key); the stored value does not move |
+| `aliases` | the former keys of a renamed key-value, accepted by `get key`, `set key`, `reset key`, `force key` and `help` for one release (a note names the new key); the stored value does not move |
 
 The check (cfgs-lib `check`, run on every catalogue `aoex cfgs` reads) refuses:
 
@@ -133,7 +133,7 @@ A catalogue that fails is named and left out; the others stand.
 A family keeps records every node reads from ONE file — the moni rule set's rules (`moni.rules.<rule>.<field>`, ao-moni docs/md/monitoring-rules.md):
 
 - the estate store: `AO_ESTATE_STORE` (`none` = none), else the store the node was written into (`$AO_DATA/invt/estate-store`), else `$AO_DATA/cephfs/estate` where it is there — the estate inventory's rule; without one `$AO_HOME/config/<file>`;
-- a RECORD KEY has one placeholder: `moni.rules.<rule>.interval-secs` is the key-value `interval-secs` of every rule — `aoex cfgs set kv moni.rules.host.interval-secs 30` writes `rules: {host: {interval-secs: 30}}`;
+- a RECORD KEY has one placeholder: `moni.rules.<rule>.interval-secs` is the key-value `interval-secs` of every rule — `aoex cfgs set key --key moni.rules.host.interval-secs --value 30` writes `rules: {host: {interval-secs: 30}}`;
 - `--node N` (a key-value with `nodes: true`) writes that node's override beside it: `rules: {host: {nodes: {N: {interval-secs: 30}}}}`;
 - a plain key of the store is a top-level field (`moni.ruleset.evaluator` → `evaluator:`);
 - a reset removes the field, and the record and map it leaves empty — the family's own value holds again;
@@ -163,19 +163,19 @@ A family keeps records every node reads from ONE file — the moni rule set's ru
 is there; without it — no installation — the write is refused.
 
 **A value in the process environment wins** over `config/<family>.env`;
-the dispatcher loads ao.env's `AO_*` lines into it. `set kv` says so when the
+the dispatcher loads ao.env's `AO_*` lines into it. `set key` says so when the
 shell already carries the variable.
 
 ## 4. The command
 
 ```
 aoex cfgs help [<family>|<group>|<family>.<group>|<key>]
-aoex cfgs list kvs [<catalogue>] [--family F] [--group G] [--scope user|instance|estate] [--for P] [--json]
-aoex cfgs get key [<family>] <key> [--node N] [--for P] [--json]
-aoex cfgs set kv <key> <value> [--family F | --node N]
-aoex cfgs reset key <key> [--family F | --node N]
+aoex cfgs list keys [--catalogue-family F] [--family F] [--group G] [--scope user|instance|estate] [--for P] [--output json]
+aoex cfgs get key --key <key> [--family F] [--node N] [--for P] [--output json]
+aoex cfgs set key --key <key> --value <value> [--family F | --node N]
+aoex cfgs reset key --key <key> [--family F | --node N]
 aoex cfgs reset key --group G [--family F]
-aoex cfgs force key <key|group> [--clear]
+aoex cfgs force key --key <key> | --group <group> [--clear true]
 ```
 
 - **`help`** — with no topic: the command, the layers, the scopes, who may
@@ -186,19 +186,19 @@ aoex cfgs force key <key|group> [--clear]
   stored, the permission, when it counts, the examples as commands, and the
   current value. `help` reads only the catalogues and the values; it needs no
   running daemon and writes nothing.
-- **`list kvs`** — the key-values BY GROUP, in the groups' order, with the value in
+- **`list keys`** — the key-values BY GROUP, in the groups' order, with the value in
   force, the scope tag and the source: without `--family` the global
   configuration (family ao: every key-value), with `--family F` F's (its own
   catalogue's key-values, every layered one, its GUI daemon's switches). A
   family that runs F and holds a value is named as a candidate (`; in a run
   of prot=zip`); `--for P` (default `AO_RUN_FAMILY`) resolves as in P's run.
-- **`get key`** — one key-value for one family (`get key <family> <key>`, without a
+- **`get key`** — one key-value for one family (`get key --key <key> --family <family>`, without a
   family the global one): `ctnr: <key> = <value>   [<source>]`, then every
   layer — `global` (FORCED when it is), the running family, `own`, `account`,
   the candidates — and what **reset to inherited** gives. A key-value that is
   not layered says `one value, not inherited` and its source (`host`, the
   daemon's, `default`).
-- **`set kv`**, **`reset key`** — the value is checked against the catalogue first;
+- **`set key`**, **`reset key`** — the value is checked against the catalogue first;
   a refusal names the key-value and what it may be. A **layered** key-value is
   written at a layer: `--family F` F's own value (`--family ao` the global
   one); without `--family` your account's value (a per-account key-value) or
@@ -209,10 +209,10 @@ aoex cfgs force key <key|group> [--clear]
   (§3): a GUI daemon's switch through the daemon (`--family F` names it), an
   environment key-value in its file (the global value; `--family F` writes F's own, §7.2.1),
   naming when the change counts and the service to restart.
-- **`--node N`** — a key-value of the estate's records (§3.1) that may differ per node: `set kv` and `reset key` write and remove that node's override; `get key` shows the value in force on that node (its override, else the estate's).
+- **`--node N`** — a key-value of the estate's records (§3.1) that may differ per node: `set key` and `reset key` write and remove that node's override; `get key` shows the value in force on that node (its override, else the estate's).
 - **`force key`** — force the global value of a layered key-value, or of every
   layered key-value of a group, over every family and every account;
-  `--clear` lifts it.
+  `--clear true` lifts it.
 
 **cfgs never restarts anything.** For a running service the command names the
 unit (`restart ao-wfen.service`); the operator restarts it.
@@ -232,20 +232,20 @@ Where the catalogues come from:
 
 ```
 # user — your own GUI preference, every browser and every family's GUI
-aoex cfgs set kv fgui.tables.max-length 30
-aoex cfgs reset key fgui.tables.max-length
+aoex cfgs set key --key fgui.tables.max-length --value 30
+aoex cfgs reset key --key fgui.tables.max-length
 
 # instance — one family's GUI for every user; without --family every family's
-aoex cfgs set kv fgui.general.colour-mode slate
-aoex cfgs set kv fgui.general.colour-mode forest --family pkmg
-aoex cfgs get key fgui.general.colour-mode
+aoex cfgs set key --key fgui.general.colour-mode --value slate
+aoex cfgs set key --key fgui.general.colour-mode --value forest --family pkmg
+aoex cfgs get key --key fgui.general.colour-mode
 
 # estate — a line of an environment file; the service is named, not restarted
-aoex cfgs set kv wfen.engine.service-account bs29
+aoex cfgs set key --key wfen.engine.service-account --value bs29
 #   wfen.engine.service-account = bs29   (AO_WFEN_ENGINE_SERVICE_ACCOUNT in /appl/ao/config/ao.env)
 #     takes effect from the next command started; after a restart of ao-wfen.service
 #     a running service reads it at its start — restart ao-wfen.service (cfgs never restarts a service)
-aoex cfgs list kvs wfen --scope estate
+aoex cfgs list keys --catalogue-family wfen --scope estate
 ```
 
 ## 5. Who may change what
@@ -267,10 +267,10 @@ key-value belongs to the OS user.
 
 ## 5.1 The audit of every change
 
-- Every change made through cfgs — `set kv`, `reset key`, `reset key --group`, `force key`, `force key --clear` — is one line of `$AO_DATA/state/cfgs/audit.jsonl` (0600).
+- Every change made through cfgs — `set key`, `reset key`, `reset key --group`, `force key`, `force key --clear true` — is one line of `$AO_DATA/state/cfgs/audit.jsonl` (0600).
 - A line holds the time, the account (the session's, else the OS user), the action, the key (or group), the layer (`global`, `family`, `account`, `host` for an environment file, `daemon` for a GUI daemon's store, `estate` or `node` for the estate's records — the node in the family field), the family and the values before and after.
 - Each line carries the SHA-256 of the line before it: a removed or edited line breaks the chain.
-- `aoex cfgs list changes [<key>] [--since DATE] [--json]` shows the changes and checks the chain; a broken chain is reported with exit 1.
+- `aoex cfgs list changes [--key K | --group G] [--since DATE] [--output json]` shows the changes and checks the chain; a broken chain is reported with exit 1.
 
 ## 6. Adding a family's key-values
 
@@ -313,7 +313,7 @@ item. The config items are grouped.
 
 ONE vocabulary for the fleet, owned here: `specs/configs/groups.yaml`, embedded
 in cfgs-lib (`groups`). Every key-value names exactly one; the order is the order
-of the Configuration window's windows, of `list kvs` and of `help`:
+of the Configuration window's windows, of `list keys` and of `help`:
 
 | group | holds |
 |---|---|
@@ -358,7 +358,7 @@ is allowed: it removes a value that does not count while the force holds.
 **A substrate run by two products** takes the value of the one whose command is
 running: ctnr in a pkmg run takes pkmg's value, in a prot run prot's. **Outside
 a run** the families that could be the caller and hold a value are shown as
-**candidates** and none is used — `get key ctnr <key>` prints `candidates  prot =
+**candidates** and none is used — `get key --key <key> --family ctnr` prints `candidates  prot =
 zip (in a run of that family; outside a run none is used)`. The caller layer is
 any family whose closure holds the target, whatever its class (pkmg is
 `CLASS=substrate` in its repo.conf and still gives ctnr its value in a pkmg
@@ -389,8 +389,8 @@ An environment key-value (store `ao-env`, `env-file`) has the same layers, in th
 | 4 | **own** | the target family's `$AO_DATA/<family>/cfgs/env.json` |
 | 5 | **account** — only for a key-value with `accounts: true` | `$AO_DATA/ao/cfgs/env-accounts/<account>.json` (0600) |
 
-- `aoex cfgs set kv <key> <value> --family F` writes F's own value; without `--family`, or with `--family ao`, the host's line is written.
-- `aoex cfgs force key <key|group>` makes the host's value hold over every family and account.
+- `aoex cfgs set key --key <key> --value <value> --family F` writes F's own value; without `--family`, or with `--family ao`, the host's line is written.
+- `aoex cfgs force key --key <key> | --group <group>` makes the host's value hold over every family and account.
 - Where no family and no account holds a value, the value is the host's line, else the default; the source is then `host` or `default`.
 - A family's own value needs `configure` on `ao`, as the host's line does: these key-values name programs, directories and addresses.
 
@@ -413,10 +413,10 @@ One value for the host, never layered and never forced:
 
 **Family ao's GUI shows the GLOBAL configuration** — every key-value of every
 installed catalogue (the host's, the estate's, the accounts' and the values
-every family inherits); `aoex cfgs list kvs` without `--family` is the same view.
+every family inherits); `aoex cfgs list keys` without `--family` is the same view.
 **Every other family's GUI shows that family's configuration** — its own
 catalogue's key-values, every layered key-value and its daemon's switches, each
-value with its source; `aoex cfgs list kvs --family F` is the same view. The GUI and
+value with its source; `aoex cfgs list keys --family F` is the same view. The GUI and
 the command line resolve with the same code (cfgs-lib `layers`), so they cannot
 disagree.
 
@@ -428,7 +428,7 @@ here, by `view_item` (cfgs-lib `layers`):
 | common | in a family: every layered key-value of another family's catalogue; in ao: every layered key-value |
 | family | in a family: its own catalogue and what is not layered; in ao: what is not layered — one value for the host, the estate or ao itself |
 
-- A change under *common* in family F is F's own value, as `aoex cfgs set kv <key> <value> --family F`; its reset is `aoex cfgs reset key <key> --family F`.
+- A change under *common* in family F is F's own value, as `aoex cfgs set key --key <key> --value <value> --family F`; its reset is `aoex cfgs reset key --key <key> --family F`.
 - `keep_own` names, for a global value, the families with a value of their own: a change of the global value does not reach them; none is named while the value is forced.
 - An environment key-value (stores `ao-env`, `env-file`) has one value for the host: it stands under *family*.
 
