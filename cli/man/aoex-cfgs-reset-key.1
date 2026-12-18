@@ -4,10 +4,13 @@
 .SH NAME
 aoex\-cfgs\-reset\-key \- Reset to inherited: the value stored at that layer is removed (an estate key\-value: back to its default). `\-\-group <SETTINGS_GROUP>` resets every key\-value of the group at that layer
 .SH SYNOPSIS
-\fBaoex\-cfgs\-reset\-key\fR [\fB\-\-group\fR] [\fB\-\-family\fR] [\fB\-\-node\fR] [\fB\-\-dry\-run\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIKEY\fR] 
+\fBaoex\-cfgs\-reset\-key\fR [\fB\-\-key\fR] [\fB\-\-group\fR] [\fB\-\-family\fR] [\fB\-\-node\fR] [\fB\-\-dry\-run\fR] [\fB\-h\fR|\fB\-\-help\fR] 
 .SH DESCRIPTION
 Reset to inherited: the value stored at that layer is removed (an estate key\-value: back to its default). `\-\-group <SETTINGS_GROUP>` resets every key\-value of the group at that layer
 .SH OPTIONS
+.TP
+\fB\-\-key\fR \fI<KEY>\fR
+The key (or name \-\-group). Empty = \-\-group names the keys (one of the two is given)
 .TP
 \fB\-\-group\fR \fI<SETTINGS_GROUP>\fR
 Every key\-value of this group
@@ -33,6 +36,3 @@ false
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help
-.TP
-[\fIKEY\fR]
-The key\-value (or name \-\-group). Empty = \-\-group names the key\-values (one of the two is given)

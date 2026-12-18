@@ -4,21 +4,34 @@
 .SH NAME
 aoex\-cfgs\-list\-changes \- The changes of the key\-values: who set, reset or forced which, where, when, and from what to what
 .SH SYNOPSIS
-\fBaoex\-cfgs\-list\-changes\fR [\fB\-\-since\fR] [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIKEY\fR] 
+\fBaoex\-cfgs\-list\-changes\fR [\fB\-\-key\fR] [\fB\-\-group\fR] [\fB\-\-since\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
 .SH DESCRIPTION
 The changes of the key\-values: who set, reset or forced which, where, when, and from what to what.
 .PP
-The audit of every change made through cfgs (`set kv`, `reset key`, `force key`): `$AO_DATA/state/cfgs/audit.jsonl`, one hash\-chained line per change. With a key (or a group), its changes only; `\-\-since` a date or a time (RFC 3339, `2026\-11\-01`). The chain is checked: a removed or edited line is reported (exit 1).
+The audit of every change made through cfgs (`set key`, `reset key`, `force key`): `$AO_DATA/state/cfgs/audit.jsonl`, one hash\-chained line per change. With `\-\-key` (or `\-\-group`), its changes only; `\-\-since` a date or a time (RFC 3339, `2026\-11\-01`). The chain is checked: a removed or edited line is reported (exit 1).
 .SH OPTIONS
+.TP
+\fB\-\-key\fR \fI<KEY>\fR
+Only the changes of this key. Empty = every change (or \-\-group\*(Aqs)
+.TP
+\fB\-\-group\fR \fI<SETTINGS_GROUP>\fR
+Only the changes of this group. Empty = every change (or \-\-key\*(Aqs)
 .TP
 \fB\-\-since\fR \fI<SINCE>\fR
 From this date or time on (RFC 3339 prefix, `2026\-11\-01`)
 .TP
-\fB\-\-json\fR
-As JSON
+\fB\-\-output\fR \fI<OUTPUT>\fR [default: text]
+The form of the answer: text or json
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+text
+.IP \(bu 2
+json
+.RE
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
-.TP
-[\fIKEY\fR]
-A key or a group\*(Aqs id; empty: every change

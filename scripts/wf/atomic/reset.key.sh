@@ -40,6 +40,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: key"
-${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs reset key "${KEY}" --group "${SETTINGS_GROUP}" --family "${FAMILY}" --node "${NODE}" --dry-run "${DRY_RUN}"
+${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs reset key --key "${KEY}" --group "${SETTINGS_GROUP}" --family "${FAMILY}" --node "${NODE}" --dry-run "${DRY_RUN}"
 
 log "reset key complete."
