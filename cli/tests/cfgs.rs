@@ -393,11 +393,14 @@ fn the_former_forms_run_with_a_warning_until_their_release() {
     // a renamed command and its positional objects
     let o = e.cfgs(&["set", "kv", "demo.engine.account", "anna"]);
     assert!(o.status.success(), "{}", err(&o));
+    // former-form: keep
     assert!(err(&o).contains(&format!("warning: aoex cfgs set kv {old} — write aoex cfgs set key {until}")), "{}", err(&o));
+    // former-form: keep
     assert!(err(&o).contains(&format!("warning: aoex cfgs set key <key> <value> {old} — write aoex cfgs set key --key <key> --value <value> {until}")), "{}", err(&o));
     assert!(std::fs::read_to_string(e.home.join("config/ao.env")).unwrap().contains("AO_DEMO_ACCOUNT=anna"));
     // in the other order, the object in its other number
     let o = e.cfgs(&["kv", "set", "demo.engine.account", "bob"]);
+    // former-form: keep
     assert!(o.status.success() && err(&o).contains("aoex cfgs set kv is an old form"), "{}", err(&o));
     for call in [&["list", "kvs", "demo"][..], &["kvs", "list", "demo"], &["list", "kv", "demo"]] {
         let o = e.cfgs(call);
@@ -407,6 +410,7 @@ fn the_former_forms_run_with_a_warning_until_their_release() {
     // a positional key; the family before it
     let o = e.cfgs(&["get", "key", "demo.engine.account"]);
     assert!(o.status.success() && out(&o).contains("demo.engine.account = bob"), "{}", err(&o));
+    // former-form: keep
     assert_eq!(err(&o).lines().filter(|l| l.contains(old)).collect::<Vec<_>>(), [format!("warning: aoex cfgs get key <key> {old} — write aoex cfgs get key --key <key> {until}")]);
     let o = e.cfgs(&["get", "key", "ctnr", "demo.storage.archiver"]);
     assert!(o.status.success() && out(&o).starts_with("ctnr: demo.storage.archiver"), "{}", err(&o));
@@ -433,6 +437,7 @@ fn the_former_forms_run_with_a_warning_until_their_release() {
     let at = |args: &[&str]| e.command(args).env("AO_FORMER_AS_OF", "1.1.69").output().unwrap();
     let o = at(&["set", "kv", "demo.engine.account", "dora"]);
     assert_eq!(o.status.code(), Some(2), "{}", err(&o));
+    // former-form: keep
     assert_eq!(err(&o).trim(), "error: aoex cfgs set kv is an old form, refused since v1.1.69 — write aoex cfgs set key");
     let o = at(&["get", "key", "demo.engine.account"]);
     assert!(o.status.code() == Some(2) && err(&o).contains("refused since v1.1.69 — write aoex cfgs get key --key <key>"), "{}", err(&o));

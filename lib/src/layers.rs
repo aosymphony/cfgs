@@ -513,6 +513,7 @@ impl<'a> Layers<'a> {
         if self.forced(s) && *at != At::Layer(GLOBAL.into()) {
             let by = if self.reads.layer(self.ao_data, GLOBAL).forced.iter().any(|k| k == &s.key) { "the item".to_string() } else { format!("its group {}", s.group) };
             return Err(format!(
+                // former-form: keep (the new form; a placeholder stands where the value is)
                 "{}: forced by global (family ao, {by}) — only the global value counts; lifting it needs `configure` on ao (`aoex cfgs force key {} --clear true`)",
                 s.key,
                 if by == "the item" { format!("--key {}", s.key) } else { format!("--group {}", s.group) }
