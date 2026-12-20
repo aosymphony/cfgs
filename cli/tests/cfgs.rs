@@ -390,7 +390,7 @@ fn the_released_forms_are_refused_and_the_other_order_is_the_command() {
 fn the_former_forms_run_with_a_warning_until_their_release() {
     let e = estate();
     let old = "is an old form";
-    let until = "(the old one is refused from v1.1.69)";
+    let until = "(the old one is refused from v1.1.70)";
     // a renamed command and its positional objects
     let o = e.cfgs(&["set", "kv", "demo.engine.account", "anna"]);
     assert!(o.status.success(), "{}", err(&o));
@@ -437,18 +437,18 @@ fn the_former_forms_run_with_a_warning_until_their_release() {
     // AN INTERNAL CALL (the caller sets AO_FORMER_QUIET on the child): the old form runs, no warning
     let o = e.command(&["set", "kv", "demo.engine.account", "erin", "--dry-run"]).env("AO_FORMER_QUIET", "1").output().unwrap();
     assert!(o.status.success() && err(&o).is_empty(), "{}", err(&o));
-    let o = e.command(&["set", "kv", "demo.engine.account", "erin"]).env("AO_FORMER_QUIET", "1").env("AO_FORMER_AS_OF", "1.1.69").output().unwrap();
-    assert!(o.status.code() == Some(2) && err(&o).contains("refused since v1.1.69"), "the refusal stays loud: {}", err(&o));
+    let o = e.command(&["set", "kv", "demo.engine.account", "erin"]).env("AO_FORMER_QUIET", "1").env("AO_FORMER_AS_OF", "1.1.70").output().unwrap();
+    assert!(o.status.code() == Some(2) && err(&o).contains("refused since v1.1.70"), "the refusal stays loud: {}", err(&o));
     // FROM THE RELEASE THE TABLE NAMES: refused, the message names the new form; nothing runs
-    let at = |args: &[&str]| e.command(args).env("AO_FORMER_AS_OF", "1.1.69").output().unwrap();
+    let at = |args: &[&str]| e.command(args).env("AO_FORMER_AS_OF", "1.1.70").output().unwrap();
     let o = at(&["set", "kv", "demo.engine.account", "dora"]);
     assert_eq!(o.status.code(), Some(2), "{}", err(&o));
     // former-form: keep
-    assert_eq!(err(&o).trim(), "error: aoex cfgs set kv is an old form, refused since v1.1.69 — write aoex cfgs set key");
+    assert_eq!(err(&o).trim(), "error: aoex cfgs set kv is an old form, refused since v1.1.70 — write aoex cfgs set key");
     let o = at(&["get", "key", "demo.engine.account"]);
-    assert!(o.status.code() == Some(2) && err(&o).contains("refused since v1.1.69 — write aoex cfgs get key --key <key>"), "{}", err(&o));
+    assert!(o.status.code() == Some(2) && err(&o).contains("refused since v1.1.70 — write aoex cfgs get key --key <key>"), "{}", err(&o));
     let o = at(&["force", "key", "--group", "tables", "--clear"]);
-    assert!(o.status.code() == Some(2) && err(&o).contains("--clear without a value is an old form, refused since v1.1.69 — write --clear true"), "{}", err(&o));
+    assert!(o.status.code() == Some(2) && err(&o).contains("--clear without a value is an old form, refused since v1.1.70 — write --clear true"), "{}", err(&o));
     assert!(!std::fs::read_to_string(e.home.join("config/ao.env")).unwrap().contains("dora"), "a refused call wrote nothing");
     let o = at(&["get", "key", "--key", "demo.engine.account", "--json"]);
     assert!(o.status.success() && out(&o).contains("\"key\": \"demo.engine.account\""), "--json stays: {}", err(&o));
