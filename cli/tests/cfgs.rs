@@ -84,7 +84,7 @@ impl Estate {
             .env_remove("AO_ROLES_FILE")
             .env_remove("AO_USERS_FILE")
             .env_remove("AO_RUN_FAMILY")
-            .env_remove("AO_FORMER_AS_OF")
+            .env("AO_FORMER_AS_OF", "1.1.70") // the release before the refusal: an old form still runs, with its warning
             .env_remove("AO_FORMER_QUIET")
             .env("USER", "anna");
         c
@@ -427,8 +427,8 @@ fn the_former_forms_run_with_a_warning_until_their_release() {
     assert!(e.cfgs(&["force", "key", "--group", "tables"]).status.success());
     let o = e.cfgs(&["force", "key", "tables", "--clear"]);
     assert!(o.status.success() && err(&o).contains(&format!("warning: --clear without a value {old} — write --clear true {until}")), "{}", err(&o));
-    // --json stays, without a warning
-    let o = e.cfgs(&["get", "key", "--key", "demo.engine.account", "--json"]);
+    // --json in its present form: silent
+    let o = e.cfgs(&["get", "key", "--key", "demo.engine.account", "--output", "json"]);
     assert!(o.status.success() && err(&o).is_empty(), "{}", err(&o));
     assert!(serde_json::from_slice::<serde_json::Value>(&o.stdout).is_ok());
     // the new form: silent
@@ -451,7 +451,11 @@ fn the_former_forms_run_with_a_warning_until_their_release() {
     assert!(o.status.code() == Some(2) && err(&o).contains("--clear without a value is an old form, refused since v1.1.71 — write --clear true"), "{}", err(&o));
     assert!(!std::fs::read_to_string(e.home.join("config/ao.env")).unwrap().contains("dora"), "a refused call wrote nothing");
     let o = at(&["get", "key", "--key", "demo.engine.account", "--json"]);
-    assert!(o.status.success() && out(&o).contains("\"key\": \"demo.engine.account\""), "--json stays: {}", err(&o));
+    assert!(o.status.code() == Some(2) && out(&o).is_empty() && err(&o).contains("--json is an old ") && err(&o).contains("refused since v1.1.71 — write --output json"), "--json is refused too: {}", err(&o));
+    let o = e.command(&["get", "key", "--key", "demo.engine.account", "--json"]).env("AO_FORMER_QUIET", "1").env("AO_FORMER_AS_OF", "1.1.71").output().unwrap();
+    assert!(o.status.code() == Some(2) && err(&o).contains("write --output json"), "AO_FORMER_QUIET does not turn a refusal back on: {}", err(&o));
+    let o = at(&["get", "key", "--key", "demo.engine.account", "--output", "json"]);
+    assert!(o.status.success() && out(&o).contains("\"key\": \"demo.engine.account\""), "{}", err(&o));
 }
 
 /// THE DRY RUN of set, reset and force: every check made, the change said,
