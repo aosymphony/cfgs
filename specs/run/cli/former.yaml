@@ -1,6 +1,6 @@
 # specs/run/cli/former.yaml — the former forms of this family's commands (accepted with a warning until `until`, then refused).
 family: cfgs
-until: v1.1.70
+until: v1.1.71
 commands:          # a renamed command: old words -> new words (without "aoex cfgs")
   - {old: "set kv", new: "set key"}
   - {old: "list kvs", new: "list keys"}
