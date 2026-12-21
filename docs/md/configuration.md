@@ -132,7 +132,7 @@ A catalogue that fails is named and left out; the others stand.
 
 A family keeps records every node reads from ONE file — the moni rule set's rules (`moni.rules.<rule>.<field>`, ao-moni docs/md/monitoring-rules.md):
 
-- the estate store: `AO_ESTATE_STORE` (`none` = none), else the store the node was written into (`$AO_DATA/invt/estate-store`), else `$AO_DATA/cephfs/estate` where it is there — the estate inventory's rule; without one `$AO_HOME/config/<file>`;
+- the estate store: `AO_ESTATE_STORE` (`none` = none), else the store the node was written into (`$AO_DATA/estm/estate-store`), else `$AO_DATA/cephfs/estate` where it is there — the estate inventory's rule; without one `$AO_HOME/config/<file>`;
 - a RECORD KEY has one placeholder: `moni.rules.<rule>.interval-secs` is the key-value `interval-secs` of every rule — `aoex cfgs set key --key moni.rules.host.interval-secs --value 30` writes `rules: {host: {interval-secs: 30}}`;
 - `--node N` (a key-value with `nodes: true`) writes that node's override beside it: `rules: {host: {nodes: {N: {interval-secs: 30}}}}`;
 - a plain key of the store is a top-level field (`moni.ruleset.evaluator` → `evaluator:`);

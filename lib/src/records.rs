@@ -3,7 +3,7 @@
 //!
 //! A family keeps a YAML file of records in the ESTATE STORE — the shared
 //! filesystem every node mounts (`AO_ESTATE_STORE`, else the store the node
-//! was written into, `$AO_DATA/invt/estate-store`, else `$AO_DATA/cephfs/
+//! was written into, `$AO_DATA/estm/estate-store`, else `$AO_DATA/cephfs/
 //! estate` where it is there — the estate inventory's rule); without one,
 //! `$AO_HOME/config/<file>`. Every node reads the same file: there is
 //! nothing to copy and nothing to drift.
@@ -44,7 +44,7 @@ pub fn estate_store(ao_data: Option<&Path>) -> Option<PathBuf> {
         }
     }
     let data = ao_data?;
-    for note in [data.join("invt").join("estate-store"), data.join("vvft").join("estate-store")] {
+    for note in [data.join("estm").join("estate-store"), data.join("vvft").join("estate-store")] {
         if let Ok(t) = std::fs::read_to_string(&note) {
             let t = t.trim();
             if t == "none" {
@@ -269,8 +269,8 @@ settings:
             assert_eq!(file_of(&home, Some(&data), s).unwrap(), home.join("config/moni/ruleset.yaml"));
             std::fs::create_dir_all(data.join("cephfs/estate")).unwrap();
             assert_eq!(file_of(&home, Some(&data), s).unwrap(), data.join("cephfs/estate/moni/ruleset.yaml"));
-            std::fs::create_dir_all(data.join("invt")).unwrap();
-            std::fs::write(data.join("invt/estate-store"), "/srv/estate\n").unwrap();
+            std::fs::create_dir_all(data.join("estm")).unwrap();
+            std::fs::write(data.join("estm/estate-store"), "/srv/estate\n").unwrap();
             assert_eq!(file_of(&home, Some(&data), s).unwrap(), PathBuf::from("/srv/estate/moni/ruleset.yaml"));
         }
     }
