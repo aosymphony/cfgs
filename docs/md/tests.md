@@ -101,7 +101,10 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `set key` | cli | `estate-records` | asserted | a record key into the estate store's one source, a node's override, refusals, reset, dry run, the audit, the file without an estate store. |
 | `set key` | cli | `force-clear` | asserted | force a global value over a family override, a set below it refused, --clear true lifts it, a group forced and cleared, a non-layered setting refused. |
 | `set key` | cli | `set-reset` | asserted | an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited |
+| `set key` | cli | `sdlc:four-editions` (four-editions) | asserted | the four editions community, standard, professional and enterprise — each bootstraps and is shown, community needs no licence, a closed edition installs what its licence entitles, and an edition whose licence is for ano… |
 | `set key` | unit | `aoex-cfgs` `set_writes_a_setting_where_it_lives_and_get_reads_it_back` | test | set writes a setting where it lives and get reads it back |
+| `set key` | integration | `sdlc:four-editions` (four-editions) | asserted | the four editions community, standard, professional and enterprise — each bootstraps and is shown, community needs no licence, a closed edition installs what its licence entitles, and an edition whose licence is for ano… |
+| `set key` | integration | `sdlc:gates` (gates) | exit | aoex sdlc gate — declarations and the generated catalogue, check-gates, a run through wfen (recorded, history, findings), severity through cfgs, a waiver with its expiry, the release verdict. |
 | `set key` | integration | `aoex-cfgs` `help_names_every_setting_of_every_installed_family` | test | help names every setting of every installed family |
 | `set key` | integration | `aoex-cfgs` `an_estate_setting_is_set_read_and_reset_in_its_file` | test | an estate setting is set read and reset in its file |
 | `set key` | integration | `aoex-cfgs` `a_bad_value_or_key_is_refused_by_name` | test | a bad value or key is refused by name |
