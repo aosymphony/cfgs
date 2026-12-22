@@ -15,7 +15,7 @@ serde_yaml = "0.9"
 fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.70", features = ["journal", "fleet"] }
 
 [dev-dependencies]
-fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.70", features = ["fixtures"] }
+fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.71", features = ["fixtures"] }
 # the differential test's copy of the append the journal replaced
 sha2 = "0.10"
 tempfile = "3"
