@@ -212,6 +212,7 @@ aoex cfgs force key --key <key> | --group <group> [--clear true]
 - **`--account A`** — a per-account key-value's own value of the account A (not only of your own): `set key` and `reset key` write and remove it, `get key` shows the value in force for A.
   - It holds for that account alone, in every family, over the family values: it is refused with `--family`, and for a key-value that has one value for all accounts.
   - Your own account needs your session, another account `configure` on ao.
+  - Another account must exist: on an estate with accounts usrm is asked (`aoex usrm list local-accounts --output json`), and an account it does not name is refused — `--account A: no such account`; so is the call when usrm gives no answer (it is not installed, or the session may not list the accounts: `admin-users`). Nothing is read or written then.
   - `reset key --group G` takes no `--account`: one key-value at a time.
   - `get key --output json` names who holds a value of its own: `families_own` (family, value), and with `configure` on ao `accounts_own` (account, value).
 - **For whom a value holds** — the two columns `families` and `accounts` of the Configuration table, as commands:

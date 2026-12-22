@@ -318,6 +318,83 @@ fn a_named_accounts_own_value_on_the_command_line() {
     assert!(!cfgs_lib::stores::load_prefs(&e.data, "bob").contains_key(k));
 }
 
+/// A session for `name` (password, then the authenticator code).
+fn session(a: &usrl_lib::Auth, name: &str, password: &str, secret: &str) -> String {
+    let alpha = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    let (mut buf, mut bits, mut key) = (0u64, 0u32, Vec::new());
+    for c in secret.trim_end_matches('=').bytes() {
+        buf = (buf << 5) | alpha.iter().position(|x| *x == c.to_ascii_uppercase()).unwrap() as u64;
+        bits += 5;
+        if bits >= 8 {
+            bits -= 8;
+            key.push((buf >> bits) as u8);
+        }
+    }
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let ch = a.login(name, password).unwrap();
+    a.mfa(&ch, &usrl_lib::totp_at(&key, now / 30)).unwrap().0
+}
+
+/// `--account A` NAMES AN ACCOUNT THAT EXISTS (an estate with accounts,
+/// another account than one's own): usrm is asked — here a stand-in
+/// `aoex-usrm` that answers `list local-accounts --output json` — and an
+/// account it does not list is refused by set, reset and get; so is the
+/// call when usrm gives no answer or is not installed. One's own account
+/// is not asked about. Nothing is written for a refused name.
+#[test]
+fn a_named_account_that_does_not_exist_is_refused() {
+    use std::os::unix::fs::PermissionsExt;
+    let e = estate();
+    let k = "demo.tables.max-length";
+    let users = e.data.join("ao/users.toml");
+    std::fs::create_dir_all(users.parent().unwrap()).unwrap();
+    let auth = usrl_lib::Auth::with_paths(users, e.home.join("config/roles.yaml"));
+    let (secret, _) = auth.register("anna", "correct-horse-1", &[], None).unwrap();
+    let tok = session(&auth, "anna", "correct-horse-1", &secret);
+    // the stand-in: its arguments kept, its answer and exit code from files
+    let bin = e.home.join("standin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let usrm = bin.join("aoex-usrm");
+    std::fs::write(&usrm, "#!/bin/sh\nd=$(dirname \"$0\")\necho \"$*\" >> \"$d/asked\"\nif [ -f \"$d/refuse\" ]; then cat \"$d/refuse\" >&2; exit 1; fi\ncat \"$d/answer\"\n").unwrap();
+    std::fs::set_permissions(&usrm, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(bin.join("answer"), r#"[{"name": "anna", "roles": ["admin"]}, {"name": "bob", "roles": []}]"#).unwrap();
+    let run = |args: &[&str]| e.command(args).env("AO_SESSION", &tok).env("AO_PLUGIN_DIR", &bin).env("PATH", "/usr/bin:/bin").output().unwrap();
+    let ok = |args: &[&str]| {
+        let o = run(args);
+        assert!(o.status.success(), "{args:?}: {}", err(&o));
+        out(&o)
+    };
+    let no = |args: &[&str], why: &str| {
+        let o = run(args);
+        assert!(!o.status.success() && err(&o).contains(why), "{args:?}: {} {}", out(&o), err(&o));
+    };
+    let asked = || std::fs::read_to_string(bin.join("asked")).unwrap_or_default();
+    // an account usrm lists: written, read, reset — asked in the released form
+    assert!(ok(&["set", "key", "--key", k, "--value", "30", "--account", "bob"]).contains("(account bob"));
+    assert_eq!(asked(), "list local-accounts --output json\n");
+    assert!(ok(&["get", "key", "--key", k, "--family", "pkmg", "--account", "bob"]).contains("= 30   [account]"));
+    // one it does not list: refused by name, by all three, a dry run too
+    let ghost = "--account carl: no such account (`aoex usrm list local-accounts` names the estate's accounts) — nothing is read or written";
+    no(&["set", "key", "--key", k, "--value", "31", "--account", "carl"], &format!("{k}: {ghost}"));
+    no(&["set", "key", "--key", k, "--value", "31", "--account", "carl", "--dry-run", "true"], ghost);
+    no(&["reset", "key", "--key", k, "--account", "carl"], ghost);
+    no(&["get", "key", "--key", k, "--family", "pkmg", "--account", "carl"], ghost);
+    assert!(!cfgs_lib::stores::load_prefs(&e.data, "carl").contains_key(k));
+    // one's own account: the session proves it, usrm is not asked
+    let before = asked();
+    assert!(ok(&["set", "key", "--key", k, "--value", "32", "--account", "anna"]).contains("(account anna"));
+    assert_eq!(asked(), before);
+    // usrm refuses the question, answers something else, or is not there: no value for an unchecked name
+    std::fs::write(bin.join("refuse"), "\naoex usrm: this needs the admin-users permission\n").unwrap();
+    no(&["set", "key", "--key", k, "--value", "33", "--account", "bob"], "--account bob: usrm could not be asked whether the account exists (aoex usrm: this needs the admin-users permission) — nothing is read or written");
+    std::fs::remove_file(bin.join("refuse")).unwrap();
+    std::fs::write(bin.join("answer"), "no accounts — an open estate").unwrap();
+    no(&["reset", "key", "--key", k, "--account", "bob"], "its answer is not the list of accounts");
+    std::fs::remove_file(&usrm).unwrap();
+    no(&["get", "key", "--key", k, "--account", "bob"], "aoex-usrm is not installed here");
+    assert_eq!(cfgs_lib::stores::load_prefs(&e.data, "bob").get(k), Some(&serde_json::json!(30)));
+}
+
 /// `list` BY GROUP, in the vocabulary's order; `--group` one of them;
 /// `--family F` the family's Configuration.
 #[test]

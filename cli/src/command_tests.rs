@@ -206,3 +206,15 @@ fn a_retired_former_variable_is_refused_and_migrate_envs_renames_it() {
     let text = setting_text(&s, None);
     assert!(text.contains("(the former name REN_LISTEN is refused since v1.1.37 — aoex cfgs migrate envs renames it)"), "{text}");
 }
+
+/// usrm's answer to `list local-accounts --output json`: the names of the
+/// accounts, or not that list (text, an object, a row without a name).
+#[test]
+fn the_account_names_are_read_from_usrms_list() {
+    assert_eq!(USRM_ACCOUNTS, ["list", "local-accounts", "--output", "json"]);
+    assert_eq!(account_names(br#"[{"name": "anna", "roles": ["admin"]}, {"name": "bob"}]"#), Some(vec!["anna".to_string(), "bob".to_string()]));
+    assert_eq!(account_names(b"[]"), Some(Vec::new()));
+    for bad in [&b"no accounts"[..], br#"{"name": "anna"}"#, br#"[{"user": "anna"}]"#, b""] {
+        assert_eq!(account_names(bad), None, "{}", String::from_utf8_lossy(bad));
+    }
+}

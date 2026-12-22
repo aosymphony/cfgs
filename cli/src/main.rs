@@ -1344,8 +1344,44 @@ fn of_account(ctx: &Ctx, s: &Setting, account: &str, family: Option<&str>, node:
     stores::user_file_name(account)?;
     if caller(ctx.env)?.as_deref() != Some(account) {
         require_on(ctx.env, "configure", Some("ao")).map_err(|e| format!("{}: the value of another account ({account}) — {e}", s.key))?;
+        // asked after the permission: who may not write it learns no names
+        if accounts(ctx.env)?.is_some() {
+            known_account(account).map_err(|e| format!("{}: {e}", s.key))?;
+        }
     }
     Ok(())
+}
+
+/// IS `account` AN ACCOUNT OF THE ESTATE (`--account A` of another than
+/// one's own, on an estate with accounts): asked of usrm, which owns the
+/// accounts — `aoex usrm list local-accounts --output json`, its binary
+/// found as the access check finds it (`command_spec::access::
+/// authorize_bin`), the caller's session passed on by the environment. An
+/// account usrm does not list is refused, and so is the call when usrm
+/// gives no answer: a value is never stored for a name nobody vouches for.
+fn known_account(account: &str) -> Result<(), String> {
+    let cannot = |why: &str| format!("--account {account}: usrm could not be asked whether the account exists ({why}) — nothing is read or written");
+    let bin = command_spec::access::authorize_bin(&|k| std::env::var(k).ok()).ok_or_else(|| cannot("aoex-usrm is not installed here"))?;
+    let out = std::process::Command::new(&bin).args(USRM_ACCOUNTS).stdin(std::process::Stdio::null()).output().map_err(|e| cannot(&format!("{}: {e}", bin.display())))?;
+    if !out.status.success() {
+        let why = String::from_utf8_lossy(&out.stderr);
+        return Err(cannot(why.lines().find(|l| !l.trim().is_empty()).unwrap_or("no answer").trim()));
+    }
+    let names = account_names(&out.stdout).ok_or_else(|| cannot("its answer is not the list of accounts"))?;
+    if names.iter().any(|n| n == account) {
+        return Ok(());
+    }
+    Err(format!("--account {account}: no such account (`aoex usrm list local-accounts` names the estate's accounts) — nothing is read or written"))
+}
+
+/// The question to usrm: the estate's accounts, as JSON.
+const USRM_ACCOUNTS: [&str; 4] = ["list", "local-accounts", "--output", "json"];
+
+/// The names in usrm's answer (pure): a JSON list of accounts, each with
+/// its `name`. None = not that list.
+fn account_names(answer: &[u8]) -> Option<Vec<String>> {
+    let v: Value = serde_json::from_slice(answer).ok()?;
+    v.as_array()?.iter().map(|a| a.get("name").and_then(Value::as_str).map(str::to_string)).collect()
 }
 
 /// A NAMED ACCOUNT'S OWN VALUE (`set key --account A`, `reset key --account
