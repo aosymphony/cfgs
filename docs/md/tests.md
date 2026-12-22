@@ -15,15 +15,15 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 |---|---|---|
 | CLI scenarios | `specs/test/cli/scenarios.tab` | 6 cases in 6 scenario files |
 | CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 6 |
-| unit tests | `#[test]` in the crates' `src/` | 61 |
-| integration tests | `#[test]` in the crates' `tests/` | 16 |
+| unit tests | `#[test]` in the crates' `src/` | 64 |
+| integration tests | `#[test]` in the crates' `tests/` | 18 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex-cfgs` | 8 | 16 | 0 |
-| `cfgs-lib` | 53 | 0 | 0 |
+| `aoex-cfgs` | 9 | 18 | 0 |
+| `cfgs-lib` | 55 | 0 | 0 |
 
 ## 2. The commands and their tests
 
@@ -53,10 +53,10 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `get key` | integration | `aoex-cfgs` `an_estate_setting_is_set_read_and_reset_in_its_file` | test | an estate setting is set read and reset in its file |
 | `get key` | integration | `aoex-cfgs` `a_bad_value_or_key_is_refused_by_name` | test | a bad value or key is refused by name |
 | `get key` | integration | `aoex-cfgs` `global_and_family_configuration_on_the_command_line` | test | global and family configuration on the command line |
+| `get key` | integration | `aoex-cfgs` `a_named_accounts_own_value_on_the_command_line` | test | a named accounts own value on the command line |
+| `get key` | integration | `aoex-cfgs` `a_named_account_that_does_not_exist_is_refused` | test | a named account that does not exist is refused |
 | `get key` | integration | `aoex-cfgs` `an_empty_catalogue_root_means_the_installed_catalogues` | test | an empty catalogue root means the installed catalogues |
-| `get key` | integration | `aoex-cfgs` `the_released_forms_are_refused_and_the_other_order_is_the_command` | test | the released forms are refused and the other order is the command |
-| `get key` | integration | `aoex-cfgs` `the_former_forms_run_with_a_warning_until_their_release` | test | the former forms run with a warning until their release |
-| `get key` | integration | 2 more in `aoex-cfgs` | test | |
+| `get key` | integration | 4 more in `aoex-cfgs` | test | |
 | `get policy` | — | — | — | excluded by the test plan |
 | `list changes` | cli | `estate-records` | asserted | a record key into the estate store's one source, a node's override, refusals, reset, dry run, the audit, the file without an estate store. |
 | `list changes` | cli | `migrate-envs` | asserted | the former variables of renamed settings a node still holds — get reads one still read and refuses one whose release is over (naming the variable), the check fails, the dry run lists them and writes nothing, the migrati… |
@@ -65,6 +65,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list changes` | cli | `ao:unit-activation-sizes` (unit-activation-sizes) | asserted | the units step renames the former variables of renamed settings, then converts the node's size values without their unit before anything restarts — count and files printed, each change audited, a second run converts not… |
 | `list changes` | unit | `aoex-cfgs` `reset_returns_to_the_inherited_value_and_the_audit_lists_every_change` | test | reset returns to the inherited value and the audit lists every change |
 | `list changes` | integration | `ao:unit-activation-sizes` (unit-activation-sizes) | asserted | the units step renames the former variables of renamed settings, then converts the node's size values without their unit before anything restarts — count and files printed, each change audited, a second run converts not… |
+| `list changes` | integration | `aoex-cfgs` `a_named_accounts_own_value_on_the_command_line` | test | a named accounts own value on the command line |
 | `list changes` | integration | `aoex-cfgs` `every_change_is_in_the_audit_and_history_shows_it` | test | every change is in the audit and history shows it |
 | `list changes` | integration | `aoex-cfgs` `the_released_forms_are_refused_and_the_other_order_is_the_command` | test | the released forms are refused and the other order is the command |
 | `list changes` | integration | `aoex-cfgs` `the_former_forms_run_with_a_warning_until_their_release` | test | the former forms run with a warning until their release |
@@ -93,11 +94,11 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `reset key` | integration | `sdlc:gates` (gates) | exit | aoex sdlc gate — declarations and the generated catalogue, check-gates, a run through wfen (recorded, history, findings), severity through cfgs, a waiver with its expiry, the release verdict. |
 | `reset key` | integration | `aoex-cfgs` `an_estate_setting_is_set_read_and_reset_in_its_file` | test | an estate setting is set read and reset in its file |
 | `reset key` | integration | `aoex-cfgs` `global_and_family_configuration_on_the_command_line` | test | global and family configuration on the command line |
+| `reset key` | integration | `aoex-cfgs` `a_named_accounts_own_value_on_the_command_line` | test | a named accounts own value on the command line |
+| `reset key` | integration | `aoex-cfgs` `a_named_account_that_does_not_exist_is_refused` | test | a named account that does not exist is refused |
 | `reset key` | integration | `aoex-cfgs` `every_change_is_in_the_audit_and_history_shows_it` | test | every change is in the audit and history shows it |
 | `reset key` | integration | `aoex-cfgs` `the_released_forms_are_refused_and_the_other_order_is_the_command` | test | the released forms are refused and the other order is the command |
-| `reset key` | integration | `aoex-cfgs` `the_former_forms_run_with_a_warning_until_their_release` | test | the former forms run with a warning until their release |
-| `reset key` | integration | `aoex-cfgs` `a_dry_run_says_the_change_and_writes_nothing` | test | a dry run says the change and writes nothing |
-| `reset key` | integration | 1 more in `aoex-cfgs` | test | |
+| `reset key` | integration | 3 more in `aoex-cfgs` | test | |
 | `set key` | cli | `estate-records` | asserted | a record key into the estate store's one source, a node's override, refusals, reset, dry run, the audit, the file without an estate store. |
 | `set key` | cli | `force-clear` | asserted | force a global value over a family override, a set below it refused, --clear true lifts it, a group forced and cleared, a non-layered setting refused. |
 | `set key` | cli | `set-reset` | asserted | an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited |
@@ -111,7 +112,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `set key` | integration | `aoex-cfgs` `an_estate_with_accounts_asks_for_the_permission` | test | an estate with accounts asks for the permission |
 | `set key` | integration | `aoex-cfgs` `a_gui_daemon_switch_without_a_running_daemon_says_so` | test | a gui daemon switch without a running daemon says so |
 | `set key` | integration | `aoex-cfgs` `global_and_family_configuration_on_the_command_line` | test | global and family configuration on the command line |
-| `set key` | integration | 6 more in `aoex-cfgs` | test | |
+| `set key` | integration | 8 more in `aoex-cfgs` | test | |
 | `set policy` | — | — | — | excluded by the test plan |
 
 ## 3. Not tested yet
