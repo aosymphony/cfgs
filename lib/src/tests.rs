@@ -469,6 +469,59 @@ fn the_account_sits_on_top_of_the_family_layers() {
     assert_eq!(l.resolve(s, "pkmg", None, Some("anna")).value, json!(60));
 }
 
+/// FOR WHOM A VALUE HOLDS (the Configuration table's `families` and
+/// `accounts`): the global value for all families, a family's own for that
+/// family, each family of a list its own; a family value for all accounts,
+/// an account's own for that account alone, in every family. Who holds a
+/// value of its own is named: the families, the accounts.
+#[test]
+fn families_and_accounts_a_value_holds_for() {
+    let x = scratch();
+    let l = x.layers();
+    let c = mini();
+    let s = c.get("demo.tables.max-length").unwrap();
+    let fams = ["ao", "ctnr", "pkmg", "prot"];
+    // nothing set: no family and no account holds one
+    assert!(l.keep_own(s, fams).is_empty() && l.accounts_own(s).is_empty());
+    // ALL families: the global value
+    l.write(s, &at("ao"), Some(&json!(50))).unwrap();
+    for f in ["ctnr", "pkmg", "prot"] {
+        assert_eq!((l.resolve(s, f, None, Some("anna")).value, l.resolve(s, f, None, Some("anna")).source), (json!(50), "global".to_string()));
+    }
+    // A LIST of families: one value per family's layer
+    for f in ["ctnr", "pkmg"] {
+        l.write(s, &at(f), Some(&json!(60))).unwrap();
+    }
+    assert_eq!(json!(l.keep_own(s, fams)), json!([{"family": "ctnr", "value": 60}, {"family": "pkmg", "value": 60}]));
+    assert_eq!(l.resolve(s, "prot", None, None).value, json!(50));
+    // A LIST of accounts: one value per account — any account is named, not
+    // only the caller's; it holds in every family
+    for a in ["anna", "bob"] {
+        l.write(s, &At::Account(a.into()), Some(&json!(30))).unwrap();
+    }
+    assert_eq!(json!(l.accounts_own(s)), json!([{"account": "anna", "value": 30}, {"account": "bob", "value": 30}]));
+    assert_eq!(stores::pref_accounts(&x.data), ["anna", "bob"]);
+    for f in fams {
+        assert_eq!(l.resolve(s, f, None, Some("bob")).source, "account", "{f}");
+    }
+    // ALL other accounts: the family's value
+    assert_eq!((l.resolve(s, "pkmg", None, Some("carl")).value, l.resolve(s, "prot", None, Some("carl")).value), (json!(60), json!(50)));
+    // a value that is no longer valid is not one the account holds
+    stores::set_pref(&x.data, "dora", &s.key, Some(json!("many"))).unwrap();
+    assert_eq!(l.accounts_own(s).len(), 2);
+    // back to all accounts: the account's value removed
+    l.write(s, &At::Account("bob".into()), None).unwrap();
+    assert_eq!(json!(l.accounts_own(s)), json!([{"account": "anna", "value": 30}]));
+    // a forced global holds for every account: none counts
+    layers::set_forced(&x.data, &layers::Item::Key(s.key.clone()), true).unwrap();
+    assert!(l.accounts_own(s).is_empty());
+    layers::set_forced(&x.data, &layers::Item::Key(s.key.clone()), false).unwrap();
+    // a setting that is not per account: no account holds one, and none is written
+    let a = c.get("demo.storage.archiver").unwrap();
+    assert!(l.accounts_own(a).is_empty());
+    assert!(l.write(a, &At::Account("anna".into()), Some(&json!("zip"))).unwrap_err().contains("not a per-account setting"));
+}
+
 /// A FORCED GLOBAL beats every layer — the substrate's own, the product's,
 /// the account's — and a set below it is refused, naming the forcing layer.
 #[test]
@@ -781,6 +834,19 @@ fn an_account_has_its_own_value_only_where_the_setting_allows_it() {
     let p = h.s.data.join("ao/cfgs/env-accounts/bs29.json");
     assert_eq!(std::fs::metadata(p).unwrap().permissions().mode() & 0o777, 0o600);
     assert!(h.l().write(h.cat.get("demo.period.start").unwrap(), &me, Some(&json!("1"))).unwrap_err().contains("not a per-account setting"));
+}
+
+/// The accounts that hold their own value of an environment setting.
+#[test]
+fn the_accounts_with_an_environment_value_of_their_own_are_named() {
+    let h = Host::new();
+    let m = h.cat.get("demo.period.model").unwrap();
+    assert!(h.l().accounts_own(m).is_empty());
+    for a in ["horst", "bs29"] {
+        h.l().write(m, &EnvAt::Account(a.into()), Some(&json!("small"))).unwrap();
+    }
+    assert_eq!(json!(h.l().accounts_own(m)), json!([{"account": "bs29", "value": "small"}, {"account": "horst", "value": "small"}]));
+    assert!(h.l().accounts_own(h.cat.get("demo.period.start").unwrap()).is_empty());
 }
 
 #[test]

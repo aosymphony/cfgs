@@ -142,6 +142,13 @@ commands:
               global value (family ao)
             type: string
             value: FAMILY
+          account:
+            help: |-
+              The account whose value in force is shown (a per-account
+              key-value; another account's needs `configure` on ao).
+              Empty = your own account
+            type: string
+            value: ACCOUNT
           node:
             help: |-
               A per-node value of the estate's records (a key-value
@@ -190,6 +197,14 @@ commands:
               the command
             type: string
             value: COMMAND
+          json:
+            help: |-
+              `--output json` in its former spelling (still taken)
+            value: JSON
+            hidden: true
+            possible_values:
+            - 'true'
+            - 'false'
           output:
             help: |-
               The form of the answer: text, or json — one JSON
@@ -476,6 +491,14 @@ commands:
               every daemon's
             type: string
             value: FAMILY
+          account:
+            help: |-
+              The account whose own value is removed (a per-account
+              key-value; not with --family, not with --group). Another
+              account than your own needs `configure` on ao. Empty =
+              your own account
+            type: string
+            value: ACCOUNT
           node:
             help: |-
               A per-node value of the estate's records (a key-value
@@ -507,11 +530,12 @@ commands:
           A layered key-value: without --family your account's own value
           (a per-account key-value) or the GLOBAL value (family ao); with
           --family F that family's override (`--family ao` is the global
-          one). A key-value forced by global is refused below it. An
-          estate key-value goes into its environment file — the global
-          value — and the command names the service that must restart;
-          with --family F it is F's own value, handed to F's commands. A
-          GUI daemon's switch goes to its daemon.
+          one); with --account A the own value of that account (a
+          per-account key-value). A key-value forced by global is refused
+          below it. An estate key-value goes into its environment file —
+          the global value — and the command names the service that must
+          restart; with --family F it is F's own value, handed to F's
+          commands. A GUI daemon's switch goes to its daemon.
         parameters:
           key:
             help: |-
@@ -534,6 +558,16 @@ commands:
               daemon's key-value: every daemon's
             type: string
             value: FAMILY
+          account:
+            help: |-
+              The account whose own value is written (a per-account
+              key-value): it holds for that account alone, in every
+              family, over the family values — not with --family.
+              Another account than your own needs `configure` on ao.
+              Empty = your own account (a per-account key-value
+              without --family)
+            type: string
+            value: ACCOUNT
           node:
             help: |-
               A per-node value of the estate's records (a key-value
@@ -626,6 +660,7 @@ commands:
             parameters:
             - key
             - family
+            - account
             - node
             - for
             - output
@@ -674,6 +709,7 @@ commands:
             - key
             - group
             - family
+            - account
             - node
           set key:
             about: Change the value of one key where it lives
@@ -681,6 +717,7 @@ commands:
             - key
             - value
             - family
+            - account
             - node
           set policy:
             about: Set a parameter policy as its next version

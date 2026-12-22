@@ -180,6 +180,11 @@ enum GetCmd {
         /// value (family ao).
         #[arg(long)]
         family: Option<String>,
+        /// The account whose value in force is shown (a per-account
+        /// key-value; another account's needs `configure` on ao). Empty =
+        /// your own account.
+        #[arg(long, value_name = "ACCOUNT")]
+        account: Option<String>,
         /// A per-node value of the estate's records (a key-value whose help
         /// says it may differ per node): the value in force on that node (its override, else the
         /// estate-wide value). Empty = the estate-wide value.
@@ -201,7 +206,8 @@ enum SetCmd {
     ///
     /// A layered key-value: without --family your account's own value (a
     /// per-account key-value) or the GLOBAL value (family ao); with --family
-    /// F that family's override (`--family ao` is the global one). A
+    /// F that family's override (`--family ao` is the global one); with
+    /// --account A the own value of that account (a per-account key-value). A
     /// key-value forced by global is refused below it. An estate key-value
     /// goes into its environment file — the global value — and the command
     /// names the service that must restart; with --family F it is F's own
@@ -221,6 +227,13 @@ enum SetCmd {
         /// daemon's.
         #[arg(long)]
         family: Option<String>,
+        /// The account whose own value is written (a per-account key-value):
+        /// it holds for that account alone, in every family, over the family
+        /// values — not with --family. Another account than your own needs
+        /// `configure` on ao. Empty = your own account (a per-account
+        /// key-value without --family).
+        #[arg(long, value_name = "ACCOUNT")]
+        account: Option<String>,
         /// A per-node value of the estate's records (a key-value whose help
         /// says it may differ per node): that node's override beside the
         /// estate-wide value. Empty = the estate-wide value.
@@ -253,6 +266,11 @@ enum ResetCmd {
         /// value (family ao); a GUI daemon's key-value: every daemon's.
         #[arg(long)]
         family: Option<String>,
+        /// The account whose own value is removed (a per-account key-value;
+        /// not with --family, not with --group). Another account than your
+        /// own needs `configure` on ao. Empty = your own account.
+        #[arg(long, value_name = "ACCOUNT")]
+        account: Option<String>,
         /// A per-node value of the estate's records (a key-value whose help
         /// says it may differ per node): that node's override beside the
         /// estate-wide value. Empty = the estate-wide value.
@@ -501,19 +519,30 @@ fn run_in(env: &Env, cli: Cli) -> Result<(), String> {
         eprintln!("aoex cfgs: warning: {p}");
     }
     let deps = deps(env, cli.catalogue_root.as_deref());
-    let ctx = Ctx { env, cats: &cats, deps: &deps, dry: false };
+    let ctx = Ctx { env, cats: &cats, deps: &deps, dry: false, account: None };
     match cli.command {
         Top::Help { topic } => help(&ctx, topic.as_deref()),
         Top::List { cmd: ListCmd::Keys { catalogue, family, group, scope, caller, output } } => list(&ctx, catalogue.as_deref(), family.as_deref(), group.as_deref(), scope.as_deref(), caller.as_deref(), output == "json"),
-        Top::Get { cmd: GetCmd::Key { key, family, node, caller, output } } => {
+        Top::Get { cmd: GetCmd::Key { key, family, account, node, caller, output } } => {
             let json = output == "json";
             if let Some(n) = node.as_deref() {
                 return get_record(&ctx, &key, Some(n), json);
             }
-            get(&ctx, &key, family.as_deref(), caller.as_deref(), json)
+            let account = named(account);
+            if let Some(a) = &account {
+                of_account(&ctx, find(ctx.cats, &key)?, a, None, None)?;
+            }
+            get(&Ctx { account: account.as_deref(), ..ctx }, &key, family.as_deref(), caller.as_deref(), json)
         }
-        Top::Set { cmd: SetCmd::Key { key, value, family, node, dry_run } } => change_at(&Ctx { dry: dry_run, ..ctx }, &key, Some(Value::String(value)), family.as_deref(), node.as_deref()),
-        Top::Reset { cmd: ResetCmd::Key { key: Some(key), family, node, dry_run, .. } } => change_at(&Ctx { dry: dry_run, ..ctx }, &key, None, family.as_deref(), node.as_deref()),
+        Top::Set { cmd: SetCmd::Key { key, value, family, account, node, dry_run } } => match named(account) {
+            Some(a) => change_account(&Ctx { dry: dry_run, ..ctx }, &key, Some(Value::String(value)), &a, family.as_deref(), node.as_deref()),
+            None => change_at(&Ctx { dry: dry_run, ..ctx }, &key, Some(Value::String(value)), family.as_deref(), node.as_deref()),
+        },
+        Top::Reset { cmd: ResetCmd::Key { key: Some(key), family, account, node, dry_run, .. } } => match named(account) {
+            Some(a) => change_account(&Ctx { dry: dry_run, ..ctx }, &key, None, &a, family.as_deref(), node.as_deref()),
+            None => change_at(&Ctx { dry: dry_run, ..ctx }, &key, None, family.as_deref(), node.as_deref()),
+        },
+        Top::Reset { cmd: ResetCmd::Key { key: None, account: Some(a), .. } } if !a.trim().is_empty() => Err(format!("--account {}: one key-value at a time — name --key (a group is reset at a family's layer, or for your own account)", a.trim())),
         Top::Reset { cmd: ResetCmd::Key { key: None, group, family, dry_run, .. } } => reset_group(&Ctx { dry: dry_run, ..ctx }, group.as_deref().unwrap_or_default(), family.as_deref()),
         Top::Force { cmd: ForceCmd::Key { key, group, clear, dry_run } } => force(&Ctx { dry: dry_run, ..ctx }, key.as_deref().or(group.as_deref()).unwrap_or_default(), !clear),
         Top::List { cmd: ListCmd::Changes { key, group, since, output } } => history(&ctx, key.as_deref().or(group.as_deref()), since.as_deref(), output == "json"),
@@ -659,6 +688,15 @@ struct Ctx<'a> {
     deps: &'a Deps,
     /// A DRY RUN: every check made, the change reported, nothing written.
     dry: bool,
+    /// `get key --account A`: the account whose value in force is shown
+    /// (None: the caller's own).
+    account: Option<&'a str>,
+}
+
+/// An option's value that names something: an empty one (a card's
+/// `--account ""`) names nothing.
+fn named(v: Option<String>) -> Option<String> {
+    v.map(|x| x.trim().to_string()).filter(|x| !x.is_empty())
 }
 
 /// THE INSTALL CLOSURE (ao-ao specs/deploy/family-deps.yaml): of the fleet
@@ -865,6 +903,15 @@ fn caller(env: &Env) -> Result<Option<String>, String> {
     Ok(usrl_lib::current_session().and_then(|t| auth.session(&t)).map(|i| i.user))
 }
 
+/// The account whose value is read: the one `--account` names, else the
+/// caller's.
+fn whose(ctx: &Ctx) -> Result<Option<String>, String> {
+    match ctx.account {
+        Some(a) => Ok(Some(a.to_string())),
+        None => caller(ctx.env),
+    }
+}
+
 /// THE ESTATE'S ACCOUNTS, when it has any: None for an estate without an
 /// account store (local mode). Never opened where there is no store — the
 /// account plane would make its session key there. The store is where
@@ -981,7 +1028,7 @@ enum Shown {
 fn shown_value(ctx: &Ctx, d: &Daemons, s: &Setting, target: &str, run: Option<&str>) -> Result<Shown, String> {
     if layered(s) {
         let data = ctx.env.data()?;
-        let user = if s.is_user() { caller(ctx.env)? } else { None };
+        let user = if s.is_user() { whose(ctx)? } else { None };
         let l = Layers::new(data, ctx.deps);
         return Ok(Shown::Layered(l.resolve(s, target, run, user.as_deref())));
     }
@@ -989,7 +1036,7 @@ fn shown_value(ctx: &Ctx, d: &Daemons, s: &Setting, target: &str, run: Option<&s
     // a value (or family ao forces it)
     if env_layered(s) {
         if let Some(data) = ctx.env.ao_data.as_deref() {
-            let user = if s.accounts { caller(ctx.env)? } else { None };
+            let user = if s.accounts { whose(ctx)? } else { None };
             let r = EnvLayers { ao_home: &ctx.env.ao_home, ao_data: data, deps: ctx.deps }.resolve(s, target, run, user.as_deref());
             if r.forced || r.own.is_some() || r.caller.is_some() || r.account.is_some() || !r.candidates.is_empty() {
                 return Ok(Shown::Layered(r));
@@ -1165,6 +1212,16 @@ fn get(ctx: &Ctx, key: &str, family: Option<&str>, run: Option<&str>, as_json: b
     if as_json {
         let mut v = shown_json(s, &sh);
         v["family"] = json!(target);
+        // FOR WHOM A VALUE OF ITS OWN HOLDS: the families, and (to who may
+        // write them: `configure` on ao) the accounts
+        if let (true, Some(data)) = (layered(s), ctx.env.ao_data.as_deref()) {
+            let l = Layers::new(data, ctx.deps);
+            let fams: Vec<String> = ctx.deps.families().map(str::to_string).chain(ctx.cats.families.iter().map(|(c, _)| c.family.clone())).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+            v["families_own"] = json!(l.keep_own(s, fams.iter().map(String::as_str)));
+            if s.is_user() && require_on(ctx.env, "configure", Some("ao")).is_ok() {
+                v["accounts_own"] = json!(l.accounts_own(s));
+            }
+        }
         println!("{}", serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?);
         return Ok(());
     }
@@ -1188,7 +1245,7 @@ fn get(ctx: &Ctx, key: &str, family: Option<&str>, run: Option<&str>, as_json: b
             }
             if !r.forced {
                 if (s.is_user() || s.accounts) && r.account.is_some() {
-                    println!("  reset to inherited (your account) → {} [{}]", shown(&r.family_value), r.family_from);
+                    println!("  reset to inherited ({}) → {} [{}]", ctx.account.map(|a| format!("account {a}")).unwrap_or_else(|| "your account".into()), shown(&r.family_value), r.family_from);
                 } else if target != GLOBAL && r.own.is_some() {
                     println!("  reset to inherited ({target}) → {} [{}]", shown(&r.inherited), r.inherited_from);
                 }
@@ -1268,6 +1325,45 @@ fn change_at(ctx: &Ctx, key: &str, value: Option<Value>, family: Option<&str>, n
         return Err(format!("{}: only a key-value of the estate's records differs per node — drop --node", s.key));
     }
     change(ctx, key, value, family)
+}
+
+/// MAY `account`'S OWN VALUE of `s` BE READ OR WRITTEN HERE (`--account A`):
+/// a per-account key-value, no family and no node beside it (an account's
+/// value holds in every family), a name that can name an account; one's own
+/// account by one's session, another's with `configure` on ao.
+fn of_account(ctx: &Ctx, s: &Setting, account: &str, family: Option<&str>, node: Option<&str>) -> Result<(), String> {
+    if !(s.is_user() || s.accounts) {
+        return Err(format!("{}: not a per-account key-value (scope {}) — it has one value for all accounts; drop --account", s.key, scope_tag(s)));
+    }
+    if family.is_some_and(|f| !f.trim().is_empty()) {
+        return Err(format!("{}: --account names an account's own value, which holds in every family — drop --family (or drop --account: the family's value, for all accounts)", s.key));
+    }
+    if node.is_some_and(|n| !n.trim().is_empty()) {
+        return Err(format!("{}: only a key-value of the estate's records differs per node — drop --node", s.key));
+    }
+    stores::user_file_name(account)?;
+    if caller(ctx.env)?.as_deref() != Some(account) {
+        require_on(ctx.env, "configure", Some("ao")).map_err(|e| format!("{}: the value of another account ({account}) — {e}", s.key))?;
+    }
+    Ok(())
+}
+
+/// A NAMED ACCOUNT'S OWN VALUE (`set key --account A`, `reset key --account
+/// A` — the Configuration table's `accounts` column: a list of accounts is
+/// one such call per account): written where the caller's own is, in that
+/// account's preferences (an environment key-value: its layer file).
+fn change_account(ctx: &Ctx, key: &str, value: Option<Value>, account: &str, family: Option<&str>, node: Option<&str>) -> Result<(), String> {
+    let s = find(ctx.cats, key)?;
+    of_account(ctx, s, account, family, node)?;
+    let typed = match &value {
+        Some(v) => Some(validate(s, v)?),
+        None => None,
+    };
+    let words = format!("account {account} — over the family values, in every family");
+    if layered(s) {
+        return write_layered(ctx, s, typed, At::Account(account.to_string()), &words);
+    }
+    change_env_layer_as(ctx, s, typed, EnvAt::Account(account.to_string()), Some(&words))
 }
 
 /// A RECORD's value: the node's override, else the estate-wide value,
@@ -1468,7 +1564,6 @@ fn history(ctx: &Ctx, key: Option<&str>, since: Option<&str>, json: bool) -> Res
 
 fn change_layered(ctx: &Ctx, s: &Setting, typed: Option<Value>, family: Option<&str>) -> Result<(), String> {
     let env = ctx.env;
-    let data = env.data()?;
     let at = match family {
         Some(f) => {
             known_family(ctx, f)?;
@@ -1480,6 +1575,15 @@ fn change_layered(ctx: &Ctx, s: &Setting, typed: Option<Value>, family: Option<&
     if let At::Layer(f) = &at {
         require_on(env, "configure", Some(&layers::rights_object(f))).map_err(|e| format!("{}: {e}", s.key))?;
     }
+    let words = layer_words(&at);
+    write_layered(ctx, s, typed, at, &words)
+}
+
+/// The write of [`change_layered`] at a layer already chosen and permitted;
+/// `words` say whose value it is.
+fn write_layered(ctx: &Ctx, s: &Setting, typed: Option<Value>, at: At, words: &str) -> Result<(), String> {
+    let env = ctx.env;
+    let data = env.data()?;
     let l = Layers::new(data, ctx.deps);
     let old = match &at {
         At::Layer(f) => layers::layer_value(data, f, s),
@@ -1493,7 +1597,7 @@ fn change_layered(ctx: &Ctx, s: &Setting, typed: Option<Value>, family: Option<&
             Some(v) => shown(v),
             None => "(inherited)".into(),
         };
-        dry_said(&format!("{} {} → {}   ({})", s.key, old.as_ref().map(shown).unwrap_or_else(|| "(not set)".into()), new, layer_words(&at)));
+        dry_said(&format!("{} {} → {}   ({words})", s.key, old.as_ref().map(shown).unwrap_or_else(|| "(not set)".into()), new));
         return Ok(());
     }
     l.write(s, &at, typed.as_ref())?;
@@ -1512,8 +1616,8 @@ fn change_layered(ctx: &Ctx, s: &Setting, typed: Option<Value>, family: Option<&
     };
     let now = l.resolve(s, &target, None, user);
     match &typed {
-        Some(v) => println!("{} = {}   ({})", s.key, shown(v), layer_words(&at)),
-        None => println!("{} reset to inherited at {} — now {} [{}]", s.key, layer_words(&at), shown(&now.value), now.source),
+        Some(v) => println!("{} = {}   ({words})", s.key, shown(v)),
+        None => println!("{} reset to inherited at {words} — now {} [{}]", s.key, shown(&now.value), now.source),
     }
     if now.forced && at != At::Layer(GLOBAL.into()) {
         println!("  note: forced by global — {} holds everywhere until the force is lifted", shown(&now.value));
@@ -1529,6 +1633,12 @@ fn change_layered(ctx: &Ctx, s: &Setting, typed: Option<Value>, family: Option<&
 /// the permission the host's line needs (`configure` on ao, not only on the
 /// family): these settings name programs, directories and addresses.
 fn change_env_layer(ctx: &Ctx, s: &Setting, typed: Option<Value>, at: EnvAt) -> Result<(), String> {
+    change_env_layer_as(ctx, s, typed, at, None)
+}
+
+/// [`change_env_layer`]; `whose` says whose value it is where it is not the
+/// caller's own account (`--account A`).
+fn change_env_layer_as(ctx: &Ctx, s: &Setting, typed: Option<Value>, at: EnvAt, whose: Option<&str>) -> Result<(), String> {
     let env = ctx.env;
     let data = env.data()?;
     if let Some(why) = host_bound(s) {
@@ -1542,9 +1652,10 @@ fn change_env_layer(ctx: &Ctx, s: &Setting, typed: Option<Value>, at: EnvAt) -> 
         }
         EnvAt::Account(u) => ("account", u.clone()),
     };
-    let words = match &at {
-        EnvAt::Family(f) => layer_words(&At::Layer(f.clone())),
-        EnvAt::Account(u) => layer_words(&At::Account(u.clone())),
+    let words = match (&at, whose) {
+        (_, Some(w)) => w.to_string(),
+        (EnvAt::Family(f), _) => layer_words(&At::Layer(f.clone())),
+        (EnvAt::Account(u), _) => layer_words(&At::Account(u.clone())),
     };
     let l = EnvLayers { ao_home: &env.ao_home, ao_data: data, deps: ctx.deps };
     let old = l.held(&at, s);
@@ -1737,9 +1848,9 @@ by the same rules as in the GUI's Configuration window.
 
   aoex cfgs help [<family>|<group>|<family>.<group>|<key>]   this text, or one part
   aoex cfgs list keys [--catalogue-family F] [--family F] [--group G] [--scope S] [--for P] [--output json]
-  aoex cfgs get key --key K [--family F] [--for P] [--output json]
-  aoex cfgs set key --key K --value V [--family F]
-  aoex cfgs reset key --key K [--family F]  |  aoex cfgs reset key --group G [--family F]
+  aoex cfgs get key --key K [--family F] [--account A] [--for P] [--output json]
+  aoex cfgs set key --key K --value V [--family F | --account A]
+  aoex cfgs reset key --key K [--family F | --account A]  |  aoex cfgs reset key --group G [--family F]
   aoex cfgs force key --key K | --group G [--clear true]
   aoex cfgs list changes [--key K | --group G] [--since DATE] [--output json]
   Each also in the other order: aoex cfgs key get --key K, aoex cfgs key set …
@@ -1757,7 +1868,7 @@ GLOBAL AND FAMILY CONFIGURATION (a layered key-value — scope family or account
               when it runs the family: the default it gives its substrates
     own       the family's own value (set key --family F)
     account   your own value, for a per-account key-value (set key without
-              --family)
+              --family); another account's with set key --account A
   A FORCED global value (force key --key K | --group G, configure on ao) holds
   over every layer; a set below it is refused. reset key removes the value
   of one layer: the next weaker one holds again (reset to inherited).

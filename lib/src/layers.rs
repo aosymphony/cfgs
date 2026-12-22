@@ -25,6 +25,17 @@
 //! and every account — a lower layer is read-only and a write there is
 //! refused, naming the forcing layer.
 //!
+//! FOR WHOM A VALUE HOLDS — families and accounts (user 2026-12-22: the
+//! Configuration table's columns `families` and `accounts`: all, current,
+//! or a list): a value at GLOBAL holds for ALL families, one at OWN for
+//! that family (a list of families: one value per family's layer); a
+//! family layer's value holds for ALL accounts, an ACCOUNT's value for that
+//! account alone — in every family, an account's value is not kept per
+//! family. Any account may be named for a write (`aoex cfgs set key
+//! --account A`), not only the caller's: [`At::Account`] takes the name.
+//! [`Layers::keep_own`] names the families, [`Layers::accounts_own`] the
+//! accounts that hold a value of their own.
+//!
 //! The setting that is not layered (the estate's authorization policy, a
 //! daemon's running switches) keeps its one value; it is not inherited and
 //! not forced. A setting in an environment file of the installation has the
@@ -46,6 +57,13 @@ use std::sync::{Arc, Mutex};
 
 use crate::catalogue::{validate, Setting};
 use crate::stores;
+
+/// AN ACCOUNT AND ITS OWN VALUE of a per-account setting.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AccountValue {
+    pub account: String,
+    pub value: Value,
+}
 
 /// The family of the global configuration.
 pub const GLOBAL: &str = "ao";
@@ -476,6 +494,20 @@ impl<'a> Layers<'a> {
             return Vec::new();
         }
         families.into_iter().filter(|f| *f != GLOBAL).filter_map(|f| self.layer_value(f, s).map(|value| Candidate { family: f.to_string(), value })).collect()
+    }
+
+    /// WHICH ACCOUNTS HOLD A VALUE OF THEIR OWN of a per-account setting,
+    /// and that value — every account with preferences, by name. None for a
+    /// setting that is not per account, and none while the global value is
+    /// forced (an account's own value does not count then).
+    pub fn accounts_own(&self, s: &Setting) -> Vec<AccountValue> {
+        if !s.is_user() || self.forced(s) {
+            return Vec::new();
+        }
+        stores::pref_accounts(self.ao_data)
+            .into_iter()
+            .filter_map(|a| self.prefs(&a).get(&s.key).and_then(|v| validate(s, v).ok()).map(|value| AccountValue { account: a, value }))
+            .collect()
     }
 
     /// An account's stored values, as [`stores::load_prefs`] — read once.

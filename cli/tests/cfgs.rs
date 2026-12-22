@@ -260,6 +260,64 @@ fn global_and_family_configuration_on_the_command_line() {
     assert!(err(&e.cfgs(&["force", "key", "--group", "colours"])).contains("nor a group"));
 }
 
+/// A NAMED ACCOUNT'S OWN VALUE (`--account A`, the Configuration table's
+/// `accounts` column): set, read and reset for any account of a per-account
+/// key-value; it holds in every family; never with --family, never for a
+/// key-value that has one value for all accounts; another account's needs
+/// `configure` on ao on an estate with accounts.
+#[test]
+fn a_named_accounts_own_value_on_the_command_line() {
+    let e = estate();
+    let ok = |args: &[&str]| {
+        let o = e.cfgs(args);
+        assert!(o.status.success(), "{args:?}: {}", err(&o));
+        out(&o)
+    };
+    let k = "demo.tables.max-length";
+    ok(&["set", "key", "--key", k, "--value", "60", "--family", "pkmg"]);
+    // a list of accounts: one call per account
+    for a in ["bob", "carl"] {
+        assert!(ok(&["set", "key", "--key", k, "--value", "30", "--account", a]).contains(&format!("{k} = 30   (account {a} — over the family values, in every family)")));
+    }
+    assert_eq!(cfgs_lib::stores::load_prefs(&e.data, "bob").get(k), Some(&serde_json::json!(30)));
+    // the caller's own account (anna) holds none: the family's value
+    assert!(ok(&["get", "key", "--key", k, "--family", "pkmg"]).starts_with(&format!("pkmg: {k} = 60   [own]")));
+    let g = ok(&["get", "key", "--key", k, "--family", "pkmg", "--account", "bob"]);
+    assert!(g.starts_with(&format!("pkmg: {k} = 30   [account]")) && g.contains("reset to inherited (account bob) → 60 [own]"), "{g}");
+    // in every family
+    assert!(ok(&["get", "key", "--key", k, "--family", "ctnr", "--account", "carl"]).contains("= 30   [account]"));
+    // who holds a value of its own
+    let j: serde_json::Value = serde_json::from_str(&ok(&["get", "key", "--key", k, "--output", "json"])).unwrap();
+    assert_eq!(j["families_own"], serde_json::json!([{"family": "pkmg", "value": 60}]), "{j}");
+    assert_eq!(j["accounts_own"], serde_json::json!([{"account": "bob", "value": 30}, {"account": "carl", "value": 30}]), "{j}");
+    // a dry run writes nothing
+    assert!(ok(&["set", "key", "--key", k, "--value", "31", "--account", "bob", "--dry-run", "true"]).contains("30 → 31   (account bob"));
+    assert_eq!(cfgs_lib::stores::load_prefs(&e.data, "bob").get(k), Some(&serde_json::json!(30)));
+    // reset: all accounts but carl take the family's value again
+    assert!(ok(&["reset", "key", "--key", k, "--account", "bob"]).contains("reset to inherited at account bob"));
+    assert!(!cfgs_lib::stores::load_prefs(&e.data, "bob").contains_key(k));
+    assert!(cfgs_lib::stores::load_prefs(&e.data, "carl").contains_key(k));
+    // an empty --account (a card's) is the command without it
+    assert!(ok(&["get", "key", "--key", k, "--family", "pkmg", "--account", ""]).contains("= 60   [own]"));
+    // the audit names the account
+    assert!(ok(&["list", "changes", "--key", k]).contains("account:bob") || ok(&["list", "changes", "--key", k]).contains("bob"));
+    // refusals
+    let no = |args: &[&str], why: &str| {
+        let o = e.cfgs(args);
+        assert!(!o.status.success() && err(&o).contains(why), "{args:?}: {} {}", out(&o), err(&o));
+    };
+    no(&["set", "key", "--key", k, "--value", "30", "--account", "bob", "--family", "pkmg"], "drop --family");
+    no(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--account", "bob"], "not a per-account key-value");
+    no(&["set", "key", "--key", k, "--value", "30", "--account", "../x"], "cannot name a preferences file");
+    no(&["set", "key", "--key", k, "--value", "many", "--account", "bob"], k);
+    no(&["reset", "key", "--group", "tables", "--account", "bob"], "one key-value at a time");
+    // an estate with accounts: another account's value needs the permission
+    let users = e.data.join("ao/users.toml");
+    usrl_lib::Auth::with_paths(users, e.home.join("config/roles.yaml")).register("anna", "correct-horse-1", &[], None).unwrap();
+    no(&["set", "key", "--key", k, "--value", "30", "--account", "bob"], "the value of another account (bob)");
+    assert!(!cfgs_lib::stores::load_prefs(&e.data, "bob").contains_key(k));
+}
+
 /// `list` BY GROUP, in the vocabulary's order; `--group` one of them;
 /// `--family F` the family's Configuration.
 #[test]

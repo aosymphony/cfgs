@@ -82,6 +82,22 @@ pub fn set_pref(ao_data: &Path, user: &str, key: &str, value: Option<Value>) -> 
     save_prefs(ao_data, user, &m)
 }
 
+/// THE ACCOUNTS THAT KEEP VALUES OF THEIR OWN: the name of every
+/// preferences file, sorted — the accounts a per-account key-value may
+/// differ for. (A name is the file's: a character a file name cannot hold
+/// reads `_` there.)
+pub fn pref_accounts(ao_data: &Path) -> Vec<String> {
+    let mut out: Vec<String> = std::fs::read_dir(prefs_dir(ao_data))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| e.file_name().to_str().and_then(|n| n.strip_suffix(".json")).map(str::to_string))
+        .filter(|n| !n.is_empty() && !n.starts_with('.'))
+        .collect();
+    out.sort();
+    out
+}
+
 /// The account in local mode (an estate without accounts): the OS user.
 pub fn local_user() -> String {
     std::env::var("USER").or_else(|_| std::env::var("LOGNAME")).ok().filter(|u| !u.trim().is_empty()).unwrap_or_else(|| "local".into())

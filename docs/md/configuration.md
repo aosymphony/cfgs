@@ -171,9 +171,9 @@ shell already carries the variable.
 ```
 aoex cfgs help [<family>|<group>|<family>.<group>|<key>]
 aoex cfgs list keys [--catalogue-family F] [--family F] [--group G] [--scope user|instance|estate] [--for P] [--output json]
-aoex cfgs get key --key <key> [--family F] [--node N] [--for P] [--output json]
-aoex cfgs set key --key <key> --value <value> [--family F | --node N]
-aoex cfgs reset key --key <key> [--family F | --node N]
+aoex cfgs get key --key <key> [--family F] [--account A] [--node N] [--for P] [--output json]
+aoex cfgs set key --key <key> --value <value> [--family F | --account A | --node N]
+aoex cfgs reset key --key <key> [--family F | --account A | --node N]
 aoex cfgs reset key --group G [--family F]
 aoex cfgs force key --key <key> | --group <group> [--clear true]
 ```
@@ -209,6 +209,18 @@ aoex cfgs force key --key <key> | --group <group> [--clear true]
   (§3): a GUI daemon's switch through the daemon (`--family F` names it), an
   environment key-value in its file (the global value; `--family F` writes F's own, §7.2.1),
   naming when the change counts and the service to restart.
+- **`--account A`** — a per-account key-value's own value of the account A (not only of your own): `set key` and `reset key` write and remove it, `get key` shows the value in force for A.
+  - It holds for that account alone, in every family, over the family values: it is refused with `--family`, and for a key-value that has one value for all accounts.
+  - Your own account needs your session, another account `configure` on ao.
+  - `reset key --group G` takes no `--account`: one key-value at a time.
+  - `get key --output json` names who holds a value of its own: `families_own` (family, value), and with `configure` on ao `accounts_own` (account, value).
+- **For whom a value holds** — the two columns `families` and `accounts` of the Configuration table, as commands:
+  - families `all`: `set key --key K --value V --family ao` (the global value).
+  - families `current` or a list: `set key --key K --value V --family F`, once per family.
+  - accounts `all`: no account's value — the family's value holds for every account.
+  - accounts `current`: `set key --key K --value V` (your own account, a per-account key-value).
+  - accounts a list: `set key --key K --value V --account A`, once per account.
+  - an account's value is not kept per family: with accounts other than `all` the families are `all`.
 - **`--node N`** — a key-value of the estate's records (§3.1) that may differ per node: `set key` and `reset key` write and remove that node's override; `get key` shows the value in force on that node (its override, else the estate's).
 - **`force key`** — force the global value of a layered key-value, or of every
   layered key-value of a group, over every family and every account;

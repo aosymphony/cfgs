@@ -4,11 +4,11 @@
 .SH NAME
 aoex\-cfgs\-set\-key \- Change the value of one key where it lives
 .SH SYNOPSIS
-\fBaoex\-cfgs\-set\-key\fR <\fB\-\-key\fR> <\fB\-\-value\fR> [\fB\-\-family\fR] [\fB\-\-node\fR] [\fB\-\-dry\-run\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+\fBaoex\-cfgs\-set\-key\fR <\fB\-\-key\fR> <\fB\-\-value\fR> [\fB\-\-family\fR] [\fB\-\-account\fR] [\fB\-\-node\fR] [\fB\-\-dry\-run\fR] [\fB\-h\fR|\fB\-\-help\fR] 
 .SH DESCRIPTION
 Change the value of one key where it lives.
 .PP
-A layered key\-value: without \-\-family your account\*(Aqs own value (a per\-account key\-value) or the GLOBAL value (family ao); with \-\-family F that family\*(Aqs override (`\-\-family ao` is the global one). A key\-value forced by global is refused below it. An estate key\-value goes into its environment file — the global value — and the command names the service that must restart; with \-\-family F it is F\*(Aqs own value, handed to F\*(Aqs commands. A GUI daemon\*(Aqs switch goes to its daemon.
+A layered key\-value: without \-\-family your account\*(Aqs own value (a per\-account key\-value) or the GLOBAL value (family ao); with \-\-family F that family\*(Aqs override (`\-\-family ao` is the global one); with \-\-account A the own value of that account (a per\-account key\-value). A key\-value forced by global is refused below it. An estate key\-value goes into its environment file — the global value — and the command names the service that must restart; with \-\-family F it is F\*(Aqs own value, handed to F\*(Aqs commands. A GUI daemon\*(Aqs switch goes to its daemon.
 .SH OPTIONS
 .TP
 \fB\-\-key\fR \fI<KEY>\fR
@@ -19,6 +19,9 @@ Its new value (`aoex cfgs help <key>` names what is allowed)
 .TP
 \fB\-\-family\fR \fI<FAMILY>\fR
 The family whose value is written (its override; ao = global). Empty = your account\*(Aqs own value (a per\-account key\-value), else the global value (family ao); a GUI daemon\*(Aqs key\-value: every daemon\*(Aqs
+.TP
+\fB\-\-account\fR \fI<ACCOUNT>\fR
+The account whose own value is written (a per\-account key\-value): it holds for that account alone, in every family, over the family values — not with \-\-family. Another account than your own needs `configure` on ao. Empty = your own account (a per\-account key\-value without \-\-family)
 .TP
 \fB\-\-node\fR \fI<NODE>\fR
 A per\-node value of the estate\*(Aqs records (a key\-value whose help says it may differ per node): that node\*(Aqs override beside the estate\-wide value. Empty = the estate\-wide value

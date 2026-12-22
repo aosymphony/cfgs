@@ -4,7 +4,7 @@
 .SH NAME
 aoex\-cfgs\-get\-key \- Show the value of one key\-value in force and where it comes from
 .SH SYNOPSIS
-\fBaoex\-cfgs\-get\-key\fR <\fB\-\-key\fR> [\fB\-\-family\fR] [\fB\-\-node\fR] [\fB\-\-for\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+\fBaoex\-cfgs\-get\-key\fR <\fB\-\-key\fR> [\fB\-\-family\fR] [\fB\-\-account\fR] [\fB\-\-node\fR] [\fB\-\-for\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
 .SH DESCRIPTION
 Show the value of one key\-value in force and where it comes from.
 .PP
@@ -16,6 +16,9 @@ The key (`fgui.tables.max\-length`)
 .TP
 \fB\-\-family\fR \fI<FAMILY>\fR
 The family whose value in force is shown. Empty = the global value (family ao)
+.TP
+\fB\-\-account\fR \fI<ACCOUNT>\fR
+The account whose value in force is shown (a per\-account key\-value; another account\*(Aqs needs `configure` on ao). Empty = your own account
 .TP
 \fB\-\-node\fR \fI<NODE>\fR
 A per\-node value of the estate\*(Aqs records (a key\-value whose help says it may differ per node): the value in force on that node (its override, else the estate\-wide value). Empty = the estate\-wide value

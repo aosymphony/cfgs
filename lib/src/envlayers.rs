@@ -153,6 +153,22 @@ impl EnvLayers<'_> {
         load(&at.path(self.ao_data).ok()?).get(&s.key).and_then(|v| validate(s, v).ok())
     }
 
+    /// WHICH ACCOUNTS HOLD A VALUE OF THEIR OWN of an environment setting
+    /// (`accounts: true`), and that value, by name.
+    pub fn accounts_own(&self, s: &Setting) -> Vec<crate::layers::AccountValue> {
+        if !s.accounts || !env_layered(s) {
+            return Vec::new();
+        }
+        let mut names: Vec<String> = std::fs::read_dir(accounts_dir(self.ao_data))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| e.file_name().to_str().and_then(|n| n.strip_suffix(".json")).map(str::to_string))
+            .collect();
+        names.sort();
+        names.into_iter().filter_map(|a| self.held(&EnvAt::Account(a.clone()), s).map(|value| crate::layers::AccountValue { account: a, value })).collect()
+    }
+
     /// The host's line, as a value of the setting.
     pub fn host(&self, s: &Setting) -> Option<Value> {
         stores::setting_env_value(self.ao_home, s).and_then(|(v, _)| validate(s, &Value::String(v)).ok())
