@@ -100,29 +100,18 @@ pub struct Deps {
     rows: BTreeMap<String, (String, Vec<String>)>,
 }
 
-#[derive(Deserialize)]
-struct DepsFile {
-    #[serde(default)]
-    families: Vec<DepsRow>,
-}
-#[derive(Deserialize)]
-struct DepsRow {
-    family: String,
-    #[serde(default)]
-    class: String,
-    #[serde(default, rename = "require-all")]
-    require_all: Vec<String>,
-}
-
-pub const DEPS_REL: &str = "specs/deploy/family-deps.yaml";
+/// The file's place in the ao plane — the schema's own constant.
+pub const DEPS_REL: &str = fndn_prim::fleet::FamilyDeps::REL;
 
 impl Deps {
+    /// The file through its typed schema (fndn_prim::fleet::FamilyDeps, the
+    /// one parse of family-deps.yaml); here every option of an engine choice
+    /// `a|b` is in the closure.
     pub fn parse(yaml: &str) -> Result<Deps, String> {
-        let f: DepsFile = serde_yaml::from_str(yaml).map_err(|e| format!("family-deps: {e}"))?;
+        let f = fndn_prim::fleet::FamilyDeps::parse(yaml)?;
         let mut rows = BTreeMap::new();
         for r in f.families {
-            // an alternative is written `a|b`: either is in the closure
-            let closure = r.require_all.iter().flat_map(|x| x.split('|')).map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
+            let closure = r.require_all.iter().flat_map(|c| c.options().iter().cloned()).collect();
             rows.insert(r.family, (r.class, closure));
         }
         Ok(Deps { rows })
