@@ -358,7 +358,27 @@ fn a_named_account_that_does_not_exist_is_refused() {
     std::fs::write(&usrm, "#!/bin/sh\nd=$(dirname \"$0\")\necho \"$*\" >> \"$d/asked\"\nif [ -f \"$d/refuse\" ]; then cat \"$d/refuse\" >&2; exit 1; fi\ncat \"$d/answer\"\n").unwrap();
     std::fs::set_permissions(&usrm, std::fs::Permissions::from_mode(0o755)).unwrap();
     std::fs::write(bin.join("answer"), r#"[{"name": "anna", "roles": ["admin"]}, {"name": "bob", "roles": []}]"#).unwrap();
-    let run = |args: &[&str]| e.command(args).env("AO_SESSION", &tok).env("AO_PLUGIN_DIR", &bin).env("PATH", "/usr/bin:/bin").output().unwrap();
+    // the binary under test in a folder of its own: usrm is also looked for
+    // beside the running binary, and a shared build folder holds an
+    // `aoex-usrm` there — "not installed here" would never be seen
+    let alone = e.home.join("alone");
+    std::fs::create_dir_all(&alone).unwrap();
+    let exe = alone.join("aoex-cfgs");
+    if std::fs::hard_link(env!("CARGO_BIN_EXE_aoex-cfgs"), &exe).is_err() {
+        std::fs::copy(env!("CARGO_BIN_EXE_aoex-cfgs"), &exe).unwrap();
+    }
+    let run = |args: &[&str]| {
+        let from = e.command(args);
+        let mut c = Command::new(&exe);
+        c.args(from.get_args());
+        for (k, v) in from.get_envs() {
+            match v {
+                Some(v) => c.env(k, v),
+                None => c.env_remove(k),
+            };
+        }
+        c.env("AO_SESSION", &tok).env("AO_PLUGIN_DIR", &bin).env("PATH", "/usr/bin:/bin").output().unwrap()
+    };
     let ok = |args: &[&str]| {
         let o = run(args);
         assert!(o.status.success(), "{args:?}: {}", err(&o));
