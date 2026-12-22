@@ -15,6 +15,14 @@ use serde_json::{Map, Value};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Catalogue {
     pub family: String,
+    /// THE FAMILY'S FORMER NAMES, for one release after a rename: a key
+    /// `<former>.<part>.<name>` answers as `<family>.<part>.<name>` (`get`,
+    /// `set`, `reset`, `force`, `help` name the key of today); a former
+    /// key ([`Setting::aliases`]) may start with one. A former name equal
+    /// to the family (a catalogue before its rename's sweep) changes
+    /// nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub formerly: Vec<String>,
     #[serde(default)]
     pub sections: Vec<Section>,
     #[serde(default)]
@@ -301,9 +309,22 @@ pub fn parse(yaml: &str) -> Result<Catalogue, String> {
 }
 
 impl Catalogue {
-    /// The setting by its key, else by a former key (an alias).
+    /// The setting by its key, else by a former key (an alias), else by
+    /// the key under one of the family's former names.
     pub fn get(&self, key: &str) -> Option<&Setting> {
+        self.get_here(key).or_else(|| self.key_of_today(key).and_then(|k| self.get_here(&k)))
+    }
+    fn get_here(&self, key: &str) -> Option<&Setting> {
         self.settings.iter().find(|s| s.key == key).or_else(|| self.settings.iter().find(|s| s.answers_to(key))).or_else(|| self.settings.iter().find(|s| s.record_of(key).is_some()))
+    }
+    /// A key under one of the family's former names ([`Catalogue::formerly`])
+    /// written under its name of today; `None` for any other key.
+    pub fn key_of_today(&self, key: &str) -> Option<String> {
+        self.formerly.iter().filter(|f| **f != self.family).find_map(|f| key.strip_prefix(&format!("{f}.")).map(|rest| format!("{}.{rest}", self.family)))
+    }
+    /// The family's name of today or one of its former names.
+    pub fn answers_to_family(&self, f: &str) -> bool {
+        self.family == f || self.formerly.iter().any(|x| x == f)
     }
 }
 
@@ -314,6 +335,11 @@ impl Catalogue {
 /// with its variable (and file).
 pub fn check(c: &Catalogue) -> Vec<String> {
     let mut bad = Vec::new();
+    for f in &c.formerly {
+        if f.is_empty() || !f.chars().all(|x| x.is_ascii_lowercase() || x.is_ascii_digit()) {
+            bad.push(format!("formerly: `{f}` is no family name"));
+        }
+    }
     let mut seen = std::collections::BTreeSet::new();
     for s in &c.settings {
         if !s.key.starts_with(&format!("{}.", c.family)) {
@@ -331,7 +357,8 @@ pub fn check(c: &Catalogue) -> Vec<String> {
             bad.push(format!("{}: the key must be <family>.<part>.<name>", s.key));
         }
         for a in &s.aliases {
-            if !a.starts_with(&format!("{}.", c.family)) || a.split('.').any(str::is_empty) {
+            // a renamed family's former key may start with its former name (formerly)
+            if !std::iter::once(&c.family).chain(&c.formerly).any(|f| a.starts_with(&format!("{f}."))) || a.split('.').any(str::is_empty) {
                 bad.push(format!("{}: the former key `{a}` must start with the family `{}.`", s.key, c.family));
             }
             if c.settings.iter().any(|o| o.key == *a) || c.settings.iter().filter(|o| o.aliases.contains(a)).count() > 1 {
