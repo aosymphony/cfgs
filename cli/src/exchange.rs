@@ -23,8 +23,11 @@ use super::{change, change_at, dry_said, find, force, known_family, layered, rec
 fn collect(ctx: &Ctx, catalogue: Option<&str>, group: Option<&str>) -> Result<exchange::Document, String> {
     let data = ctx.env.data()?;
     let rows = selected(ctx.cats, catalogue, None, group, GLOBAL)?;
-    // every family a layer may belong to: the closure's and the catalogues'
-    let families: BTreeSet<String> = std::iter::once(GLOBAL.to_string()).chain(ctx.deps.families().map(str::to_string)).chain(ctx.cats.families.iter().map(|(c, _)| c.family.clone())).collect();
+    // every family a layer may belong to: the closure's, the catalogues' and
+    // every family a layer file is stored for (a value set for a family
+    // the closure does not name is still part of the configuration)
+    let stored = std::fs::read_dir(data).into_iter().flatten().flatten().filter(|d| layers::layer_path(data, &d.file_name().to_string_lossy()).is_file()).map(|d| d.file_name().to_string_lossy().into_owned());
+    let families: BTreeSet<String> = std::iter::once(GLOBAL.to_string()).chain(ctx.deps.families().map(str::to_string)).chain(ctx.cats.families.iter().map(|(c, _)| c.family.clone())).chain(stored).collect();
     let envs = EnvLayers { ao_home: &ctx.env.ao_home, ao_data: data, deps: ctx.deps };
     let mut doc = exchange::Document::new(catalogue, group);
     for (_, s) in rows {
