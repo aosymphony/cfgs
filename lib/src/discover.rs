@@ -94,10 +94,10 @@ pub fn fleet(root: &Path) -> Catalogues {
     collect(checkout_dirs(&fleet_root(root)).into_iter().map(|d| d.join(CATALOGUE_REL)).filter(|f| f.is_file()).collect())
 }
 
-const SIDES: [&str; 3] = ["op", "cl", "in"];
+const SIDES: [&str; 4] = ["op", "cl", "internal", "in"];
 
 /// The fleet root a directory stands for: a side directory of the layout
-/// (op/, cl/, in/ with an op/ beside it) or a checkout inside one stands for
+/// (op/, cl/, internal/ with an op/ beside it) or a checkout inside one stands for
 /// the directory above it; any other directory (a flat fleet) is the root
 /// itself, returned as given.
 pub(crate) fn fleet_root(dir: &Path) -> PathBuf {
@@ -113,7 +113,7 @@ pub(crate) fn fleet_root(dir: &Path) -> PathBuf {
 }
 
 /// The checkout of a family in a fleet root: the first of op/<x>, cl/<x>,
-/// in/<x>, <x> that exists (a split family's open checkout before its
+/// internal/<x>, <x> that exists (a split family's open checkout before its
 /// closed one); nothing there → op/<x> on a layout fleet, else <x>.
 pub(crate) fn checkout_dir(root: &Path, family: &str) -> PathBuf {
     let found = SIDES.iter().map(|s| root.join(s).join(family)).chain([root.join(family)]).find(|d| d.is_dir());
@@ -121,7 +121,7 @@ pub(crate) fn checkout_dir(root: &Path, family: &str) -> PathBuf {
 }
 
 /// Every checkout of a fleet root, sorted by family: the directories under
-/// op/, cl/, in/ and the root itself (symlinks passed over), the first per
+/// op/, cl/, internal/ and the root itself (symlinks passed over), the first per
 /// family name (op before cl: a split family is its open checkout).
 fn checkout_dirs(root: &Path) -> Vec<PathBuf> {
     let mut seen: std::collections::BTreeMap<String, PathBuf> = Default::default();
