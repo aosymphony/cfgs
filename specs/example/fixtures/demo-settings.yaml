@@ -1,6 +1,6 @@
 # A FICTITIOUS family's settings catalogue — the examples install it into their
 # scratch estate as $AO_HOME/demo/specs/configs/settings.yaml. Same format as
-# every shipped catalogue (ao-fgui/specs/configs/settings.yaml has it in full):
+# every shipped catalogue (ao-guip/specs/configs/settings.yaml has it in full):
 # one estate key-value in ao.env, one in its own environment file, three
 # layered (instance) key-values cfgs stores itself.
 family: demo

@@ -4,7 +4,7 @@
 //! product or suite config which override the global; the global can be
 //! forced to override all (all that is config item specific)").
 //!
-//! A LAYERED setting (store `user-prefs`, `fgui-config` or `cfgs`) has a
+//! A LAYERED setting (store `user-prefs`, `guip-config` or `cfgs`) has a
 //! value per layer; the value in force for a family (the TARGET — the
 //! family whose GUI shows it, or the family whose code reads it) is, from
 //! the weakest to the strongest:
@@ -42,11 +42,11 @@
 //! same layers by a module of its own (`envlayers`): its global value is
 //! the host's line.
 //!
-//! WHERE A LAYER LIVES: `fgui-config` in the family's GUI file it always
-//! lived in (`$AO_DATA/<family>/fgui/config.json`, a field — absent is
+//! WHERE A LAYER LIVES: `guip-config` in the family's GUI file it always
+//! lived in (`$AO_DATA/<family>/guip/config.json`, a field — absent is
 //! inherited); every other layered value in `$AO_DATA/<family>/cfgs/
 //! layer.json` (`values`, and for ao also `forced` and `forced_groups`).
-//! An account's value stays in its preferences (`$AO_DATA/ao/fgui-prefs/
+//! An account's value stays in its preferences (`$AO_DATA/ao/guip-prefs/
 //! <account>.json`).
 
 use serde::{Deserialize, Serialize};
@@ -70,7 +70,7 @@ pub const GLOBAL: &str = "ao";
 
 /// A layered setting: one value per layer, inherited and overridable.
 pub fn layered(s: &Setting) -> bool {
-    matches!(s.store.as_str(), "user-prefs" | "fgui-config" | "cfgs")
+    matches!(s.store.as_str(), "user-prefs" | "guip-config" | "cfgs")
 }
 
 /// The rights object a layer's change needs `configure` on: `ao` for the
@@ -182,14 +182,14 @@ fn save_layer(ao_data: &Path, family: &str, l: &LayerFile) -> Result<(), String>
 }
 
 fn gui_config(ao_data: &Path, family: &str) -> PathBuf {
-    stores::fgui_state_dir(ao_data, family).join("config.json")
+    stores::guip_state_dir(ao_data, family).join("config.json")
 }
 
 /// A layer's own value of a setting — None when the layer holds none (or
 /// holds one that is no longer valid: then it is inherited).
 pub fn layer_value(ao_data: &Path, family: &str, s: &Setting) -> Option<Value> {
     let v = match s.store.as_str() {
-        "fgui-config" => stores::json_field(&gui_config(ao_data, family), &s.store_field()),
+        "guip-config" => stores::json_field(&gui_config(ao_data, family), &s.store_field()),
         _ => load_layer(ao_data, family).values.get(&s.key).cloned(),
     }?;
     validate(s, &v).ok()
@@ -203,7 +203,7 @@ pub fn set_layer_value(ao_data: &Path, family: &str, s: &Setting, v: Option<Valu
     }
     match s.store.as_str() {
         // absent = inherited: a missing file starts EMPTY, not with defaults
-        "fgui-config" => stores::set_json_field(&gui_config(ao_data, family), &s.store_field(), v, Value::Object(Map::new())).map(|_| ()),
+        "guip-config" => stores::set_json_field(&gui_config(ao_data, family), &s.store_field(), v, Value::Object(Map::new())).map(|_| ()),
         _ => {
             let mut l = load_layer(ao_data, family);
             match v {
@@ -460,7 +460,7 @@ impl<'a> Layers<'a> {
     /// A layer's own value of a setting, as [`layer_value`] — read once.
     pub fn layer_value(&self, family: &str, s: &Setting) -> Option<Value> {
         let v = match s.store.as_str() {
-            "fgui-config" => self.reads.gui(self.ao_data, family).as_ref().as_ref().and_then(|v| v.get(s.store_field().as_str()).cloned()),
+            "guip-config" => self.reads.gui(self.ao_data, family).as_ref().as_ref().and_then(|v| v.get(s.store_field().as_str()).cloned()),
             _ => self.reads.layer(self.ao_data, family).values.get(&s.key).cloned(),
         }?;
         validate(s, &v).ok()
@@ -579,7 +579,7 @@ impl<'a> Layers<'a> {
         for s in settings.into_iter().filter(|s| s.group == group && layered(s)) {
             let holds = match at {
                 At::Account(u) => s.is_user() && self.prefs(u).contains_key(&s.key),
-                At::Layer(f) => self.layer_value(f, s).is_some() || (s.store != "fgui-config" && self.reads.layer(self.ao_data, f).values.contains_key(&s.key)),
+                At::Layer(f) => self.layer_value(f, s).is_some() || (s.store != "guip-config" && self.reads.layer(self.ao_data, f).values.contains_key(&s.key)),
             };
             if !holds {
                 continue;
@@ -599,9 +599,9 @@ impl<'a> Layers<'a> {
 pub fn scope_tag(s: &Setting) -> &'static str {
     match s.store.as_str() {
         "user-prefs" => "account",
-        "fgui-config" | "cfgs" => "family",
-        "fgui-settings" => "instance",
-        "fgui-auth" | "login-policy" | "estate-records" => "estate",
+        "guip-config" | "cfgs" => "family",
+        "guip-settings" => "instance",
+        "guip-auth" | "login-policy" | "estate-records" => "estate",
         _ if s.scope == "estate" => "host",
         _ => "instance",
     }
@@ -612,7 +612,7 @@ pub fn scope_tag(s: &Setting) -> &'static str {
 /// catalogue's, every layered setting (it inherits or overrides each) and
 /// its GUI daemon's running switches.
 pub fn in_view(s: &Setting, target: &str) -> bool {
-    target == GLOBAL || s.family() == target || layered(s) || s.store == "fgui-settings"
+    target == GLOBAL || s.family() == target || layered(s) || s.store == "guip-settings"
 }
 
 /// THE TWO ITEMS OF A FAMILY'S CONFIGURATION: every setting of the view

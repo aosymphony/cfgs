@@ -12,7 +12,7 @@
 //!
 //! - the environment files of the size settings ([`ENV_RULES`]): the bench
 //!   sizes, the OSD memory target, the vvft class caps' `memory=`, the wfen
-//!   broker sizes, the fgui worker memory cap, wl.env's MEMORY_LIMIT;
+//!   broker sizes, the guip worker memory cap, wl.env's MEMORY_LIMIT;
 //! - `config/tape/libraries.yaml` — a cartridge's `capacity:`;
 //! - the stored objects that carry parameter values ([`STORE_KEYS`]): every
 //!   family's policies (`$AO_DATA/<family>/policies/…`, the version
@@ -77,7 +77,7 @@ pub const ENV_RULES: &[EnvRule] = &[
     EnvRule { key: "vvft.class.service.caps", file: "config/vvft/vvft.env", var: "AO_VVFT_CLASS_SERVICE_CAPS", part: Part::Item("memory"), reading: Reading::Binary },
     EnvRule { key: "wfen.broker.estate-size", file: "config/wfen.env", var: "AO_WFEN_BROKER_ESTATE_SIZE", part: Part::Whole, reading: Reading::Binary },
     EnvRule { key: "wfen.broker.family-size", file: "config/wfen.env", var: "AO_WFEN_BROKER_FAMILY_SIZE", part: Part::Whole, reading: Reading::Binary },
-    EnvRule { key: "fgui.worker.mem-max", file: "config/fgui.env", var: "AO_FGUI_WORKER_MEM_MAX", part: Part::Whole, reading: Reading::Binary },
+    EnvRule { key: "guip.worker.mem-max", file: "config/guip.env", var: "AO_GUIP_WORKER_MEM_MAX", part: Part::Whole, reading: Reading::Binary },
     EnvRule { key: "wlen.memory-limit", file: "config/wl.env", var: "MEMORY_LIMIT", part: Part::Whole, reading: Reading::BinaryAll },
 ];
 

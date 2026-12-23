@@ -59,7 +59,7 @@ The rule and the table: ao `docs/md/commands.md`, "The command groups".
 
 | Command | What it does |
 |---|---|
-| `aoex cfgs help [<topic>]` | explain the key-values: with no topic the command, the layers, the scopes, the permissions, the groups and every family's key-values; with a family (`fgui`), a group (`tables`), a family's group (`fgui.tables`) or a key, that part in full |
+| `aoex cfgs help [<topic>]` | explain the key-values: with no topic the command, the layers, the scopes, the permissions, the groups and every family's key-values; with a family (`guip`), a group (`tables`), a family's group (`guip.tables`) or a key, that part in full |
 | `aoex cfgs list keys [--catalogue-family F] [--family F] [--group G] [--scope S] [--for P] [--output json]` | the key-values by group, with the value in force, the scope and the source; without `--family` the global configuration (family ao) |
 | `aoex cfgs get key --key <key> [--family F] [--account A] [--node N] [--for P] [--output json]` | one key-value for one family: the value in force, every layer, and what a reset to inherited gives; `--account A` as it holds for that account; `--node N` a value of the estate's records as it holds on that node |
 | `aoex cfgs set key --key <key> --value <value> [--family F \| --account A \| --node N]` | change one key-value where it lives; `--family F` writes F's own value (`ao` = global); without it your account's value (a per-account key-value), else the global one; `--account A` the own value of that account (a per-account key-value; another account's needs `configure` on ao); a key-value of the estate's records (`moni.rules.<rule>.<field>`) goes into the one source in the estate store, `--node N` that node's override |
@@ -72,7 +72,7 @@ The rule and the table: ao `docs/md/commands.md`, "The command groups".
 | `aoex cfgs serve [--listen ADDR]` | the family's REST API (ao-ao `docs/md/rest-api.md`): the activities above over HTTP, port = the GUI port + 100; no card, not in `--help` |
 | `aoex cfgs set\|get policy` | the parameter policies of these commands ([`policies.md`](policies.md)) |
 
-- A key-value is named `<family>.<section>.<name>` (`fgui.tables.max-length`, `wfen.engine.service-account`).
+- A key-value is named `<family>.<section>.<name>` (`guip.tables.max-length`, `wfen.engine.service-account`).
 - `--catalogue-root <dir>` (every command; `AO_CFGS_CATALOGUE_ROOT`) reads the catalogues of a fleet of checkouts instead of the installed families; empty = the installed families' catalogues.
 - `--for P` (`AO_RUN_FAMILY`) resolves a value as it holds in a run of family P.
 - `help`, `list keys` and `get key` only read; `set key`, `reset key`, `force key`, `migrate units` and `migrate envs` write.
@@ -86,11 +86,11 @@ The rule and the table: ao `docs/md/commands.md`, "The command groups".
 ## Examples
 
 ```sh
-aoex cfgs help fgui.tables                       # one family's group, in full
+aoex cfgs help guip.tables                       # one family's group, in full
 aoex cfgs list keys --family pkmg --group storage     # pkmg's storage settings, each with its source
 aoex cfgs get key --family ctnr --key ctnr.runs.wl-launch           # one value, every layer
-aoex cfgs set key --key fgui.general.colour-mode --value forest --family pkmg
-aoex cfgs reset key --key fgui.general.colour-mode --family pkmg
+aoex cfgs set key --key guip.general.colour-mode --value forest --family pkmg
+aoex cfgs reset key --key guip.general.colour-mode --family pkmg
 aoex cfgs force key --group tables                           # family ao's table settings hold everywhere
 aoex cfgs migrate units --dry-run true                    # the size values this node holds without their unit
 aoex cfgs migrate units                              # convert them (8G → 8GiB), each change audited
@@ -120,4 +120,4 @@ aoex cfgs migrate envs                               # rename them to the derive
 
 ## In the GUI
 
-- The Configuration window (the line-1 ⚙): one window per group, the same code as `aoex cfgs` ([`../../../fgui/docs/md/configs.md`](../../../fgui/docs/md/configs.md) §6).
+- The Configuration window (the line-1 ⚙): one window per group, the same code as `aoex cfgs` ([`../../../guip/docs/md/configs.md`](../../../guip/docs/md/configs.md) §6).
