@@ -62,7 +62,7 @@ enum Top {
         /// (`fgui.tables`) or a key-value (`fgui.tables.max-length`).
         topic: Option<String>,
     },
-    /// List: keys — every key with its value in force, by group; changes — who changed which.
+    /// List: keys — every key with its value in force, by group; changes — who changed which; versions — the numbered changes a rollback goes back to.
     List {
         #[command(subcommand)]
         cmd: ListCmd,
@@ -86,6 +86,11 @@ enum Top {
     Force {
         #[command(subcommand)]
         cmd: ForceCmd,
+    },
+    /// Roll back: change — put back the values of a version of the audit.
+    Rollback {
+        #[command(subcommand)]
+        cmd: RollbackCmd,
     },
     /// Export: keys — the values stored at a layer and the forced keys, as one YAML file.
     Export {
@@ -138,6 +143,22 @@ enum ListCmd {
         /// From this date or time on (RFC 3339 prefix, `2026-11-01`).
         #[arg(long)]
         since: Option<String>,
+        /// The form of the answer: text or json.
+        #[arg(long, value_name = "OUTPUT", value_parser = ["text", "json"], default_value = "text")]
+        output: String,
+    },
+    /// The versions: every change of the audit numbered, the value before
+    /// and after, and whether a rollback can put it back.
+    ///
+    /// Version N is the configuration right after the N-th change; `aoex
+    /// cfgs rollback change --to N` goes back to it. With --key only that
+    /// key's changes (numbered as in the whole list). The chain is checked
+    /// first: a broken chain is refused (exit 1).
+    #[command(name = "versions")]
+    Versions {
+        /// Only the changes of this key. Empty = every change.
+        #[arg(long, value_name = "KEY")]
+        key: Option<String>,
         /// The form of the answer: text or json.
         #[arg(long, value_name = "OUTPUT", value_parser = ["text", "json"], default_value = "text")]
         output: String,
@@ -372,6 +393,37 @@ enum MigrateCmd {
 }
 
 #[derive(Subcommand)]
+enum RollbackCmd {
+    /// Put back the values of a version: every key-value changed after
+    /// change N gets the value it had before.
+    ///
+    /// Version N is the configuration right after the N-th line of the
+    /// audit (`aoex cfgs list versions` numbers them; 0 = before the first
+    /// change). For every key-value and layer changed after N (with --key,
+    /// that key only) the value before its first change after N is put back
+    /// — written as `set key`, `reset key` or `force key` write it, with
+    /// their permission, each in the audit marked `via rollback to N`. Every
+    /// value is checked against today's catalogue first; one it no longer
+    /// takes refuses the rollback, nothing written. A GUI daemon's switch and
+    /// the conversions of `migrate` are named and left as they are. The
+    /// chain must be unbroken.
+    #[command(name = "change")]
+    Change {
+        /// The version to go back to: the number of the last change kept
+        /// (`list versions`); 0 = before the first change.
+        #[arg(long, value_name = "VERSION")]
+        to: usize,
+        /// Only this key's changes. Empty = every key changed after the version.
+        #[arg(long, value_name = "KEY")]
+        key: Option<String>,
+        /// true = a DRY RUN: every value it would put back listed — nothing written.
+        #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+              action = clap::ArgAction::Set, default_value_t = false)]
+        dry_run: bool,
+    },
+}
+
+#[derive(Subcommand)]
 enum ExportCmd {
     /// Write the configuration as one YAML file: every value stored at a
     /// layer and every forced key.
@@ -467,7 +519,7 @@ const RENAMED: &[(&str, &str)] = &[("list", "keys"), ("get", "key"), ("set", "ke
 /// Every object word of a renamed verb (either number, and the former
 /// ones): a verb followed by one of them is the new form, a former form the
 /// shared layer rewrites, or a wrong object the parser names.
-const OBJECTS: &[&str] = &["key", "keys", "kv", "kvs", "change", "changes"];
+const OBJECTS: &[&str] = &["key", "keys", "kv", "kvs", "change", "changes", "version", "versions"];
 
 /// The released one-word commands renamed to other words: `history` is
 /// `list changes`.
@@ -610,6 +662,8 @@ fn run_in(env: &Env, cli: Cli) -> Result<(), String> {
         Top::Reset { cmd: ResetCmd::Key { key: None, group, family, dry_run, .. } } => reset_group(&Ctx { dry: dry_run, ..ctx }, group.as_deref().unwrap_or_default(), family.as_deref()),
         Top::Force { cmd: ForceCmd::Key { key, group, clear, dry_run } } => force(&Ctx { dry: dry_run, ..ctx }, key.as_deref().or(group.as_deref()).unwrap_or_default(), !clear),
         Top::List { cmd: ListCmd::Changes { key, group, since, output } } => history(&ctx, key.as_deref().or(group.as_deref()), since.as_deref(), output == "json"),
+        Top::List { cmd: ListCmd::Versions { key, output } } => versions::list(&ctx, named(key).as_deref(), output == "json"),
+        Top::Rollback { cmd: RollbackCmd::Change { to, key, dry_run } } => versions::rollback(&Ctx { dry: dry_run, ..ctx }, to, named(key).as_deref()),
         Top::Export { cmd: ExportCmd::Keys { catalogue, group, file } } => exchange::export(&ctx, named(catalogue).as_deref(), named(group).as_deref(), file.as_deref().filter(|f| !f.as_os_str().is_empty())),
         Top::Import { cmd: ImportCmd::Keys { file, dry_run } } => exchange::import(&Ctx { dry: dry_run, ..ctx }, &file),
         Top::Migrate { cmd: MigrateCmd::Units { dry_run, check, installer } } => migrate_units(&Ctx { dry: dry_run, ..ctx }, check, installer),
@@ -1971,6 +2025,8 @@ by the same rules as in the GUI's Configuration window.
   aoex cfgs reset key --key K [--family F | --account A]  |  aoex cfgs reset key --group G [--family F]
   aoex cfgs force key --key K | --group G [--clear true]
   aoex cfgs list changes [--key K | --group G] [--since DATE] [--output json]
+  aoex cfgs list versions [--key K] [--output json]
+  aoex cfgs rollback change --to N [--key K] [--dry-run true]
   aoex cfgs export keys [--catalogue-family F] [--group G] [--file FILE]
   aoex cfgs import keys --file FILE [--dry-run true]
   Each also in the other order: aoex cfgs key get --key K, aoex cfgs key set …
@@ -2244,6 +2300,7 @@ fn gen_man(out: &Path) -> Result<(), String> {
 }
 
 mod exchange;
+mod versions;
 
 #[cfg(test)]
 #[path = "command_tests.rs"]
