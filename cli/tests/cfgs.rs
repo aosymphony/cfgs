@@ -939,3 +939,44 @@ fn a_change_is_signalled_to_whoever_watches() {
     assert!(o.status.success() && !rec.exists());
     assert_eq!(cfgs_lib::notify::generation(&e.data), 4);
 }
+
+/// A STAGED ROLLOUT: node by node through a health gate (a stand-in that
+/// fails for one node), the nodes done put back on a failure and the
+/// estate value untouched; all nodes passing makes it the estate value and
+/// takes the overrides out; a dry run lists the steps; a key-value that
+/// cannot differ per node is refused.
+#[test]
+fn a_rollout_goes_node_by_node_and_rolls_back_on_a_failed_gate() {
+    let e = estate().with_records();
+    let key = "rec.rules.host.interval-secs";
+    e.ok(&["set", "key", "--key", key, "--value", "60"]);
+    e.ok(&["set", "key", "--key", key, "--value", "45", "--node", "ao02"]);
+    let gate = e.data.join("gate.sh");
+    std::fs::write(&gate, "#!/bin/sh\necho \"checked $1\" >> \"$(dirname \"$0\")/gates.txt\"\n[ \"$1\" = ao03 ] && { echo 'ceph: HEALTH_ERR'; exit 2; }\n[ \"$1\" = ao02 ] && exit 1\nexit 0\n").unwrap();
+    std::fs::set_permissions(&gate, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let cmd = format!("{} {{node}}", gate.display());
+    let dry = e.ok(&["rollout", "key", "--key", key, "--value", "30", "--nodes", "ao01,ao02,ao03", "--bake-secs", "0", "--health-command", &cmd, "--dry-run", "true"]);
+    assert!(dry.contains("step 2: rec.rules.host.interval-secs on node ao02 45 → 30") && dry.contains("for the estate"), "{dry}");
+    assert!(!e.data.join("gates.txt").exists(), "a dry run runs no gate");
+    // ao03 fails: ao01 and ao02 back to what they had, ao03's set undone, the estate value kept
+    let err = e.fails(&["rollout", "key", "--key", key, "--value", "30", "--nodes", "ao01,ao02,ao03", "--bake-secs", "0", "--health-command", &cmd]);
+    assert!(err.contains("the gate failed on node ao03 (exit 2: ceph: HEALTH_ERR)") && err.contains("3 node(s) done are back"), "{err}");
+    assert_eq!(std::fs::read_to_string(e.data.join("gates.txt")).unwrap(), "checked ao01\nchecked ao02\nchecked ao03\n");
+    assert!(e.ok(&["get", "key", "--key", key, "--node", "ao01"]).contains("= 60   [estate"));
+    assert!(e.ok(&["get", "key", "--key", key, "--node", "ao02"]).contains("= 45   [node ao02"));
+    assert!(e.ok(&["get", "key", "--key", key, "--node", "ao03"]).contains("= 60   [estate"));
+    assert!(e.ok(&["list", "changes"]).contains(&format!("(via rollout {key})")));
+    // a warn fails the gate when warns are not allowed
+    let err = e.fails(&["rollout", "key", "--key", key, "--value", "30", "--nodes", "ao01,ao02", "--bake-secs", "0", "--health-command", &cmd, "--allow-warn", "false"]);
+    assert!(err.contains("failed on node ao02 (exit 1"), "{err}");
+    // every node passes: the estate value, no overrides left
+    let ok = e.ok(&["rollout", "key", "--key", key, "--value", "30", "--nodes", "ao01,ao02", "--bake-secs", "0", "--health-command", &cmd]);
+    assert!(ok.contains("rolled out: rec.rules.host.interval-secs = 30 for the estate after 2 node(s)"), "{ok}");
+    assert!(e.ok(&["get", "key", "--key", key, "--node", "ao02"]).contains("= 30   [estate"));
+    assert!(!std::fs::read_to_string(e.home.join("config/rec/rules.yaml")).unwrap().contains("nodes"));
+    // refusals
+    assert!(e.fails(&["rollout", "key", "--key", "rec.ruleset.evaluator", "--value", "x", "--nodes", "ao01"]).contains("only a key-value of the estate's records that may differ per node"));
+    assert!(e.fails(&["rollout", "key", "--key", "demo.storage.archiver", "--value", "tar", "--nodes", "ao01"]).contains("node by node"));
+    assert!(e.fails(&["rollout", "key", "--key", key, "--value", "0", "--nodes", "ao01"]).contains("out of range"));
+    assert!(e.fails(&["rollout", "key", "--key", key, "--value", "30", "--nodes", "ao01,ao01"]).contains("named twice"));
+}

@@ -41,3 +41,22 @@ settings:
       - { value: "false", gives: "no event; services watch the change signal" }
       - { value: "true", gives: "cfgs.key.changed through the notifier's routes" }
     applies: [next-command]
+  - key: cfgs.rollout.health-command
+    group: integration
+    scope: estate
+    store: ao-env
+    env: AO_CFGS_ROLLOUT_HEALTH_COMMAND
+    parameter: health-command
+    label: rollout health gate
+    type: text
+    default: ""
+    help: >-
+      The health gate `aoex cfgs rollout key` runs for each node after its
+      bake time: a shell command, {node} the node's name; exit 0 pass, 1 warn,
+      anything else fail. Empty (the default): hlth's verdict of the node's
+      own agent, `aoex hlth status --scope ao --node true --url
+      http://{node}:7899`. --health-command of a call wins over it.
+    examples:
+      - { value: "", gives: "hlth's verdict of the node" }
+      - { value: "aoex moni check node --node {node}", gives: "a gate of your own" }
+    applies: [next-command]
