@@ -14,7 +14,7 @@ topic: providers
 | `ao-env`, `env-file` — lines of `$AO_HOME/config/ao.env` and `$AO_HOME/config/<file>` | written directly; a running service is named, never restarted |
 | `cfgs` — `$AO_DATA/<family>/cfgs/layer.json` | written directly |
 | `user-prefs`, the layered part | written directly; the account's own value through a running GUI daemon |
-| `fgui-config`, `fgui-settings`, `fgui-auth` | through the family's GUI daemon (ao-fgui), which checks the value and the permission itself |
+| `fgui-config`, `fgui-settings`, `fgui-auth` | through the family's GUI daemon (fgui), which checks the value and the permission itself |
 
 - A GUI daemon not running is named, not counted as a failure, as long as one took the change.
 - The stores and their paths: [`configuration.md`](configuration.md) §3.

@@ -9,7 +9,7 @@ topic: scripts
 
 ## The entry point
 
-- `scripts/aoex.sh` delegates every verb to the fleet driver: [the entry point](../../../ao/docs/md/scripts.md#the-entry-point).
+- `scripts/aoex.sh` delegates every command to the fleet driver: [the entry point](../../../ao/docs/md/scripts.md#the-entry-point).
 - The install steps are `bin man docs` (`specs/deploy/host/repo.conf`): cfgs ships the binary `aoex-cfgs`, its man pages and its documents.
 
 ## The shell forms of the cards
