@@ -176,6 +176,12 @@ aoex cfgs set key --key <key> --value <value> [--family F | --account A | --node
 aoex cfgs reset key --key <key> [--family F | --account A | --node N]
 aoex cfgs reset key --group G [--family F]
 aoex cfgs force key --key <key> | --group <group> [--clear true]
+aoex cfgs export keys --file F [--catalogue-family F] [--group G]
+aoex cfgs import keys --file F [--dry-run true]
+aoex cfgs list versions [--key K] [--output json]
+aoex cfgs rollback change --to N [--key K] [--dry-run true]
+aoex cfgs watch changes [--after G] [--timeout-secs S] [--output json]
+aoex cfgs rollout key --key K --value V --nodes A,B,… [--bake-secs S] [--health-command C] [--allow-warn true] [--dry-run true]
 ```
 
 - **`help`** — with no topic: the command, the layers, the scopes, who may
@@ -226,6 +232,13 @@ aoex cfgs force key --key <key> | --group <group> [--clear true]
 - **`force key`** — force the global value of a layered key-value, or of every
   layered key-value of a group, over every family and every account;
   `--clear true` lifts it.
+
+- **`export keys`** — the configuration as a file to carry to another estate (`kind: cfgs-keys`, `version: 1`, written 0600): every value stored at the global, family, host, estate-record and node layers and every force, for one catalogue family (`--catalogue-family`), one group or all. Account values and a GUI daemon's switches are not carried; a secret is never in it (a secret is stored as a reference, `secret-ref`).
+- **`import keys`** — the file of `export keys` put into this estate. Every entry is checked against this estate's catalogue first; one that does not validate refuses the whole file, naming each (`entry N: …`), and nothing is written. A value already equal is skipped; the rest is written layer by layer, the forces last, each change in the audit with `via import <file>`. `--dry-run true` lists what would change.
+- **`list versions`** — the versions of the configuration: the audit's changes numbered from 1. Versions are read from an unbroken chain only: a broken chain refuses.
+- **`rollback change --to N`** — the values put back as they were at version N: for every key changed after N (one key with `--key`) the value before its first later change, at its layer. Forces are lifted first and set again last. A change that cannot be put back — `migrate units`, `migrate envs`, a GUI daemon's own value — refuses the whole rollback, nothing written. Each change is in the audit with `via rollback to N`; `--dry-run true` lists them.
+- **`watch changes`** — waits for the next change of a key-value and names it: the generation, the key, the layer, the family, the action — never the value. Every change through cfgs bumps the generation in `$AO_DATA/state/cfgs/changed.json` (inotify, no polling); a reader passes the last generation it saw with `--after`, so no change is lost between two calls. With `cfgs.changes.ntfr-event` true, a change that applies at once is also sent as the ntfr event `cfgs.key.changed` (fields key, action, layer, family, account).
+- **`rollout key`** — a key-value of the estate's records that may differ per node (`nodes: true`) rolled out node by node: on each node of `--nodes` in turn its override is set, the bake time passes (`--bake-secs`, default 30), then the health gate runs — `aoex hlth status --scope ao --node true --url http://{node}:7899` by default, `--health-command` or `cfgs.rollout.health-command` otherwise (`{node}` replaced); exit 0 passes, exit 1 (warn) passes with `--allow-warn true`. A failed gate puts the nodes done back in reverse order and stops, naming the node and the gate's output. When every node passed, the estate's value is set and the overrides are removed. `--dry-run true` shows the plan.
 
 **cfgs never restarts anything.** For a running service the command names the
 unit (`restart ao-wfen.service`); the operator restarts it.
@@ -280,8 +293,9 @@ key-value belongs to the OS user.
 
 ## 5.1 The audit of every change
 
-- Every change made through cfgs — `set key`, `reset key`, `reset key --group`, `force key`, `force key --clear true` — is one line of `$AO_DATA/state/cfgs/audit.jsonl` (0600).
+- Every change made through cfgs — `set key`, `reset key`, `reset key --group`, `force key`, `force key --clear true`, and those of `import keys`, `rollback change` and `rollout key` — is one line of `$AO_DATA/state/cfgs/audit.jsonl` (0600).
 - A line holds the time, the account (the session's, else the OS user), the action, the key (or group), the layer (`global`, `family`, `account`, `host` for an environment file, `daemon` for a GUI daemon's store, `estate` or `node` for the estate's records — the node in the family field), the family and the values before and after.
+- A change made by `import keys` or `rollback change` names it in `via` (`import <file>`, `rollback to N`); `list changes` shows it.
 - Each line carries the SHA-256 of the line before it: a removed or edited line breaks the chain.
 - `aoex cfgs list changes [--key K | --group G] [--since DATE] [--output json]` shows the changes and checks the chain; a broken chain is reported with exit 1.
 
