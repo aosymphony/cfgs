@@ -78,6 +78,29 @@ fn a_former_key_finds_the_renamed_setting_and_is_checked() {
 }
 
 #[test]
+fn a_key_under_the_familys_former_name_finds_the_setting_of_today() {
+    let c = parse(
+        "family: x\nformerly: [w]\nsettings:\n  - {key: x.tables.rows, aliases: [w.rows], group: security, scope: estate, store: ao-env, env: AO_X_ROWS, label: l, type: int, default: 1, help: h}\n",
+    )
+    .unwrap();
+    assert!(check(&c).is_empty(), "a former key may start with the former name: {:?}", check(&c));
+    assert_eq!(c.get("w.tables.rows").map(|s| s.key.as_str()), Some("x.tables.rows"));
+    assert_eq!(c.get("w.rows").map(|s| s.key.as_str()), Some("x.tables.rows"));
+    assert_eq!(c.key_of_today("w.tables.rows").as_deref(), Some("x.tables.rows"));
+    assert!(c.get("v.tables.rows").is_none() && c.key_of_today("x.tables.rows").is_none());
+    let cats = Catalogues { families: vec![(c.clone(), "x.yaml".into())], problems: vec![] };
+    assert_eq!(cats.family("w").map(|c| c.family.as_str()), Some("x"), "the catalogue answers to its former name");
+    assert_eq!(cats.setting("w.tables.rows").map(|s| s.key.as_str()), Some("x.tables.rows"));
+    // before the rename's sweep the former name is the family's own: nothing changes
+    let same = parse("family: x\nformerly: [x]\nsettings:\n  - {key: x.a.b, group: security, scope: estate, store: ao-env, env: AO_X_B, label: l, type: string, default: d, help: h}\n").unwrap();
+    assert!(check(&same).is_empty(), "{:?}", check(&same));
+    assert_eq!(same.get("x.a.b").map(|s| s.key.as_str()), Some("x.a.b"));
+    assert!(same.key_of_today("x.a.b").is_none());
+    let bad = parse("family: x\nformerly: [W-1]\nsettings: []\n").unwrap();
+    assert!(check(&bad).join("\n").contains("`W-1` is no family name"));
+}
+
+#[test]
 fn a_broken_catalogue_is_named() {
     let c = parse(
         "family: x\nsections: [{id: a, title: a}]\nsettings:\n  - {key: y.a.b, section: b, scope: user, store: user-prefs, label: l, type: int, min: 5, default: 1, help: h}\n  - {key: x.a.e, section: a, scope: estate, store: env-file, label: l, type: string, default: d, help: h, applies: [later]}\n  - {key: x.a.f, section: a, scope: instance, store: ao-env, env: AO_F, label: l, type: string, default: d, help: h}\n",
