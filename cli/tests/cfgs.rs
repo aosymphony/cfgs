@@ -897,3 +897,45 @@ fn a_rollback_puts_back_a_version_of_the_audit() {
     std::fs::write(&f, std::fs::read_to_string(&f).unwrap().replacen("\"anna\"", "\"eve\"", 1)).unwrap();
     assert!(e.fails(&["list", "versions"]).contains("versions are read from an unbroken chain only"));
 }
+
+/// THE CHANGE SIGNAL: `watch changes` waits for the next change and names
+/// it (never the value), a change made meanwhile by another command wakes
+/// it; --after answers at once when a newer one is there; nothing within
+/// the timeout is exit 1. With cfgs.changes.ntfr-event on, a key-value that
+/// applies at once is sent to the notifier as cfgs.key.changed (a stand-in
+/// notifier records what it was given); one that needs a restart is not.
+#[test]
+fn a_change_is_signalled_to_whoever_watches() {
+    let e = estate();
+    let child = e.command(&["watch", "changes", "--timeout-secs", "30", "--output", "json"]).stdout(std::process::Stdio::piped()).spawn().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    e.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "ctnr"]);
+    let o = child.wait_with_output().unwrap();
+    assert!(o.status.success(), "{}", err(&o));
+    let s: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!((s["generation"].as_u64(), s["key"].as_str(), s["layer"].as_str(), s["family"].as_str()), (Some(1), Some("demo.storage.archiver"), Some("family"), Some("ctnr")));
+    assert!(!String::from_utf8_lossy(&o.stdout).contains("zip"), "never the value");
+    assert!(e.ok(&["watch", "changes", "--after", "0", "--timeout-secs", "5"]).starts_with("generation 1 "));
+    assert!(e.fails(&["watch", "changes", "--timeout-secs", "1"]).contains("no change after generation 1 within 1 s"));
+
+    // the notifier's event, through a stand-in that records its argv
+    let rec = e.data.join("notified.txt");
+    let bin = e.data.join("notify-stand-in.sh");
+    std::fs::write(&bin, format!("#!/bin/sh\nprintf '%s\\n' \"$@\" >> {}\necho '{{\"delivered\":[],\"ok\":true}}'\n", rec.display())).unwrap();
+    std::fs::set_permissions(&bin, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let run = |args: &[&str]| {
+        let o = e.command(args).env("AO_CFGS_CHANGES_NTFR_EVENT", "true").env("AO_NOTIFY_BIN", &bin).output().unwrap();
+        assert!(o.status.success(), "{args:?}: {}", err(&o));
+    };
+    run(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar"]);
+    let got = std::fs::read_to_string(&rec).unwrap();
+    assert!(got.contains("cfgs.key.changed") && got.contains("key=demo.storage.archiver") && got.contains("layer=global"), "{got}");
+    assert!(!got.lines().any(|l| l == "tar"), "never the value: {got}");
+    std::fs::remove_file(&rec).unwrap();
+    run(&["set", "key", "--key", "demo.engine.account", "--value", "anna"]);
+    assert!(!rec.exists(), "a key-value that needs a restart is not sent");
+    // off: nothing sent
+    let o = e.command(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip"]).env("AO_NOTIFY_BIN", &bin).output().unwrap();
+    assert!(o.status.success() && !rec.exists());
+    assert_eq!(cfgs_lib::notify::generation(&e.data), 4);
+}

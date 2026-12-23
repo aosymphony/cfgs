@@ -77,6 +77,10 @@ pub fn append(ao_data: &Path, mut c: Change) -> Result<(), String> {
     c.prev.clear();
     let object = serde_json::to_string(&c).map_err(|e| e.to_string())?;
     journal(ao_data).append_object(&object).map_err(|e| format!("{}: {e}", f.display()))?;
+    // THE CHANGE SIGNAL: a running service watching it reloads (the audit
+    // line is the record; a signal that cannot be written is said by the
+    // next `aoex cfgs watch changes`, never fails the change)
+    let _ = crate::notify::signal(ao_data, &c);
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

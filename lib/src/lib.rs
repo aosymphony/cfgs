@@ -32,6 +32,9 @@
 //!   this library's writers (`aoex cfgs list changes`);
 //! - [`exchange`] — the configuration as one file (`aoex cfgs export keys |
 //!   import keys`): the document's format;
+//! - [`notify`] — the change signal (`$AO_DATA/state/cfgs/changed.json`, a
+//!   generation and the change, never the value) a running service watches
+//!   instead of polling the values;
 //! - [`exits`] — the attachments of user exits: at an exit point, the
 //!   activity to run, in the same layers (global < product < family,
 //!   forced; all matching fire).
@@ -48,6 +51,7 @@ pub mod exchange;
 pub mod exits;
 pub mod groups;
 pub mod layers;
+pub mod notify;
 pub mod records;
 pub mod stores;
 pub mod units;

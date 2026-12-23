@@ -87,6 +87,11 @@ enum Top {
         #[command(subcommand)]
         cmd: ForceCmd,
     },
+    /// Watch: changes — wait for the next change of a key-value (the change signal).
+    Watch {
+        #[command(subcommand)]
+        cmd: WatchCmd,
+    },
     /// Roll back: change — put back the values of a version of the audit.
     Rollback {
         #[command(subcommand)]
@@ -393,6 +398,34 @@ enum MigrateCmd {
 }
 
 #[derive(Subcommand)]
+enum WatchCmd {
+    /// Wait for the next change of a key-value and say it (key, layer,
+    /// family, action, generation — never the value).
+    ///
+    /// Every change cfgs's writers make (the command line, the GUI, an
+    /// import, a rollback) rewrites the change signal
+    /// `$AO_DATA/state/cfgs/changed.json`: a generation that only grows and
+    /// the change. This waits — woken by the file system, not by polling the
+    /// values — until a generation after --after (default: the one now, so
+    /// the next change) and prints it; a service or a script reloads what it
+    /// needs. Exit 0 with the change; 1 when none came within
+    /// --timeout-secs. The signal is this node's.
+    #[command(name = "changes")]
+    Changes {
+        /// Answer the first change after this generation. Empty = the
+        /// generation now (wait for the next change).
+        #[arg(long, value_name = "GENERATION")]
+        after: Option<u64>,
+        /// How long to wait, in seconds.
+        #[arg(long = "timeout-secs", value_name = "TIMEOUT_SECS", default_value_t = 60)]
+        timeout_secs: u64,
+        /// The form of the answer: text or json.
+        #[arg(long, value_name = "OUTPUT", value_parser = ["text", "json"], default_value = "text")]
+        output: String,
+    },
+}
+
+#[derive(Subcommand)]
 enum RollbackCmd {
     /// Put back the values of a version: every key-value changed after
     /// change N gets the value it had before.
@@ -662,6 +695,7 @@ fn run_in(env: &Env, cli: Cli) -> Result<(), String> {
         Top::Reset { cmd: ResetCmd::Key { key: None, group, family, dry_run, .. } } => reset_group(&Ctx { dry: dry_run, ..ctx }, group.as_deref().unwrap_or_default(), family.as_deref()),
         Top::Force { cmd: ForceCmd::Key { key, group, clear, dry_run } } => force(&Ctx { dry: dry_run, ..ctx }, key.as_deref().or(group.as_deref()).unwrap_or_default(), !clear),
         Top::List { cmd: ListCmd::Changes { key, group, since, output } } => history(&ctx, key.as_deref().or(group.as_deref()), since.as_deref(), output == "json"),
+        Top::Watch { cmd: WatchCmd::Changes { after, timeout_secs, output } } => watch_changes(&ctx, after, timeout_secs, output == "json"),
         Top::List { cmd: ListCmd::Versions { key, output } } => versions::list(&ctx, named(key).as_deref(), output == "json"),
         Top::Rollback { cmd: RollbackCmd::Change { to, key, dry_run } } => versions::rollback(&Ctx { dry: dry_run, ..ctx }, to, named(key).as_deref()),
         Top::Export { cmd: ExportCmd::Keys { catalogue, group, file } } => exchange::export(&ctx, named(catalogue).as_deref(), named(group).as_deref(), file.as_deref().filter(|f| !f.as_os_str().is_empty())),
@@ -1711,9 +1745,60 @@ fn audit_as(env: &Env, account: Option<String>, action: &str, key: &str, layer: 
         new: new.unwrap_or(Value::Null),
         ..Default::default()
     };
+    let (who, act, lay, fam) = (c.account.clone(), c.action.clone(), c.layer.clone(), c.family.clone());
     if let Err(e) = cfgs_lib::audit::append(data, c) {
         eprintln!("aoex cfgs: warning: the change of {key} is not in the audit — {e}");
+        return;
     }
+    notify_event(env, key, &who, &act, &lay, &fam);
+}
+
+/// THE NOTIFIER'S EVENT `cfgs.key.changed` (setting cfgs.changes.ntfr-event,
+/// off by default): for a key-value that applies at once (`now`), a notice
+/// through family ntfr's routes — the key, the layer, the family, who; never
+/// the value (the audit holds it). A notifier that cannot be reached is said
+/// as a warning; the change stands.
+fn notify_event(env: &Env, key: &str, who: &str, action: &str, layer: &str, family: &str) {
+    let on = std::env::var("AO_CFGS_CHANGES_NTFR_EVENT").ok().or_else(|| stores::env_value(&env.ao_home.join("config").join("ao.env"), "AO_CFGS_CHANGES_NTFR_EVENT"));
+    if !on.is_some_and(|v| matches!(v.trim(), "true" | "on" | "yes" | "1")) {
+        return;
+    }
+    let cats = catalogues(env, None);
+    let now = cats.setting(key).is_some_and(|s| s.applies.is_empty() || s.applies.iter().any(|a| a == "now"));
+    if !now {
+        return;
+    }
+    use fndn_prim::call::ntfr::{send, Notice, Sent};
+    let n = Notice::new("cfgs.key.changed", "info", format!("{key}: {action} at {layer}{}", if family.is_empty() { String::new() } else { format!(" {family}") }))
+        .text("A key-value that applies at once changed; a running service reloads it. The value is in the audit (`aoex cfgs list changes`).")
+        .field("key", key)
+        .field("action", action)
+        .field("layer", layer)
+        .field("family", family)
+        .field("account", who)
+        .label("key", key);
+    match send(&n) {
+        Sent::NotRun(why) => eprintln!("aoex cfgs: warning: the notifier could not run for {key} — {why}"),
+        Sent::TimedOut(after) => eprintln!("aoex cfgs: warning: the notifier did not answer within {after:?} for {key}"),
+        _ => {}
+    }
+}
+
+/// `watch changes`: the next change signal after a generation.
+fn watch_changes(ctx: &Ctx, after: Option<u64>, timeout_secs: u64, as_json: bool) -> Result<(), String> {
+    let data = ctx.env.data()?;
+    let after = after.unwrap_or_else(|| cfgs_lib::notify::generation(data));
+    let Some(s) = cfgs_lib::notify::wait(data, after, Duration::from_secs(timeout_secs)) else {
+        return Err(format!("no change after generation {after} within {timeout_secs} s ({})", cfgs_lib::notify::path(data).display()));
+    };
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?);
+    } else {
+        let at = if s.family.is_empty() { s.layer.clone() } else { format!("{} {}", s.layer, s.family) };
+        let via = if s.via.is_empty() { String::new() } else { format!("   (via {})", s.via) };
+        println!("generation {}  {}  {:<8} {:<36} {at}{via}", s.generation, s.ts, s.action, s.key);
+    }
+    Ok(())
 }
 
 fn history(ctx: &Ctx, key: Option<&str>, since: Option<&str>, json: bool) -> Result<(), String> {
@@ -2026,6 +2111,7 @@ by the same rules as in the GUI's Configuration window.
   aoex cfgs force key --key K | --group G [--clear true]
   aoex cfgs list changes [--key K | --group G] [--since DATE] [--output json]
   aoex cfgs list versions [--key K] [--output json]
+  aoex cfgs watch changes [--after GENERATION] [--timeout-secs S] [--output json]
   aoex cfgs rollback change --to N [--key K] [--dry-run true]
   aoex cfgs export keys [--catalogue-family F] [--group G] [--file FILE]
   aoex cfgs import keys --file FILE [--dry-run true]
