@@ -2,11 +2,11 @@
 .el .ds Aq '
 .TH aoex-cfgs-list 1  "aoex-cfgs-list " 
 .SH NAME
-aoex\-cfgs\-list \- List: keys — every key with its value in force, by group; changes — who changed which
+aoex\-cfgs\-list \- List: keys — every key with its value in force, by group; changes — who changed which; versions — the numbered changes a rollback goes back to
 .SH SYNOPSIS
 \fBaoex\-cfgs\-list\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-List: keys — every key with its value in force, by group; changes — who changed which
+List: keys — every key with its value in force, by group; changes — who changed which; versions — the numbered changes a rollback goes back to
 .SH OPTIONS
 .TP
 \fB\-h\fR, \fB\-\-help\fR
@@ -15,6 +15,9 @@ Print help
 .TP
 aoex\-cfgs\-list\-changes(1)
 The changes of the key\-values: who set, reset or forced which, where, when, and from what to what
+.TP
+aoex\-cfgs\-list\-versions(1)
+The versions: every change of the audit numbered, the value before and after, and whether a rollback can put it back
 .TP
 aoex\-cfgs\-list\-keys(1)
 List the keys by group with their values in force and where each comes from

@@ -1,0 +1,86 @@
+# AO workflow — scenario: versions-rollback
+#
+# VERSIONS AND ROLLBACK FROM THE AUDIT in a scratch estate: `list versions`
+# numbers every change of the hash-chained audit; `rollback change --to N`
+# puts back the values as they were at version N — a dry run first writes
+# nothing, `--key` limits it to one key, each write is audited `via
+# rollback to N`; a version past the audit is refused, and a broken chain
+# refuses the versions.
+name: versions-rollback
+description: |-
+  Scenario: list versions numbers the audit, rollback change --to N (dry run, one key, all) puts back version N, a version past the audit and a broken chain refused.
+runner: shell
+variables:
+  WORK: ''   # the scratch for captures. Required.
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-scratch-estate
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    mkdir -p "${WORK}" "${AO_DATA}" "${HOME}" "${AO_HOME}/config" "${AO_HOME}/demo/specs/configs" "${AO_HOME}/rec/specs/configs";
+    printf '# the roots\n' > "${AO_HOME}/config/ao.env";
+    printf '%s\n'
+    'family: demo'
+    'settings:'
+    '  - { key: demo.engine.account, group: security, scope: estate, store: ao-env, env: AO_DEMO_ACCOUNT, label: service account, type: string, default: demo, help: "The account scheduled work runs as.", applies: [next-command, "restart:ao-demo.service"] }'
+    '  - { key: demo.storage.archiver, group: storage, scope: instance, store: cfgs, label: archiver, type: enum, values: [{value: tar-zstd}, {value: tar}, {value: zip}], default: tar-zstd, help: "The container archiver." }'
+    > "${AO_HOME}/demo/specs/configs/settings.yaml";
+    printf '%s\n'
+    'family: rec'
+    'settings:'
+    '  - { key: rec.rules.<rule>.interval-secs, group: runs, scope: estate, store: estate-records, file: rec/rules.yaml, label: interval, type: int, min: 1, max: 3600, default: 60, nodes: true, help: "How often a rule is evaluated." }'
+    '  - { key: rec.ruleset.evaluator, group: runs, scope: estate, store: estate-records, file: rec/rules.yaml, label: evaluator, type: string, default: local, help: "Who evaluates the rules." }'
+    > "${AO_HOME}/rec/specs/configs/settings.yaml"
+- name: five-changes
+  depends_on: [a-scratch-estate]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs set key --key demo.storage.archiver --value tar > /dev/null;
+    aoex cfgs set key --key demo.engine.account --value anna > /dev/null;
+    aoex cfgs set key --key demo.storage.archiver --value zip > /dev/null;
+    aoex cfgs set key --key demo.engine.account --value otto > /dev/null;
+    aoex cfgs set key --key rec.rules.host.interval-secs --value 5 --node ao02 > /dev/null
+- name: list-versions
+  depends_on: [five-changes]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs list versions > "${WORK}/versions.txt";
+    test "$(grep -cE '^ *[0-9]+ ' "${WORK}/versions.txt")" -eq 5;
+    aoex cfgs list versions --key demo.engine.account --output json > "${WORK}/account.json";
+    python3 -c 'import json,sys; v=json.load(open(sys.argv[1]))["versions"]; assert [x["version"] for x in v]==[2,4], v' "${WORK}/account.json"
+- name: rollback-one-key
+  depends_on: [list-versions]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs rollback change --to 2 --key demo.engine.account --dry-run true > "${WORK}/one.txt";
+    grep -q 'demo.engine.account back to anna' "${WORK}/one.txt"; ! grep -q archiver "${WORK}/one.txt" || exit 1;
+    aoex cfgs get key --key demo.engine.account | grep -q '= otto';
+    aoex cfgs rollback change --to 2 --key demo.engine.account > /dev/null;
+    aoex cfgs get key --key demo.engine.account | grep -q '= anna';
+    aoex cfgs get key --key demo.storage.archiver | grep -q '= zip'
+- name: rollback-all
+  depends_on: [rollback-one-key]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs rollback change --to 2 --dry-run true | grep -q 'DRY RUN — ';
+    aoex cfgs rollback change --to 2 | grep -q 'to version 2';
+    aoex cfgs get key --key demo.storage.archiver | grep -q '= tar';
+    aoex cfgs get key --key rec.rules.host.interval-secs --node ao02 | grep -q '= (not set)';
+    aoex cfgs list changes | grep -q '(via rollback to 2)'
+- name: refusals
+  depends_on: [rollback-all]
+  command: >-
+    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs rollback change --to 999 2> "${WORK}/far.err" || rc=$?;
+    test "$rc" -ne 0 && grep -q 'the audit holds' "${WORK}/far.err" || exit 1;
+    sed -i '1s/tar/zip/' "${AO_DATA}/state/cfgs/audit.jsonl"; rc=0;
+    aoex cfgs list versions 2> "${WORK}/broken.err" > /dev/null || rc=$?;
+    test "$rc" -ne 0 && grep -q 'versions are read from an unbroken chain only' "${WORK}/broken.err"

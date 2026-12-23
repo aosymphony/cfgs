@@ -1,0 +1,34 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH aoex-cfgs-watch-changes 1  "aoex-cfgs-watch-changes " 
+.SH NAME
+aoex\-cfgs\-watch\-changes \- Wait for the next change of a key\-value and say it (key, layer, family, action, generation — never the value)
+.SH SYNOPSIS
+\fBaoex\-cfgs\-watch\-changes\fR [\fB\-\-after\fR] [\fB\-\-timeout\-secs\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+.SH DESCRIPTION
+Wait for the next change of a key\-value and say it (key, layer, family, action, generation — never the value).
+.PP
+Every change cfgs\*(Aqs writers make (the command line, the GUI, an import, a rollback) rewrites the change signal `$AO_DATA/state/cfgs/changed.json`: a generation that only grows and the change. This waits — woken by the file system, not by polling the values — until a generation after \-\-after (default: the one now, so the next change) and prints it; a service or a script reloads what it needs. Exit 0 with the change; 1 when none came within \-\-timeout\-secs. The signal is this node\*(Aqs.
+.SH OPTIONS
+.TP
+\fB\-\-after\fR \fI<GENERATION>\fR
+Answer the first change after this generation. Empty = the generation now (wait for the next change)
+.TP
+\fB\-\-timeout\-secs\fR \fI<TIMEOUT_SECS>\fR [default: 60]
+How long to wait, in seconds
+.TP
+\fB\-\-output\fR \fI<OUTPUT>\fR [default: text]
+The form of the answer: text or json
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+text
+.IP \(bu 2
+json
+.RE
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)

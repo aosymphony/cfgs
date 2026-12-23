@@ -1,0 +1,61 @@
+# AO workflow — scenario: watch-changes
+#
+# THE CHANGE SIGNAL in a scratch estate: `watch changes` waits for the next
+# change of a key-value and names it — the generation, the key, the layer,
+# the family, never the value; a change made meanwhile by another command
+# wakes it; `--after G` answers at once when a newer change is there;
+# nothing within the timeout is exit 1.
+name: watch-changes
+description: |-
+  Scenario: watch changes woken by a set key of another command (never the value), --after answers at once, a timeout without a change exits 1.
+runner: shell
+variables:
+  WORK: ''   # the scratch for captures. Required.
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-scratch-estate
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    mkdir -p "${WORK}" "${AO_DATA}" "${HOME}" "${AO_HOME}/config" "${AO_HOME}/demo/specs/configs" "${AO_HOME}/rec/specs/configs";
+    printf '# the roots\n' > "${AO_HOME}/config/ao.env";
+    printf '%s\n'
+    'family: demo'
+    'settings:'
+    '  - { key: demo.engine.account, group: security, scope: estate, store: ao-env, env: AO_DEMO_ACCOUNT, label: service account, type: string, default: demo, help: "The account scheduled work runs as.", applies: [next-command, "restart:ao-demo.service"] }'
+    '  - { key: demo.storage.archiver, group: storage, scope: instance, store: cfgs, label: archiver, type: enum, values: [{value: tar-zstd}, {value: tar}, {value: zip}], default: tar-zstd, help: "The container archiver." }'
+    > "${AO_HOME}/demo/specs/configs/settings.yaml";
+    printf '%s\n'
+    'family: rec'
+    'settings:'
+    '  - { key: rec.rules.<rule>.interval-secs, group: runs, scope: estate, store: estate-records, file: rec/rules.yaml, label: interval, type: int, min: 1, max: 3600, default: 60, nodes: true, help: "How often a rule is evaluated." }'
+    '  - { key: rec.ruleset.evaluator, group: runs, scope: estate, store: estate-records, file: rec/rules.yaml, label: evaluator, type: string, default: local, help: "Who evaluates the rules." }'
+    > "${AO_HOME}/rec/specs/configs/settings.yaml"
+- name: a-watcher-is-woken
+  depends_on: [a-scratch-estate]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs watch changes --timeout-secs 60 --output json > "${WORK}/watch.json" & w=$!;
+    sleep 2;
+    aoex cfgs set key --key demo.storage.archiver --value zip --family ctnr > /dev/null;
+    wait $w;
+    python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); assert (s["generation"], s["key"], s["layer"], s["family"])==(1, "demo.storage.archiver", "family", "ctnr"), s' "${WORK}/watch.json";
+    ! grep -q zip "${WORK}/watch.json" || exit 1
+- name: after-answers-at-once
+  depends_on: [a-watcher-is-woken]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs watch changes --after 0 --timeout-secs 5 | grep -q '^generation 1 '
+- name: no-change-within-the-timeout
+  depends_on: [after-answers-at-once]
+  command: >-
+    unset AO_CFGS_CATALOGUE_ROOT; rc=0; aoex cfgs watch changes --timeout-secs 1 2> "${WORK}/none.err" > /dev/null || rc=$?;
+    test "$rc" -eq 1 && grep -q 'no change after generation 1 within 1 s' "${WORK}/none.err"

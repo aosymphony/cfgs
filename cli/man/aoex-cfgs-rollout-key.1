@@ -1,0 +1,56 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH aoex-cfgs-rollout-key 1  "aoex-cfgs-rollout-key " 
+.SH NAME
+aoex\-cfgs\-rollout\-key \- Roll a new value out node by node: each node\*(Aqs override, the bake time, the health gate; a failed gate puts the nodes done back
+.SH SYNOPSIS
+\fBaoex\-cfgs\-rollout\-key\fR <\fB\-\-key\fR> <\fB\-\-value\fR> <\fB\-\-nodes\fR> [\fB\-\-bake\-secs\fR] [\fB\-\-health\-command\fR] [\fB\-\-allow\-warn\fR] [\fB\-\-dry\-run\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+.SH DESCRIPTION
+Roll a new value out node by node: each node\*(Aqs override, the bake time, the health gate; a failed gate puts the nodes done back.
+.PP
+For a key\-value of the estate\*(Aqs records that may differ per node (its help says "a node may override it"). In the order of \-\-nodes: the value is set as that node\*(Aqs override, the rollout waits \-\-bake\-secs, then runs the health gate for that node — \-\-health\-command (`{node}` is the node\*(Aqs name), else the setting cfgs.rollout.health\-command, else `aoex hlth status \-\-scope ao \-\-node true \-\-url http://{node}:7899` (exit 0 pass, 1 warn, 2 fail). A gate that fails (a warn too with \-\-allow\-warn false) puts every node done back to its override before (or none), in reverse order, and ends with exit 1 naming the node and the gate\*(Aqs answer; the estate value is not touched. When every node passed, the value becomes the estate\-wide value and the rollout\*(Aqs node overrides are taken out. Every write is in the audit, marked `via rollout <key>`. Needs the permission `set key` needs. cfgs restarts nothing.
+.SH OPTIONS
+.TP
+\fB\-\-key\fR \fI<KEY>\fR
+The key\-value (a record key names its record: `moni.rules.host.interval\-secs`)
+.TP
+\fB\-\-value\fR \fI<VALUE>\fR
+The new value (`aoex cfgs help <key>` names what is allowed)
+.TP
+\fB\-\-nodes\fR \fI<NODES>\fR
+The nodes, in the order of the rollout (comma\-separated: ao01,ao02,ao03)
+.TP
+\fB\-\-bake\-secs\fR \fI<BAKE_SECS>\fR [default: 30]
+How long each node runs with the new value before its gate, in seconds
+.TP
+\fB\-\-health\-command\fR \fI<HEALTH_COMMAND>\fR
+The health gate for one node, `{node}` its name (a shell command: exit 0 pass, 1 warn, other fail). Empty = the setting cfgs.rollout.health\-command, else hlth\*(Aqs verdict of the node
+.TP
+\fB\-\-allow\-warn\fR \fI<ALLOW_WARN>\fR [default: true]
+true (the default) = a warn (exit 1) passes the gate; false = only a pass
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+true
+.IP \(bu 2
+false
+.RE
+.TP
+\fB\-\-dry\-run\fR [\fI<DRY_RUN>\fR] [default: false]
+true = a DRY RUN: the steps listed (node, value before → after, the gate) — nothing written, no gate run
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+true
+.IP \(bu 2
+false
+.RE
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)
