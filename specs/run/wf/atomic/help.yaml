@@ -11,7 +11,7 @@ runner: shell
 variables:
   WORKFLOW: 'wfen'  # wfen | queue — the workflow engine that runs this card
   WORKLOAD: 'wlen'  # wlen | slurm — the workload engine that places its work
-  TOPIC: ''  # A family (`fgui`), a group (`tables`), a family's group (`fgui.tables`) or a key-value (`fgui.tables.max-length`)
+  TOPIC: ''  # A family (`guip`), a group (`tables`), a family's group (`guip.tables`) or a key-value (`guip.tables.max-length`)
   TIME_LIMIT: ''  # the step's time limit (90s, 30m, 2h); empty = none — wlen ends the step at it
   MEMORY_LIMIT: ''  # the step's memory limit (512MiB, 8GiB); empty = none
 tasks:
