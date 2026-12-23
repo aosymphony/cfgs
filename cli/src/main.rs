@@ -87,6 +87,16 @@ enum Top {
         #[command(subcommand)]
         cmd: ForceCmd,
     },
+    /// Export: keys — the values stored at a layer and the forced keys, as one YAML file.
+    Export {
+        #[command(subcommand)]
+        cmd: ExportCmd,
+    },
+    /// Import: keys — a file `export keys` wrote, every entry checked before any is written.
+    Import {
+        #[command(subcommand)]
+        cmd: ImportCmd,
+    },
     /// Migrate: units — the node's size values to an explicit unit; envs — the
     /// former variables of renamed settings to their derived names.
     Migrate {
@@ -362,6 +372,60 @@ enum MigrateCmd {
 }
 
 #[derive(Subcommand)]
+enum ExportCmd {
+    /// Write the configuration as one YAML file: every value stored at a
+    /// layer and every forced key.
+    ///
+    /// The values stored at a layer — global (family ao), a family's own,
+    /// the host's environment line, the estate's records and a node's
+    /// override — and the keys forced by global, of the whole estate, of
+    /// one family's catalogue (--catalogue-family) or of one group
+    /// (--group). The accounts' own values and a GUI daemon's running
+    /// switches are no part of it. `import keys` reads the file back. The
+    /// file is written whole, mode 0600; without --file the document goes
+    /// to stdout. It changes nothing.
+    #[command(name = "keys")]
+    Keys {
+        /// Only the keys of this family's catalogue. Empty = every
+        /// installed family's.
+        #[arg(long = "catalogue-family", value_name = "CATALOGUE_FAMILY")]
+        catalogue: Option<String>,
+        /// Only one group (`aoex cfgs help` lists them). Empty = every group.
+        #[arg(long, value_name = "SETTINGS_GROUP")]
+        group: Option<String>,
+        /// The file written. Empty or `-` = stdout.
+        #[arg(long, value_name = "FILE")]
+        file: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum ImportCmd {
+    /// Write the values of a file `export keys` wrote — every entry checked
+    /// before any is written.
+    ///
+    /// Every entry is checked first: the key known, the value valid for it,
+    /// the layer one the key has, the family and the node named where the
+    /// layer needs them. One that fails refuses the whole file, each failing
+    /// entry named, and nothing is written. Then every value not already
+    /// stored is written as `set key` writes it (its permission, its line in
+    /// the audit, marked `via import`), and the forced keys are forced. A
+    /// value the file does not name is left as it is; a force is never
+    /// lifted by an import.
+    #[command(name = "keys")]
+    Keys {
+        /// The file `export keys` wrote (`-` = stdin).
+        #[arg(long, value_name = "FILE")]
+        file: PathBuf,
+        /// true = a DRY RUN: every value it would write listed, every check
+        /// made — nothing written.
+        #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+              action = clap::ArgAction::Set, default_value_t = false)]
+        dry_run: bool,
+    },
+}
+
+#[derive(Subcommand)]
 enum ForceCmd {
     /// FORCE a global value over every family and account — one key or
     /// a whole group; `--clear true` lifts it. Needs `configure` on ao.
@@ -546,6 +610,8 @@ fn run_in(env: &Env, cli: Cli) -> Result<(), String> {
         Top::Reset { cmd: ResetCmd::Key { key: None, group, family, dry_run, .. } } => reset_group(&Ctx { dry: dry_run, ..ctx }, group.as_deref().unwrap_or_default(), family.as_deref()),
         Top::Force { cmd: ForceCmd::Key { key, group, clear, dry_run } } => force(&Ctx { dry: dry_run, ..ctx }, key.as_deref().or(group.as_deref()).unwrap_or_default(), !clear),
         Top::List { cmd: ListCmd::Changes { key, group, since, output } } => history(&ctx, key.as_deref().or(group.as_deref()), since.as_deref(), output == "json"),
+        Top::Export { cmd: ExportCmd::Keys { catalogue, group, file } } => exchange::export(&ctx, named(catalogue).as_deref(), named(group).as_deref(), file.as_deref().filter(|f| !f.as_os_str().is_empty())),
+        Top::Import { cmd: ImportCmd::Keys { file, dry_run } } => exchange::import(&Ctx { dry: dry_run, ..ctx }, &file),
         Top::Migrate { cmd: MigrateCmd::Units { dry_run, check, installer } } => migrate_units(&Ctx { dry: dry_run, ..ctx }, check, installer),
         Top::Migrate { cmd: MigrateCmd::Envs { dry_run, check, installer } } => migrate_envs(&Ctx { dry: dry_run, ..ctx }, check, installer),
         Top::GenMan { .. } | Top::GenSpecsCli { .. } => unreachable!(),
@@ -1553,6 +1619,20 @@ fn audit_account(env: &Env) -> String {
     caller(env).ok().flatten().unwrap_or_else(stores::local_user)
 }
 
+thread_local! {
+    /// WHAT MAKES THE CHANGES NOW, when it is no single command of its own
+    /// (an import, a rollback, a rollout): written into each audit line.
+    static VIA: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+/// Run `f` with every audit line it writes marked `via`.
+fn with_via<T>(via: &str, f: impl FnOnce() -> T) -> T {
+    let before = VIA.with(|v| std::mem::replace(&mut *v.borrow_mut(), via.to_string()));
+    let out = f();
+    VIA.with(|v| *v.borrow_mut() = before);
+    out
+}
+
 /// Record one change in the audit ($AO_DATA/state/cfgs/audit.jsonl). A
 /// change that cannot be recorded is said, never silently dropped.
 fn audit(env: &Env, action: &str, key: &str, layer: &str, family: &str, old: Option<Value>, new: Option<Value>) {
@@ -1568,6 +1648,7 @@ fn audit_as(env: &Env, account: Option<String>, action: &str, key: &str, layer: 
     };
     let c = cfgs_lib::audit::Change {
         account: account.unwrap_or_else(|| audit_account(env)),
+        via: VIA.with(|v| v.borrow().clone()),
         action: action.into(),
         key: key.into(),
         layer: layer.into(),
@@ -1592,7 +1673,8 @@ fn history(ctx: &Ctx, key: Option<&str>, since: Option<&str>, json: bool) -> Res
     } else {
         for c in &rows {
             let at = if c.family.is_empty() { c.layer.clone() } else { format!("{} {}", c.layer, c.family) };
-            println!("{}  {:<12} {:<8} {:<36} {:<14} {} → {}", c.ts, c.account, c.action, c.key, at, shown(&c.old), shown(&c.new));
+            let via = if c.via.is_empty() { String::new() } else { format!("   (via {})", c.via) };
+            println!("{}  {:<12} {:<8} {:<36} {:<14} {} → {}{via}", c.ts, c.account, c.action, c.key, at, shown(&c.old), shown(&c.new));
         }
     }
     chain.map(|_| ()).map_err(|e| format!("the audit {}: {e}", cfgs_lib::audit::path(data).display()))
@@ -1889,6 +1971,8 @@ by the same rules as in the GUI's Configuration window.
   aoex cfgs reset key --key K [--family F | --account A]  |  aoex cfgs reset key --group G [--family F]
   aoex cfgs force key --key K | --group G [--clear true]
   aoex cfgs list changes [--key K | --group G] [--since DATE] [--output json]
+  aoex cfgs export keys [--catalogue-family F] [--group G] [--file FILE]
+  aoex cfgs import keys --file FILE [--dry-run true]
   Each also in the other order: aoex cfgs key get --key K, aoex cfgs key set …
 
 A key-value is named <family>.<part>.<name> and belongs to one GROUP. Each
@@ -2158,6 +2242,8 @@ fn gen_man(out: &Path) -> Result<(), String> {
     }
     write(&command_spec::clap_bridge::with_policy(Cli::command(), "cfgs"), "aoex-cfgs", out)
 }
+
+mod exchange;
 
 #[cfg(test)]
 #[path = "command_tests.rs"]

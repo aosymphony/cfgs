@@ -749,3 +749,91 @@ fn a_family_has_its_own_value_of_an_environment_setting() {
     ok(&["reset", "key", "--key", "demo.engine.mode"]);
     assert_eq!(ok(&["list", "keys", "--output", "json"]), before, "as before the test");
 }
+
+/// A family of the estate's records for the tests that need one: a record
+/// key that may differ per node and a plain key.
+const REC: &str = r##"
+family: rec
+settings:
+  - { key: rec.rules.<rule>.interval-secs, group: runs, scope: estate, store: estate-records, file: rec/rules.yaml, label: interval, type: int, min: 1, max: 3600, default: 60, nodes: true, help: "How often a rule is evaluated." }
+  - { key: rec.ruleset.evaluator, group: runs, scope: estate, store: estate-records, file: rec/rules.yaml, label: evaluator, type: string, default: local, help: "Who evaluates the rules." }
+"##;
+
+impl Estate {
+    /// The estate with family rec's catalogue too.
+    fn with_records(self) -> Estate {
+        let d = self.home.join("rec/specs/configs");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("settings.yaml"), REC).unwrap();
+        self
+    }
+    fn ok(&self, args: &[&str]) -> String {
+        let o = self.command(args).env_remove("AO_ESTATE_STORE").output().unwrap();
+        assert!(o.status.success(), "{args:?}: {}", err(&o));
+        out(&o)
+    }
+    fn fails(&self, args: &[&str]) -> String {
+        let o = self.command(args).env_remove("AO_ESTATE_STORE").output().unwrap();
+        assert!(!o.status.success(), "{args:?} should fail: {}", out(&o));
+        err(&o)
+    }
+}
+
+/// THE CONFIGURATION AS ONE FILE: `export keys` writes every value stored
+/// at a layer (global, a family's own, the host's line, an environment
+/// key-value's family value, the estate's records and a node's override)
+/// and the forced keys; `import keys` into another estate writes them all
+/// (a dry run first writes nothing), marks its audit lines `via import`,
+/// and a second import finds nothing to write. A file with a bad entry is
+/// refused whole, every bad entry named, nothing written.
+#[test]
+fn export_and_import_carry_the_configuration_between_estates() {
+    let a = estate().with_records();
+    a.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar"]);
+    a.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "ctnr"]);
+    a.ok(&["set", "key", "--key", "demo.engine.account", "--value", "anna"]);
+    a.ok(&["set", "key", "--key", "demo.engine.mode", "--value", "enterprise", "--family", "pkmg"]);
+    a.ok(&["set", "key", "--key", "rec.ruleset.evaluator", "--value", "ao01"]);
+    a.ok(&["set", "key", "--key", "rec.rules.host.interval-secs", "--value", "30"]);
+    a.ok(&["set", "key", "--key", "rec.rules.host.interval-secs", "--value", "10", "--node", "ao02"]);
+    a.ok(&["force", "key", "--key", "demo.storage.archiver"]);
+    let file = a.data.join("export/keys.yaml");
+    assert!(a.ok(&["export", "keys", "--file", file.to_str().unwrap()]).contains("exported 7 value(s) and 1 forced key(s)"));
+    let doc = std::fs::read_to_string(&file).unwrap();
+    for want in ["kind: cfgs-keys", "layer: global", "family: ctnr", "layer: host", "family: pkmg", "layer: estate", "node: ao02", "forced:\n- demo.storage.archiver"] {
+        assert!(doc.contains(want), "{want} in\n{doc}");
+    }
+    // one catalogue, one group: the selection
+    let only = a.ok(&["export", "keys", "--catalogue-family", "rec"]);
+    assert!(only.contains("catalogue_family: rec") && !only.contains("demo.") && only.contains("rec.rules.host.interval-secs"), "{only}");
+    assert!(!a.ok(&["export", "keys", "--group", "storage"]).contains("demo.engine"));
+
+    let b = estate().with_records();
+    let dry = b.ok(&["import", "keys", "--file", file.to_str().unwrap(), "--dry-run", "true"]);
+    assert!(dry.contains("DRY RUN — 7 value(s) and 1 force(s) would be written"), "{dry}");
+    assert!(!b.data.join("state/cfgs/audit.jsonl").exists(), "a dry run writes nothing");
+    let imp = b.ok(&["import", "keys", "--file", file.to_str().unwrap()]);
+    assert!(imp.contains("imported 7 value(s) and 1 force(s)"), "{imp}");
+    assert!(b.ok(&["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver"]).contains("= tar   [forced]"));
+    assert!(b.ok(&["get", "key", "--family", "pkmg", "--key", "demo.engine.mode"]).contains("= enterprise   [own]"));
+    assert!(b.ok(&["get", "key", "--key", "demo.engine.account"]).contains("= anna"));
+    assert!(b.ok(&["get", "key", "--key", "rec.rules.host.interval-secs", "--node", "ao02"]).contains("= 10"));
+    assert!(b.ok(&["list", "changes"]).contains("(via import "));
+    // the same file again: nothing to write; the two exports agree
+    assert!(b.ok(&["import", "keys", "--file", file.to_str().unwrap()]).contains("imported 0 value(s) and 0 force(s)"));
+    let strip = |t: &str| t.lines().filter(|l| !l.starts_with("exported:")).collect::<Vec<_>>().join("\n");
+    assert_eq!(strip(&b.ok(&["export", "keys"])), strip(&a.ok(&["export", "keys"])));
+
+    // a bad file is refused whole
+    let c = estate().with_records();
+    let bad = c.data.join("bad.yaml");
+    std::fs::create_dir_all(&c.data).unwrap();
+    std::fs::write(&bad, "kind: cfgs-keys\nversion: 1\nvalues:\n- {key: demo.storage.archiver, layer: global, value: tar}\n- {key: demo.engine.mode, layer: host, value: turbo}\n- {key: demo.nope.x, layer: global, value: 1}\n- {key: demo.engine.account, layer: family, family: pkmg, value: anna}\n- {key: rec.ruleset.evaluator, layer: node, node: ao02, value: x}\n").unwrap();
+    let e = c.fails(&["import", "keys", "--file", bad.to_str().unwrap()]);
+    assert!(e.contains("4 entr(y/ies) cannot be imported — nothing written"), "{e}");
+    for want in ["entry 2: demo.engine.mode", "entry 3: unknown key-value `demo.nope.x`", "entry 4: demo.engine.account: it has no `family` layer", "entry 5: rec.ruleset.evaluator: it has no `node` layer"] {
+        assert!(e.contains(want), "{want} in {e}");
+    }
+    assert!(!c.data.join("ao/cfgs/layer.json").exists() && !c.data.join("state/cfgs/audit.jsonl").exists(), "nothing written");
+    assert!(c.fails(&["import", "keys", "--file", c.data.join("none.yaml").to_str().unwrap()]).contains("none.yaml"));
+}
