@@ -21,10 +21,10 @@ settings:
   - { key: demo.tables.max-length, group: tables, scope: user, store: user-prefs, label: l, type: int, min: 1, max: 1000, default: 40, help: h, gui: { key: k, field: maxCh, as: json } }
   - { key: demo.tables.rule, group: tables, scope: user, store: user-prefs, label: l, type: enum, values: [{value: average}, {value: maximum}], default: average, help: h, gui: { key: k2 } }
   - { key: demo.tables.sample, group: tables, scope: user, store: user-prefs, label: l, type: count, min: 1, default: 1000, help: h, gui: { key: k3 } }
-  - { key: demo.look.accent, group: appearance, scope: instance, store: fgui-config, label: l, type: colour, default: "#7cb8ff", help: h }
-  - { key: demo.look.firm, group: appearance, scope: instance, store: fgui-config, label: l, type: string, default: aomation, help: h }
-  - { key: demo.look.auth, group: appearance, scope: instance, store: fgui-auth, label: l, type: enum, values: [{value: ignore}, {value: message}, {value: banner}], default: ignore, help: h }
-  - { key: demo.engine.spawn, group: engines, scope: instance, store: fgui-settings, field: auto_spawn, label: l, type: bool, default: false, help: h }
+  - { key: demo.look.accent, group: appearance, scope: instance, store: guip-config, label: l, type: colour, default: "#7cb8ff", help: h }
+  - { key: demo.look.firm, group: appearance, scope: instance, store: guip-config, label: l, type: string, default: aomation, help: h }
+  - { key: demo.look.auth, group: appearance, scope: instance, store: guip-auth, label: l, type: enum, values: [{value: ignore}, {value: message}, {value: banner}], default: ignore, help: h }
+  - { key: demo.engine.spawn, group: engines, scope: instance, store: guip-settings, field: auto_spawn, label: l, type: bool, default: false, help: h }
   - { key: demo.engine.account, group: engines, scope: estate, store: ao-env, env: AO_DEMO_ACCOUNT, label: l, type: string, default: wfen, help: h, applies: [next-command, "restart:ao-demo.service"] }
   - { key: demo.engine.mode, group: engines, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_MODE, label: l, type: enum, values: [{value: tiny}, {value: enterprise}], default: tiny, help: h }
   - { key: demo.storage.archiver, group: storage, scope: instance, store: cfgs, label: l, type: enum, values: [{value: tar-zstd}, {value: tar}, {value: zip}], default: tar-zstd, help: h }
@@ -41,7 +41,7 @@ fn mini() -> Catalogue {
 #[test]
 fn the_three_shipped_catalogues_pass_the_check() {
     let mut seen = 0;
-    for f in ["fgui", "wfen", "pkmg"] {
+    for f in ["guip", "wfen", "pkmg"] {
         if let Some(c) = sibling(f) {
             assert_eq!(c.family, f);
             assert!(!c.settings.is_empty(), "{f}");
@@ -54,7 +54,7 @@ fn the_three_shipped_catalogues_pass_the_check() {
         assert_eq!((s.scope.as_str(), s.store.as_str(), s.env.as_deref()), ("estate", "ao-env", Some("AO_WFEN_ENGINE_SERVICE_ACCOUNT")));
         assert_eq!(s.restarts(), vec!["ao-wfen.service".to_string()]);
     }
-    if let Some(g) = sibling("fgui") {
+    if let Some(g) = sibling("guip") {
         assert!(g.settings.len() >= 30, "{}", g.settings.len());
     }
 }
@@ -247,7 +247,7 @@ fn instance_files_keep_their_other_fields() {
     assert_eq!(stores::json_field(&p, "border"), Some(json!("strong")));
     stores::set_json_field(&p, "mode", None, json!({})).unwrap();
     assert_eq!(stores::json_field(&p, "mode"), None);
-    let a = t.path().join("fgui-auth.toml");
+    let a = t.path().join("guip-auth.toml");
     stores::write_auth_mode(&a, "banner").unwrap();
     assert_eq!(stores::auth_mode(&a).as_deref(), Some("banner"));
     assert!(stores::write_auth_mode(&a, "open").is_err());
@@ -375,10 +375,10 @@ fn every_sibling_catalogue_names_a_group_for_every_setting() {
 
 const DEPS: &str = r#"
 families:
-- { family: ao, class: control, require-all: [ao, fgui, wfen, wlen] }
-- { family: ctnr, class: substrate, require-all: [ao, ctnr, fgui, wfen|x, wlen] }
-- { family: pkmg, class: substrate, require-all: [ao, ctnr, fgui, pkmg, wfen, wlen] }
-- { family: prot, class: product, require-all: [ao, ctnr, fgui, pkmg, prot, wfen, wlen] }
+- { family: ao, class: control, require-all: [ao, guip, wfen, wlen] }
+- { family: ctnr, class: substrate, require-all: [ao, ctnr, guip, wfen|x, wlen] }
+- { family: pkmg, class: substrate, require-all: [ao, ctnr, guip, pkmg, wfen, wlen] }
+- { family: prot, class: product, require-all: [ao, ctnr, guip, pkmg, prot, wfen, wlen] }
 - { family: ictm, class: product, require-all: [ao, ictm] }
 "#;
 
@@ -625,7 +625,7 @@ fn a_whole_group_is_forced_and_reset() {
     assert_eq!(l.resolve(firm, "pkmg", None, None).source, "own", "another group is untouched");
 }
 
-/// fgui-config's layer is the family's GUI file: a field absent = inherited,
+/// guip-config's layer is the family's GUI file: a field absent = inherited,
 /// a missing file starts empty (never filled with defaults).
 #[test]
 fn the_gui_file_is_the_layer_of_the_instance_look() {
@@ -634,7 +634,7 @@ fn the_gui_file_is_the_layer_of_the_instance_look() {
     let c = mini();
     let firm = c.get("demo.look.firm").unwrap();
     l.write(firm, &at("ao"), Some(&json!("AKA"))).unwrap();
-    let p = x.data.join("ao/fgui/config.json");
+    let p = x.data.join("ao/guip/config.json");
     assert_eq!(stores::json_field(&p, "firm"), Some(json!("AKA")));
     assert_eq!(stores::json_field(&p, "accent"), None);
     assert_eq!(l.resolve(c.get("demo.look.accent").unwrap(), "pkmg", None, None).source, "default");

@@ -3,7 +3,7 @@
 //! also on the command line (with an extensive help)"; "configs do not only
 //! control the gui" → the family cfgs owns the format).
 //!
-//! Lifted from the fgui daemon's `settings` module with its behaviour kept:
+//! Lifted from the guip daemon's `settings` module with its behaviour kept:
 //! the same fields, the same check, the same validation of a value from a
 //! browser (typed JSON) or a command line (a string). Widened for every
 //! family: the `estate` scope, the `env-file` store (`file` names it), the
@@ -268,7 +268,7 @@ impl Setting {
 
 /// The stores this library knows how to read and write. A catalogue may name
 /// others (a family's own); those are shown and refused for a change.
-pub const STORES: &[&str] = &["user-prefs", "fgui-config", "fgui-settings", "fgui-auth", "login-policy", "ao-env", "env-file", "cfgs", "estate-records"];
+pub const STORES: &[&str] = &["user-prefs", "guip-config", "guip-settings", "guip-auth", "login-policy", "ao-env", "env-file", "cfgs", "estate-records"];
 pub const TYPES: &[&str] = &["enum", "int", "number", "bool", "string", "colour", "path", "count", "map", "url", "text"];
 
 /// A record's name in a record key: letters, digits, `-`, `_`; not hidden,
@@ -288,15 +288,15 @@ pub const SCOPES: &[&str] = &["user", "instance", "estate"];
 
 /// A store a family's GUI daemon keeps (written through the daemon).
 pub fn daemon_store(store: &str) -> bool {
-    matches!(store, "user-prefs" | "fgui-config" | "fgui-settings" | "fgui-auth" | "login-policy")
+    matches!(store, "user-prefs" | "guip-config" | "guip-settings" | "guip-auth" | "login-policy")
 }
 
 /// A store kept once for EVERY family's daemon (one write reaches all):
 /// the accounts' preferences, the estate's authorization policy and its
 /// login policy (the accounts plane's `[policy]`, `aoex usrm login-policy`).
-/// The others (fgui-config, fgui-settings) are one per family.
+/// The others (guip-config, guip-settings) are one per family.
 pub fn shared_store(store: &str) -> bool {
-    matches!(store, "user-prefs" | "fgui-auth" | "login-policy")
+    matches!(store, "user-prefs" | "guip-auth" | "login-policy")
 }
 
 /// An environment file of the installation.
@@ -645,7 +645,7 @@ pub fn permission_for(s: &Setting) -> Option<&'static str> {
     }
     // the login policy too: the accounts plane checks the admin session
     // itself (set_policy), this is the window's gate before it
-    if s.store == "fgui-auth" || s.store == "login-policy" || s.key == "user.account-documents.exempt" {
+    if s.store == "guip-auth" || s.store == "login-policy" || s.key == "user.account-documents.exempt" {
         return Some("admin-users");
     }
     Some("configure")

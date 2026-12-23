@@ -10,17 +10,17 @@ family: demo
 settings:
   - { key: demo.engine.account, group: security, scope: estate, store: ao-env, env: AO_DEMO_ACCOUNT, label: service account, type: string, default: demo, help: "The account scheduled work runs as.", examples: [{value: anna, gives: "runs as anna"}], applies: [next-command, "restart:ao-demo.service"] }
   - { key: demo.engine.mode, group: engines, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_MODE, label: mode, type: enum, values: [{value: tiny, meaning: "capped"}, {value: enterprise, meaning: "no caps"}], default: tiny, help: "The engine's mode.", applies: [next-command] }
-  - { key: demo.engine.spawn, group: runs, scope: instance, store: fgui-settings, field: auto_spawn, label: auto-spawn, type: bool, default: false, help: "Spawn the engine." }
+  - { key: demo.engine.spawn, group: runs, scope: instance, store: guip-settings, field: auto_spawn, label: auto-spawn, type: bool, default: false, help: "Spawn the engine." }
   - { key: demo.tables.rule, group: tables, scope: user, store: user-prefs, label: rule, type: enum, values: [{value: average, meaning: "the mean"}, {value: maximum, meaning: "the longest"}], default: average, help: "How a column is shortened.", gui: { key: ao_table_display, field: rule, as: json } }
   - { key: demo.tables.max-length, group: tables, scope: user, store: user-prefs, label: max, type: int, min: 1, max: 1000, default: 40, help: "The longest column.", gui: { key: ao_table_display, field: maxCh, as: json } }
-  - { key: demo.look.firm, group: appearance, scope: instance, store: fgui-config, field: firm, label: firm, type: string, default: aomation, help: "The firm's name." }
+  - { key: demo.look.firm, group: appearance, scope: instance, store: guip-config, field: firm, label: firm, type: string, default: aomation, help: "The firm's name." }
   - { key: demo.storage.archiver, group: storage, scope: instance, store: cfgs, label: archiver, type: enum, values: [{value: tar-zstd}, {value: tar}, {value: zip}], default: tar-zstd, help: "The container archiver." }
 "##;
 
 /// The closure the layers read: ctnr is run by pkmg and prot.
 const DEPS: &str = r#"
 families:
-- { family: ao, class: control, require-all: [ao, fgui] }
+- { family: ao, class: control, require-all: [ao, guip] }
 - { family: ctnr, class: substrate, require-all: [ao, ctnr] }
 - { family: pkmg, class: substrate, require-all: [ao, ctnr, pkmg] }
 - { family: prot, class: product, require-all: [ao, ctnr, pkmg, prot] }
@@ -54,7 +54,7 @@ fn estate() -> Estate {
     std::fs::write(home.join("ao/specs/deploy/family-deps.yaml"), DEPS).unwrap();
     // the fleet above this checkout's side of the layout (op/, cl/, internal/)
     let fleet = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    for f in ["fgui", "wfen", "pkmg"] {
+    for f in ["guip", "wfen", "pkmg"] {
         let src = ["op", "cl", "internal", "in"].iter().map(|s| fleet.join(s).join(f)).find(|d| d.is_dir()).unwrap_or_else(|| fleet.join(f)).join("specs/configs/settings.yaml");
         if let Ok(b) = std::fs::read_to_string(src) {
             put(f, &b);
