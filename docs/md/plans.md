@@ -15,4 +15,4 @@ topic: plans
 
 - Before a change: `aoex cfgs get key --key <key> --family <family>` shows the value in force, every layer, and what a reset to inherited gives.
 - `aoex cfgs list keys --family F --for P` shows F's configuration as it holds in a run of P.
-- A change that is part of a larger piece of work — a cut-over, a rollout — belongs to a project in `ao-proj` ([`../../../proj/docs/md/commands.md`](../../../proj/docs/md/commands.md)).
+- A change that is part of a larger piece of work — a cut-over, a rollout — belongs to a project in `ao-proj` ([`proj/docs/md/commands.md`](../../../../cl/proj/docs/md/commands.md)).
