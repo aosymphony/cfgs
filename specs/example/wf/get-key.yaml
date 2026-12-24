@@ -15,7 +15,7 @@ description: |-
 runner: shell
 variables:
   KEY: 'demo.storage.retention-days'  # the key-value read throughout
-  FAMILY: 'pkmg'                      # the family whose own value the third step sets and reads
+  FAMILY: 'pkgm'                      # the family whose own value the third step sets and reads
   WORK: ''                            # the run's scratch (bound by the sandbox)
 sandbox:
   env:

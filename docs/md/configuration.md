@@ -12,7 +12,7 @@ kind: operations
 
 *Guide*
 
-*Companion documents: [README](../../README.md) · ao-ao [configuration](../../../ao/docs/md/configuration.md) (the precedence, for the fleet) · ao-guip [configs](../../../guip/docs/md/configs.md) §6 (the Configuration window and `/api/v1/settings`) · ao-wfen [configs](../../../wfen/docs/md/configs.md) · ao-pkmg [configs](../../../pkmg/docs/md/configs.md)*
+*Companion documents: [README](../../README.md) · ao-ao [configuration](../../../ao/docs/md/configuration.md) (the precedence, for the fleet) · ao-guip [configs](../../../guip/docs/md/configs.md) §6 (the Configuration window and `/api/v1/settings`) · ao-wfen [configs](../../../wfen/docs/md/configs.md) · ao-pkgm [configs](../../../pkgm/docs/md/configs.md)*
 
 ## 1. What cfgs is
 
@@ -158,8 +158,8 @@ A family keeps records every node reads from ONE file — the moni rule set's ru
 - a value is written bare, in double quotes when a shell would split it;
 - a value with a double quote, a backslash, a `$`, a backtick or a control character is refused — the `aoex` dispatcher (which hands ao.env's `AO_*` lines to every command), systemd's `EnvironmentFile` and a shell sourcing the file would each take it differently.
 
-**A family's own directory** under `config/` (`config/pkmg/` for
-`pkmg.runs.wl-launch` in `config/pkmg/runs.env`) is made when `$AO_HOME/config`
+**A family's own directory** under `config/` (`config/pkgm/` for
+`pkgm.runs.wl-launch` in `config/pkgm/runs.env`) is made when `$AO_HOME/config`
 is there; without it — no installation — the write is refused.
 
 **A value in the process environment wins** over `config/<family>.env`;
@@ -250,7 +250,7 @@ aoex cfgs reset key --key guip.tables.max-length
 
 # instance — one family's GUI for every user; without --family every family's
 aoex cfgs set key --key guip.general.colour-mode --value slate
-aoex cfgs set key --key guip.general.colour-mode --value forest --family pkmg
+aoex cfgs set key --key guip.general.colour-mode --value forest --family pkgm
 aoex cfgs get key --key guip.general.colour-mode
 
 # estate — a line of an environment file; the service is named, not restarted
@@ -306,7 +306,7 @@ The catalogues shipped: 56 catalogues, 1079 key-values, 16 groups.
 - wfen (22);
 - moni (35: the watch, the SLA, the rule set's record keys `moni.rules.<rule>.<field>`, `moni.nodes.<node>.<field>`, `moni.ruleset.evaluator`);
 - wlen (14);
-- pkmg (6);
+- pkgm (6);
 - user (5);
 - prot (14: the correlation, the storage, the scan and the notices, the benchmark prot's thresholds and variants);
 - migr, obsv (a correlation key-value beside the two below);
@@ -369,12 +369,12 @@ global value counts; lifting it needs configure on ao`). A reset below a force
 is allowed: it removes a value that does not count while the force holds.
 
 **A substrate run by two products** takes the value of the one whose command is
-running: ctnr in a pkmg run takes pkmg's value, in a prot run prot's. **Outside
+running: ctnr in a pkgm run takes pkgm's value, in a prot run prot's. **Outside
 a run** the families that could be the caller and hold a value are shown as
 **candidates** and none is used — `get key --key <key> --family ctnr` prints `candidates  prot =
 zip (in a run of that family; outside a run none is used)`. The caller layer is
-any family whose closure holds the target, whatever its class (pkmg is
-`CLASS=substrate` in its repo.conf and still gives ctnr its value in a pkmg
+any family whose closure holds the target, whatever its class (pkgm is
+`CLASS=substrate` in its repo.conf and still gives ctnr its value in a pkgm
 run); the global family ao is never a caller.
 
 **Every value says its source**: `default` · `global` · `<family>` (the running

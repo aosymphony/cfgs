@@ -13,7 +13,7 @@
 //! 2. GLOBAL — the family ao's value;
 //! 3. the CALLER — the family whose command is running (`AO_RUN_FAMILY`,
 //!    a product or suite running the target as part of its work: ctnr in a
-//!    pkmg run takes pkmg's value, in a prot run prot's), when that family's
+//!    pkgm run takes pkgm's value, in a prot run prot's), when that family's
 //!    install closure (ao-ao specs/deploy/family-deps.yaml) holds the
 //!    target. Outside a run the families that could be the caller and hold
 //!    a value are shown as CANDIDATES and none is used;

@@ -60,7 +60,7 @@ tasks:
     aoex cfgs get key --family ctnr --key demo.storage.archiver | grep -q '= tar   \[global\]';
     aoex cfgs set key --key demo.storage.archiver --value zip --family ctnr > /dev/null;
     aoex cfgs get key --family ctnr --key demo.storage.archiver | grep -q '= zip';
-    aoex cfgs get key --family pkmg --key demo.storage.archiver | grep -q '= tar   \[global\]'
+    aoex cfgs get key --family pkgm --key demo.storage.archiver | grep -q '= tar   \[global\]'
 - name: reset-to-inherited
   depends_on: [global-and-a-family-override]
   command: >-
