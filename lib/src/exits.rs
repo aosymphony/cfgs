@@ -528,7 +528,7 @@ mod tests {
         assert!(att("x", "*.restore.before", "aoex a b").validate("prot").iter().any(|e| e.contains("global layer's only")));
         assert!(att("x", "*.restore.before", "aoex a b").validate("ao").is_empty());
         let mut two = att("x", "prot.restore.before", "aoex a b");
-        two.policy = Some("pkmg nightly".into());
+        two.policy = Some("pkgm nightly".into());
         assert!(two.validate("prot").iter().any(|e| e.contains("exactly one")));
         let mut forced = att("x", "prot.restore.before", "aoex a b");
         forced.forced = true;
@@ -541,9 +541,9 @@ mod tests {
     #[test]
     fn the_call_is_resolved_from_the_context() {
         let env: BTreeMap<String, String> = [("AO_EXIT_TARGET".to_string(), "/c h".to_string())].into();
-        let a = att("v", "pkmg.pack.after", "aoex pkmg verify --source ${AO_EXIT_TARGET} --label 'a b'");
-        assert_eq!(a.argv(&env).unwrap(), ["aoex", "pkmg", "verify", "--source", "/c h", "--label", "a b"]);
-        assert!(att("v", "p.a.after", "aoex pkmg verify --source ${AO_EXIT_NOPE}").argv(&env).unwrap_err().contains("AO_EXIT_NOPE"));
+        let a = att("v", "pkgm.pack.after", "aoex pkgm verify --source ${AO_EXIT_TARGET} --label 'a b'");
+        assert_eq!(a.argv(&env).unwrap(), ["aoex", "pkgm", "verify", "--source", "/c h", "--label", "a b"]);
+        assert!(att("v", "p.a.after", "aoex pkgm verify --source ${AO_EXIT_NOPE}").argv(&env).unwrap_err().contains("AO_EXIT_NOPE"));
         let card = Attachment { name: "c".into(), point: "p.a.after".into(), card: Some("wfen incident".into()), params: [("RUN_ID".to_string(), "$AO_EXIT_TARGET".to_string())].into(), ..Default::default() };
         assert_eq!(card.argv(&env).unwrap(), ["aoex", "wfen", "incident", "--run-id", "/c h"]);
         let pol = Attachment { name: "p".into(), point: "p.a.after".into(), policy: Some("prot tape-weekly".into()), ..Default::default() };
@@ -579,7 +579,7 @@ mod tests {
         forced.forced = true;
         attach(h, "ao", forced).unwrap();
         attach(h, "ao", att("tape", "prot.backup.after", "aoex prot archive")).unwrap();
-        attach(h, "ao", att("check", "prot.restore.before", "aoex pkmg verify")).unwrap();
+        attach(h, "ao", att("check", "prot.restore.before", "aoex pkgm verify")).unwrap();
         // the family: replaces check, switches tape off, cannot touch scan, adds its own
         attach(h, "prot", att("check", "prot.restore.before", "aoex pkcm verify")).unwrap();
         attach(h, "prot", Attachment { name: "tape".into(), off: true, ..Default::default() }).unwrap();
@@ -605,15 +605,15 @@ mod tests {
     fn the_product_layer_is_the_caller_running_the_family() {
         let d = tempfile::tempdir().unwrap();
         let h = d.path();
-        attach(h, "prot", att("verify-after-pack", "pkmg.pack.after", "aoex pkmg verify")).unwrap();
-        let deps = Deps::parse("families:\n- family: prot\n  class: product\n  require-all: [pkmg]\n- family: pkmg\n  class: substrate\n").unwrap();
+        attach(h, "prot", att("verify-after-pack", "pkgm.pack.after", "aoex pkgm verify")).unwrap();
+        let deps = Deps::parse("families:\n- family: prot\n  class: product\n  require-all: [pkgm]\n- family: pkgm\n  class: substrate\n").unwrap();
         let fires = |caller| {
-            let p = effective(h, &deps, "pkmg", caller).unwrap();
-            firing(&p, &ctx("pkmg.pack.after")).0.len()
+            let p = effective(h, &deps, "pkgm", caller).unwrap();
+            firing(&p, &ctx("pkgm.pack.after")).0.len()
         };
         assert_eq!(fires(Some("prot")), 1);
         assert_eq!(fires(None), 0);
-        assert_eq!(fires(Some("migr")), 0, "migr does not run pkmg here");
+        assert_eq!(fires(Some("migr")), 0, "migr does not run pkgm here");
     }
 
     #[test]

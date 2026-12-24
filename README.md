@@ -5,7 +5,7 @@ the same rules.**
 
 - Each family declares its key-values in a catalogue of its own.
 - `cfgs` reads the catalogues of the installed families, explains every key-value, checks a new value, writes it where it lives and says when it takes effect.
-- The fgui daemon uses the same library, so the browser and the command line never disagree on a rule.
+- The guip daemon uses the same library, so the browser and the command line never disagree on a rule.
 - Configs do not only control the GUI, so configuration is a family of its own, `aoex cfgs`.
 
 > **substrate · shared** · surfaces: **CLI** (`aoex-cfgs`) + **library** (`cfgs-lib`)
@@ -17,10 +17,10 @@ beside the family. One entry per key-value:
 
 | field | |
 |---|---|
-| `key` | the family first: `fgui.tables.max-length`, `wfen.engine.service-account` |
+| `key` | the family first: `guip.tables.max-length`, `wfen.engine.service-account` |
 | `group` | one of the fleet's sixteen groups (`specs/configs/groups.yaml`: engines · runs · resources · storage · ceph · connections · security · ai · documents · integration · appearance · tables · messages · gates · bench · sales) |
 | `scope` | `user` (each account its own), `instance` (one family's daemon, every user), `estate` (the whole host) |
-| `store` | where the value lives: `user-prefs` (`$AO_DATA/ao/fgui-prefs/<user>.json`), a family daemon's file, `ao-env` (`$AO_HOME/config/ao.env`), … |
+| `store` | where the value lives: `user-prefs` (`$AO_DATA/ao/guip-prefs/<user>.json`), a family daemon's file, `ao-env` (`$AO_HOME/config/ao.env`), … |
 | `type`, `values`, `default` | what may be set, each value with its meaning |
 | `help` | what the key-value does, its effect, examples |
 | `applies` | at once, or after a restart of a named service |
@@ -57,7 +57,7 @@ The guide is [docs/md/configuration.md](docs/md/configuration.md).
 - the library `cfgs-lib`: the catalogue format, its check, value validation, the stores, the `estate` scope, the `env-file` store, the `url` type and `applies`;
 - the command `aoex cfgs`: help · list · get · set · reset · force;
 - the catalogues of every family that ships `specs/configs/settings.yaml` (the guide's §6);
-- the fgui daemon's `settings` module runs on `cfgs-lib` (a git dependency on its cohort tag).
+- the guip daemon's `settings` module runs on `cfgs-lib` (a git dependency on its cohort tag).
 
 ## Diagrams
 

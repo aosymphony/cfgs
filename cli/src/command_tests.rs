@@ -65,8 +65,8 @@ fn set_writes_a_setting_where_it_lives_and_get_reads_it_back() {
     e.run(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "ctnr"]).unwrap();
     let s = e.setting("demo.storage.archiver");
     assert_eq!(cfgs_lib::layers::layer_value(e.data(), "ctnr", &s), Some(Value::String("zip".into())));
-    assert_eq!(cfgs_lib::layers::layer_value(e.data(), "pkmg", &s), None, "pkmg inherits");
-    for a in [&["get", "key", "--key", "demo.engine.account"][..], &["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver", "--output", "json"], &["get", "key", "--key", "demo.storage.archiver", "--family", "pkmg"]] {
+    assert_eq!(cfgs_lib::layers::layer_value(e.data(), "pkgm", &s), None, "pkgm inherits");
+    for a in [&["get", "key", "--key", "demo.engine.account"][..], &["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver", "--output", "json"], &["get", "key", "--key", "demo.storage.archiver", "--family", "pkgm"]] {
         e.run(a).unwrap();
     }
     assert!(e.run(&["get", "key", "--key", "demo.nope"]).is_err(), "an unknown key is refused");

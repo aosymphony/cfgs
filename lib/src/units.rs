@@ -12,7 +12,7 @@
 //!
 //! - the environment files of the size settings ([`ENV_RULES`]): the bench
 //!   sizes, the OSD memory target, the vvft class caps' `memory=`, the wfen
-//!   broker sizes, the fgui worker memory cap, wl.env's MEMORY_LIMIT;
+//!   broker sizes, the guip worker memory cap, wl.env's MEMORY_LIMIT;
 //! - `config/tape/libraries.yaml` — a cartridge's `capacity:`;
 //! - the stored objects that carry parameter values ([`STORE_KEYS`]): every
 //!   family's policies (`$AO_DATA/<family>/policies/…`, the version
@@ -77,7 +77,7 @@ pub const ENV_RULES: &[EnvRule] = &[
     EnvRule { key: "vvft.class.service.caps", file: "config/vvft/vvft.env", var: "AO_VVFT_CLASS_SERVICE_CAPS", part: Part::Item("memory"), reading: Reading::Binary },
     EnvRule { key: "wfen.broker.estate-size", file: "config/wfen.env", var: "AO_WFEN_BROKER_ESTATE_SIZE", part: Part::Whole, reading: Reading::Binary },
     EnvRule { key: "wfen.broker.family-size", file: "config/wfen.env", var: "AO_WFEN_BROKER_FAMILY_SIZE", part: Part::Whole, reading: Reading::Binary },
-    EnvRule { key: "fgui.worker.mem-max", file: "config/fgui.env", var: "AO_FGUI_WORKER_MEM_MAX", part: Part::Whole, reading: Reading::Binary },
+    EnvRule { key: "guip.worker.mem-max", file: "config/guip.env", var: "AO_GUIP_WORKER_MEM_MAX", part: Part::Whole, reading: Reading::Binary },
     EnvRule { key: "wlen.memory-limit", file: "config/wl.env", var: "MEMORY_LIMIT", part: Part::Whole, reading: Reading::BinaryAll },
 ];
 
@@ -374,9 +374,9 @@ mod tests {
         std::fs::write(home.join("config/ao/ceph.env"), "AO_CEPH_OSD_MEMORY_TARGET=auto\n").unwrap();
         std::fs::write(home.join("config/vvft/vvft.env"), "AO_VVFT_CLASS_LAB_CAPS=cpus=8,memory=32G\n").unwrap();
         std::fs::write(home.join("config/tape/libraries.yaml"), "libraries:\n  emu:\n    capacity: 12T\n    block_size: 65536\n").unwrap();
-        std::fs::create_dir_all(data.join("pkmg/policies/pack/versions")).unwrap();
-        std::fs::write(data.join("pkmg/policies/pack/big.yaml"), "name: big\nparameters:\n  container-max-size: '2G'\n  mode: full\n").unwrap();
-        std::fs::write(data.join("pkmg/policies/pack/versions/big.1.yaml"), "container-max-size: '1G'\n").unwrap();
+        std::fs::create_dir_all(data.join("pkgm/policies/pack/versions")).unwrap();
+        std::fs::write(data.join("pkgm/policies/pack/big.yaml"), "name: big\nparameters:\n  container-max-size: '2G'\n  mode: full\n").unwrap();
+        std::fs::write(data.join("pkgm/policies/pack/versions/big.1.yaml"), "container-max-size: '1G'\n").unwrap();
         std::fs::create_dir_all(data.join("wfen/workflows")).unwrap();
         std::fs::write(data.join("wfen/workflows/w.yaml"), "variables:\n  MEMORY_LIMIT: 4GB\ntasks:\n- name: a\n  constraints:\n    memory: 512M\n").unwrap();
         let found = scan(&home, Some(&data));
@@ -396,7 +396,7 @@ mod tests {
         apply(&found).unwrap();
         assert!(scan(&home, Some(&data)).is_empty(), "nothing left");
         assert_eq!(std::fs::read_to_string(home.join("config/bnch/bench.env")).unwrap(), "# the bench\nAO_BNCH_BENCH_CEPHFS_SIZE=16GiB\nexport AO_BNCH_BENCH_RBD_SIZE=\"8GiB\"\nAO_BNCH_BENCH_MIRROR_SIZE='4GiB' # a comment\nAO_BENCH_JOBS=8\n");
-        assert_eq!(std::fs::read_to_string(data.join("pkmg/policies/pack/big.yaml")).unwrap(), "name: big\nparameters:\n  container-max-size: '2GiB'\n  mode: full\n");
-        assert_eq!(std::fs::read_to_string(data.join("pkmg/policies/pack/versions/big.1.yaml")).unwrap(), "container-max-size: '1G'\n", "the history is left as written");
+        assert_eq!(std::fs::read_to_string(data.join("pkgm/policies/pack/big.yaml")).unwrap(), "name: big\nparameters:\n  container-max-size: '2GiB'\n  mode: full\n");
+        assert_eq!(std::fs::read_to_string(data.join("pkgm/policies/pack/versions/big.1.yaml")).unwrap(), "container-max-size: '1G'\n", "the history is left as written");
     }
 }

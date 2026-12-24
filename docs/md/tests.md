@@ -15,7 +15,7 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 |---|---|---|
 | CLI scenarios | `specs/test/cli/scenarios.tab` | 6 cases in 6 scenario files |
 | CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 6 |
-| unit tests | `#[test]` in the crates' `src/` | 64 |
+| unit tests | `#[test]` in the crates' `src/` | 65 |
 | integration tests | `#[test]` in the crates' `tests/` | 18 |
 
 ### Rust tests per crate
@@ -23,7 +23,7 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | crate | unit | integration | ignored |
 |---|---|---|---|
 | `aoex-cfgs` | 9 | 18 | 0 |
-| `cfgs-lib` | 55 | 0 | 0 |
+| `cfgs-lib` | 56 | 0 | 0 |
 
 ## 2. The commands and their tests
 

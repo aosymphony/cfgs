@@ -3,7 +3,7 @@
 //! also on the command line (with an extensive help)"; "configs do not only
 //! control the gui" → the family cfgs owns the format).
 //!
-//! Lifted from the fgui daemon's `settings` module with its behaviour kept:
+//! Lifted from the guip daemon's `settings` module with its behaviour kept:
 //! the same fields, the same check, the same validation of a value from a
 //! browser (typed JSON) or a command line (a string). Widened for every
 //! family: the `estate` scope, the `env-file` store (`file` names it), the
@@ -15,6 +15,14 @@ use serde_json::{Map, Value};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Catalogue {
     pub family: String,
+    /// THE FAMILY'S FORMER NAMES, for one release after a rename: a key
+    /// `<former>.<part>.<name>` answers as `<family>.<part>.<name>` (`get`,
+    /// `set`, `reset`, `force`, `help` name the key of today); a former
+    /// key ([`Setting::aliases`]) may start with one. A former name equal
+    /// to the family (a catalogue before its rename's sweep) changes
+    /// nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub formerly: Vec<String>,
     #[serde(default)]
     pub sections: Vec<Section>,
     #[serde(default)]
@@ -260,7 +268,7 @@ impl Setting {
 
 /// The stores this library knows how to read and write. A catalogue may name
 /// others (a family's own); those are shown and refused for a change.
-pub const STORES: &[&str] = &["user-prefs", "fgui-config", "fgui-settings", "fgui-auth", "login-policy", "ao-env", "env-file", "cfgs", "estate-records"];
+pub const STORES: &[&str] = &["user-prefs", "guip-config", "guip-settings", "guip-auth", "login-policy", "ao-env", "env-file", "cfgs", "estate-records"];
 pub const TYPES: &[&str] = &["enum", "int", "number", "bool", "string", "colour", "path", "count", "map", "url", "text"];
 
 /// A record's name in a record key: letters, digits, `-`, `_`; not hidden,
@@ -280,15 +288,15 @@ pub const SCOPES: &[&str] = &["user", "instance", "estate"];
 
 /// A store a family's GUI daemon keeps (written through the daemon).
 pub fn daemon_store(store: &str) -> bool {
-    matches!(store, "user-prefs" | "fgui-config" | "fgui-settings" | "fgui-auth" | "login-policy")
+    matches!(store, "user-prefs" | "guip-config" | "guip-settings" | "guip-auth" | "login-policy")
 }
 
 /// A store kept once for EVERY family's daemon (one write reaches all):
 /// the accounts' preferences, the estate's authorization policy and its
 /// login policy (the accounts plane's `[policy]`, `aoex usrm login-policy`).
-/// The others (fgui-config, fgui-settings) are one per family.
+/// The others (guip-config, guip-settings) are one per family.
 pub fn shared_store(store: &str) -> bool {
-    matches!(store, "user-prefs" | "fgui-auth" | "login-policy")
+    matches!(store, "user-prefs" | "guip-auth" | "login-policy")
 }
 
 /// An environment file of the installation.
@@ -301,9 +309,22 @@ pub fn parse(yaml: &str) -> Result<Catalogue, String> {
 }
 
 impl Catalogue {
-    /// The setting by its key, else by a former key (an alias).
+    /// The setting by its key, else by a former key (an alias), else by
+    /// the key under one of the family's former names.
     pub fn get(&self, key: &str) -> Option<&Setting> {
+        self.get_here(key).or_else(|| self.key_of_today(key).and_then(|k| self.get_here(&k)))
+    }
+    fn get_here(&self, key: &str) -> Option<&Setting> {
         self.settings.iter().find(|s| s.key == key).or_else(|| self.settings.iter().find(|s| s.answers_to(key))).or_else(|| self.settings.iter().find(|s| s.record_of(key).is_some()))
+    }
+    /// A key under one of the family's former names ([`Catalogue::formerly`])
+    /// written under its name of today; `None` for any other key.
+    pub fn key_of_today(&self, key: &str) -> Option<String> {
+        self.formerly.iter().filter(|f| **f != self.family).find_map(|f| key.strip_prefix(&format!("{f}.")).map(|rest| format!("{}.{rest}", self.family)))
+    }
+    /// The family's name of today or one of its former names.
+    pub fn answers_to_family(&self, f: &str) -> bool {
+        self.family == f || self.formerly.iter().any(|x| x == f)
     }
 }
 
@@ -314,6 +335,11 @@ impl Catalogue {
 /// with its variable (and file).
 pub fn check(c: &Catalogue) -> Vec<String> {
     let mut bad = Vec::new();
+    for f in &c.formerly {
+        if f.is_empty() || !f.chars().all(|x| x.is_ascii_lowercase() || x.is_ascii_digit()) {
+            bad.push(format!("formerly: `{f}` is no family name"));
+        }
+    }
     let mut seen = std::collections::BTreeSet::new();
     for s in &c.settings {
         if !s.key.starts_with(&format!("{}.", c.family)) {
@@ -331,7 +357,8 @@ pub fn check(c: &Catalogue) -> Vec<String> {
             bad.push(format!("{}: the key must be <family>.<part>.<name>", s.key));
         }
         for a in &s.aliases {
-            if !a.starts_with(&format!("{}.", c.family)) || a.split('.').any(str::is_empty) {
+            // a renamed family's former key may start with its former name (formerly)
+            if !std::iter::once(&c.family).chain(&c.formerly).any(|f| a.starts_with(&format!("{f}."))) || a.split('.').any(str::is_empty) {
                 bad.push(format!("{}: the former key `{a}` must start with the family `{}.`", s.key, c.family));
             }
             if c.settings.iter().any(|o| o.key == *a) || c.settings.iter().filter(|o| o.aliases.contains(a)).count() > 1 {
@@ -618,7 +645,7 @@ pub fn permission_for(s: &Setting) -> Option<&'static str> {
     }
     // the login policy too: the accounts plane checks the admin session
     // itself (set_policy), this is the window's gate before it
-    if s.store == "fgui-auth" || s.store == "login-policy" || s.key == "user.account-documents.exempt" {
+    if s.store == "guip-auth" || s.store == "login-policy" || s.key == "user.account-documents.exempt" {
         return Some("admin-users");
     }
     Some("configure")

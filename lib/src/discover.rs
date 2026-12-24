@@ -25,8 +25,10 @@ pub struct Catalogues {
 }
 
 impl Catalogues {
+    /// The family's catalogue — by its name of today, else by a former name
+    /// ([`Catalogue::formerly`]) of a family renamed in the last release.
     pub fn family(&self, f: &str) -> Option<&Catalogue> {
-        self.families.iter().map(|(c, _)| c).find(|c| c.family == f)
+        self.families.iter().map(|(c, _)| c).find(|c| c.family == f).or_else(|| self.families.iter().map(|(c, _)| c).find(|c| c.answers_to_family(f)))
     }
     pub fn setting(&self, key: &str) -> Option<&Setting> {
         let fam = key.split('.').next().unwrap_or("");

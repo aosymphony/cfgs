@@ -1,5 +1,5 @@
 # THE SETTINGS CATALOGUE of the family cfgs — the fleet's one format for a
-# family's settings (see ao-fgui/specs/configs/settings.yaml for the format
+# family's settings (see ao-guip/specs/configs/settings.yaml for the format
 # in full). cfgs reads every family's catalogue; its own setting says where
 # those catalogues are read from.
 family: cfgs
