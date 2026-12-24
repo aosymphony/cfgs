@@ -34,7 +34,7 @@
 //!   activity to run, in the same layers (global < product < family,
 //!   forced; all matching fire).
 //!
-//! `aoex cfgs` is built on it, and so is the fgui daemon's `settings`
+//! `aoex cfgs` is built on it, and so is the guip daemon's `settings`
 //! module — the browser and the command line write with the same code.
 
 pub mod audit;

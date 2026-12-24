@@ -13,11 +13,11 @@ topic: policies
 - `list keys`' `--scope` is never stored in a policy: it clashes with the policy's own scope.
 
 ```sh
-# list pkmg's configuration, storage group, as JSON — under a name
-aoex cfgs set policy --command "list keys" --name pkmg-storage --family pkmg --group storage --output json
-aoex cfgs list keys --policy pkmg-storage
+# list pkgm's configuration, storage group, as JSON — under a name
+aoex cfgs set policy --command "list keys" --name pkgm-storage --family pkgm --group storage --output json
+aoex cfgs list keys --policy pkgm-storage
 
-aoex cfgs get policy --name pkmg-storage     # one, as yaml
+aoex cfgs get policy --name pkgm-storage     # one, as yaml
 ```
 
 - A set writes the policy's next version; every version is kept.

@@ -10,20 +10,20 @@ family: demo
 settings:
   - { key: demo.engine.account, group: security, scope: estate, store: ao-env, env: AO_DEMO_ACCOUNT, label: service account, type: string, default: demo, help: "The account scheduled work runs as.", examples: [{value: anna, gives: "runs as anna"}], applies: [next-command, "restart:ao-demo.service"] }
   - { key: demo.engine.mode, group: engines, scope: estate, store: env-file, file: config/demo.env, env: AO_DEMO_MODE, label: mode, type: enum, values: [{value: tiny, meaning: "capped"}, {value: enterprise, meaning: "no caps"}], default: tiny, help: "The engine's mode.", applies: [next-command] }
-  - { key: demo.engine.spawn, group: runs, scope: instance, store: fgui-settings, field: auto_spawn, label: auto-spawn, type: bool, default: false, help: "Spawn the engine." }
+  - { key: demo.engine.spawn, group: runs, scope: instance, store: guip-settings, field: auto_spawn, label: auto-spawn, type: bool, default: false, help: "Spawn the engine." }
   - { key: demo.tables.rule, group: tables, scope: user, store: user-prefs, label: rule, type: enum, values: [{value: average, meaning: "the mean"}, {value: maximum, meaning: "the longest"}], default: average, help: "How a column is shortened.", gui: { key: ao_table_display, field: rule, as: json } }
   - { key: demo.tables.max-length, group: tables, scope: user, store: user-prefs, label: max, type: int, min: 1, max: 1000, default: 40, help: "The longest column.", gui: { key: ao_table_display, field: maxCh, as: json } }
-  - { key: demo.look.firm, group: appearance, scope: instance, store: fgui-config, field: firm, label: firm, type: string, default: aomation, help: "The firm's name." }
+  - { key: demo.look.firm, group: appearance, scope: instance, store: guip-config, field: firm, label: firm, type: string, default: aomation, help: "The firm's name." }
   - { key: demo.storage.archiver, group: storage, scope: instance, store: cfgs, label: archiver, type: enum, values: [{value: tar-zstd}, {value: tar}, {value: zip}], default: tar-zstd, help: "The container archiver." }
 "##;
 
-/// The closure the layers read: ctnr is run by pkmg and prot.
+/// The closure the layers read: ctnr is run by pkgm and prot.
 const DEPS: &str = r#"
 families:
-- { family: ao, class: control, require-all: [ao, fgui] }
+- { family: ao, class: control, require-all: [ao, guip] }
 - { family: ctnr, class: substrate, require-all: [ao, ctnr] }
-- { family: pkmg, class: substrate, require-all: [ao, ctnr, pkmg] }
-- { family: prot, class: product, require-all: [ao, ctnr, pkmg, prot] }
+- { family: pkgm, class: substrate, require-all: [ao, ctnr, pkgm] }
+- { family: prot, class: product, require-all: [ao, ctnr, pkgm, prot] }
 "#;
 
 struct Estate {
@@ -54,7 +54,7 @@ fn estate() -> Estate {
     std::fs::write(home.join("ao/specs/deploy/family-deps.yaml"), DEPS).unwrap();
     // the fleet above this checkout's side of the layout (op/, cl/, internal/)
     let fleet = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    for f in ["fgui", "wfen", "pkmg"] {
+    for f in ["guip", "wfen", "pkgm"] {
         let src = ["op", "cl", "internal", "in"].iter().map(|s| fleet.join(s).join(f)).find(|d| d.is_dir()).unwrap_or_else(|| fleet.join(f)).join("specs/configs/settings.yaml");
         if let Ok(b) = std::fs::read_to_string(src) {
             put(f, &b);
@@ -238,24 +238,24 @@ fn global_and_family_configuration_on_the_command_line() {
     // reset to inherited
     assert!(ok(&["reset", "key", "--key", "demo.storage.archiver", "--family", "ctnr"]).contains("now tar [global]"));
     // AN ACCOUNT on top of the family layers (the OS user in local mode)
-    ok(&["set", "key", "--key", "demo.tables.max-length", "--value", "60", "--family", "pkmg"]);
+    ok(&["set", "key", "--key", "demo.tables.max-length", "--value", "60", "--family", "pkgm"]);
     ok(&["set", "key", "--key", "demo.tables.max-length", "--value", "30"]);
-    let g = ok(&["get", "key", "--family", "pkmg", "--key", "demo.tables.max-length"]);
-    assert!(g.starts_with("pkmg: demo.tables.max-length = 30   [account]") && g.contains("reset to inherited (your account) → 60 [own]"), "{g}");
+    let g = ok(&["get", "key", "--family", "pkgm", "--key", "demo.tables.max-length"]);
+    assert!(g.starts_with("pkgm: demo.tables.max-length = 30   [account]") && g.contains("reset to inherited (your account) → 60 [own]"), "{g}");
     assert!(cfgs_lib::stores::load_prefs(&e.data, "anna").contains_key("demo.tables.max-length"));
     // forced over the account, per GROUP
     ok(&["set", "key", "--key", "demo.tables.max-length", "--value", "80", "--family", "ao"]);
     assert!(ok(&["force", "key", "--group", "tables"]).contains("group tables: forced"));
-    assert!(ok(&["get", "key", "--family", "pkmg", "--key", "demo.tables.max-length"]).starts_with("pkmg: demo.tables.max-length = 80   [forced]"));
+    assert!(ok(&["get", "key", "--family", "pkgm", "--key", "demo.tables.max-length"]).starts_with("pkgm: demo.tables.max-length = 80   [forced]"));
     let o = e.cfgs(&["set", "key", "--key", "demo.tables.max-length", "--value", "31"]);
     assert!(!o.status.success() && err(&o).contains("its group tables"), "{}", err(&o));
     ok(&["force", "key", "--group", "tables", "--clear", "true"]);
-    assert!(ok(&["get", "key", "--family", "pkmg", "--key", "demo.tables.max-length"]).contains("= 30   [account]"));
+    assert!(ok(&["get", "key", "--family", "pkgm", "--key", "demo.tables.max-length"]).contains("= 30   [account]"));
     // reset a whole group at a layer
-    assert!(ok(&["reset", "key", "--group", "tables", "--family", "pkmg"]).contains("1 key-value(s): demo.tables.max-length"));
-    assert!(ok(&["reset", "key", "--group", "tables", "--family", "pkmg"]).contains("nothing to reset"));
+    assert!(ok(&["reset", "key", "--group", "tables", "--family", "pkgm"]).contains("1 key-value(s): demo.tables.max-length"));
+    assert!(ok(&["reset", "key", "--group", "tables", "--family", "pkgm"]).contains("nothing to reset"));
     // a security setting has one value for the host: no family layer, no force
-    assert!(err(&e.cfgs(&["set", "key", "--key", "demo.engine.account", "--value", "tiny", "--family", "pkmg"])).contains("drop --family"));
+    assert!(err(&e.cfgs(&["set", "key", "--key", "demo.engine.account", "--value", "tiny", "--family", "pkgm"])).contains("drop --family"));
     assert!(err(&e.cfgs(&["force", "key", "--key", "demo.engine.account"])).contains("not layered"));
     assert!(err(&e.cfgs(&["force", "key", "--group", "colours"])).contains("nor a group"));
 }
@@ -274,21 +274,21 @@ fn a_named_accounts_own_value_on_the_command_line() {
         out(&o)
     };
     let k = "demo.tables.max-length";
-    ok(&["set", "key", "--key", k, "--value", "60", "--family", "pkmg"]);
+    ok(&["set", "key", "--key", k, "--value", "60", "--family", "pkgm"]);
     // a list of accounts: one call per account
     for a in ["bob", "carl"] {
         assert!(ok(&["set", "key", "--key", k, "--value", "30", "--account", a]).contains(&format!("{k} = 30   (account {a} — over the family values, in every family)")));
     }
     assert_eq!(cfgs_lib::stores::load_prefs(&e.data, "bob").get(k), Some(&serde_json::json!(30)));
     // the caller's own account (anna) holds none: the family's value
-    assert!(ok(&["get", "key", "--key", k, "--family", "pkmg"]).starts_with(&format!("pkmg: {k} = 60   [own]")));
-    let g = ok(&["get", "key", "--key", k, "--family", "pkmg", "--account", "bob"]);
-    assert!(g.starts_with(&format!("pkmg: {k} = 30   [account]")) && g.contains("reset to inherited (account bob) → 60 [own]"), "{g}");
+    assert!(ok(&["get", "key", "--key", k, "--family", "pkgm"]).starts_with(&format!("pkgm: {k} = 60   [own]")));
+    let g = ok(&["get", "key", "--key", k, "--family", "pkgm", "--account", "bob"]);
+    assert!(g.starts_with(&format!("pkgm: {k} = 30   [account]")) && g.contains("reset to inherited (account bob) → 60 [own]"), "{g}");
     // in every family
     assert!(ok(&["get", "key", "--key", k, "--family", "ctnr", "--account", "carl"]).contains("= 30   [account]"));
     // who holds a value of its own
     let j: serde_json::Value = serde_json::from_str(&ok(&["get", "key", "--key", k, "--output", "json"])).unwrap();
-    assert_eq!(j["families_own"], serde_json::json!([{"family": "pkmg", "value": 60}]), "{j}");
+    assert_eq!(j["families_own"], serde_json::json!([{"family": "pkgm", "value": 60}]), "{j}");
     assert_eq!(j["accounts_own"], serde_json::json!([{"account": "bob", "value": 30}, {"account": "carl", "value": 30}]), "{j}");
     // a dry run writes nothing
     assert!(ok(&["set", "key", "--key", k, "--value", "31", "--account", "bob", "--dry-run", "true"]).contains("30 → 31   (account bob"));
@@ -298,7 +298,7 @@ fn a_named_accounts_own_value_on_the_command_line() {
     assert!(!cfgs_lib::stores::load_prefs(&e.data, "bob").contains_key(k));
     assert!(cfgs_lib::stores::load_prefs(&e.data, "carl").contains_key(k));
     // an empty --account (a card's) is the command without it
-    assert!(ok(&["get", "key", "--key", k, "--family", "pkmg", "--account", ""]).contains("= 60   [own]"));
+    assert!(ok(&["get", "key", "--key", k, "--family", "pkgm", "--account", ""]).contains("= 60   [own]"));
     // the audit names the account
     assert!(ok(&["list", "changes", "--key", k]).contains("account:bob") || ok(&["list", "changes", "--key", k]).contains("bob"));
     // refusals
@@ -306,7 +306,7 @@ fn a_named_accounts_own_value_on_the_command_line() {
         let o = e.cfgs(args);
         assert!(!o.status.success() && err(&o).contains(why), "{args:?}: {} {}", out(&o), err(&o));
     };
-    no(&["set", "key", "--key", k, "--value", "30", "--account", "bob", "--family", "pkmg"], "drop --family");
+    no(&["set", "key", "--key", k, "--value", "30", "--account", "bob", "--family", "pkgm"], "drop --family");
     no(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--account", "bob"], "not a per-account key-value");
     no(&["set", "key", "--key", k, "--value", "30", "--account", "../x"], "cannot name a preferences file");
     no(&["set", "key", "--key", k, "--value", "many", "--account", "bob"], k);
@@ -392,13 +392,13 @@ fn a_named_account_that_does_not_exist_is_refused() {
     // an account usrm lists: written, read, reset — asked in the released form
     assert!(ok(&["set", "key", "--key", k, "--value", "30", "--account", "bob"]).contains("(account bob"));
     assert_eq!(asked(), "list local-accounts --output json\n");
-    assert!(ok(&["get", "key", "--key", k, "--family", "pkmg", "--account", "bob"]).contains("= 30   [account]"));
+    assert!(ok(&["get", "key", "--key", k, "--family", "pkgm", "--account", "bob"]).contains("= 30   [account]"));
     // one it does not list: refused by name, by all three, a dry run too
     let ghost = "--account carl: no such account (`aoex usrm list local-accounts` names the estate's accounts) — nothing is read or written";
     no(&["set", "key", "--key", k, "--value", "31", "--account", "carl"], &format!("{k}: {ghost}"));
     no(&["set", "key", "--key", k, "--value", "31", "--account", "carl", "--dry-run", "true"], ghost);
     no(&["reset", "key", "--key", k, "--account", "carl"], ghost);
-    no(&["get", "key", "--key", k, "--family", "pkmg", "--account", "carl"], ghost);
+    no(&["get", "key", "--key", k, "--family", "pkgm", "--account", "carl"], ghost);
     assert!(!cfgs_lib::stores::load_prefs(&e.data, "carl").contains_key(k));
     // one's own account: the session proves it, usrm is not asked
     let before = asked();
@@ -429,12 +429,12 @@ fn the_listing_follows_the_groups() {
     let g = out(&e.cfgs(&["list", "keys", "--catalogue-family", "demo", "--group", "tables"]));
     assert!(g.contains("demo.tables.rule") && g.contains("account") && !g.contains("demo.engine.mode"), "{g}");
     assert!(err(&e.cfgs(&["list", "keys", "--group", "colours"])).contains("--group colours: one of engines"));
-    e.cfgs(&["set", "key", "--key", "demo.look.firm", "--value", "AKA", "--family", "pkmg"]);
-    let f = out(&e.cfgs(&["list", "keys", "--catalogue-family", "demo", "--family", "pkmg", "--group", "appearance"]));
-    assert!(f.contains("the Configuration of pkmg") && f.contains("AKA   [own]"), "{f}");
+    e.cfgs(&["set", "key", "--key", "demo.look.firm", "--value", "AKA", "--family", "pkgm"]);
+    let f = out(&e.cfgs(&["list", "keys", "--catalogue-family", "demo", "--family", "pkgm", "--group", "appearance"]));
+    assert!(f.contains("the Configuration of pkgm") && f.contains("AKA   [own]"), "{f}");
     let f = out(&e.cfgs(&["list", "keys", "--catalogue-family", "demo", "--family", "ctnr", "--group", "appearance"]));
-    assert!(f.contains("aomation   [default; in a run of pkmg=AKA]"), "{f}");
-    let j: serde_json::Value = serde_json::from_slice(&e.cfgs(&["list", "keys", "--catalogue-family", "demo", "--family", "pkmg", "--output", "json"]).stdout).unwrap();
+    assert!(f.contains("aomation   [default; in a run of pkgm=AKA]"), "{f}");
+    let j: serde_json::Value = serde_json::from_slice(&e.cfgs(&["list", "keys", "--catalogue-family", "demo", "--family", "pkgm", "--output", "json"]).stdout).unwrap();
     let firm = j["settings"].as_array().unwrap().iter().find(|r| r["key"] == "demo.look.firm").unwrap();
     assert_eq!((firm["source"].as_str(), firm["group"].as_str(), firm["scope"].as_str()), (Some("own"), Some("appearance"), Some("family")));
 }
@@ -507,7 +507,7 @@ fn the_released_forms_are_refused_and_the_other_order_is_the_command() {
         (&["get", "demo.engine.account"][..], "get key"),
         (&["get", "ctnr", "demo.storage.archiver"], "get key"),
         (&["set", "demo.engine.account", "anna"], "set key"),
-        (&["set", "--family", "pkmg", "demo.tables.max-length", "60"], "set key"),
+        (&["set", "--family", "pkgm", "demo.tables.max-length", "60"], "set key"),
         (&["list", "demo"], "list keys"),
         (&["list"], "list keys"),
         (&["reset", "--group", "tables"], "reset key"),
@@ -627,7 +627,7 @@ fn a_dry_run_says_the_change_and_writes_nothing() {
     assert!(said.starts_with("DRY RUN — would change: demo.storage.archiver (not set) → tar   (global (family ao)"), "{said}");
     assert!(ok(&["set", "key", "--key", "demo.engine.account", "--value", "anna", "--dry-run", "true"]).contains("demo.engine.account (unset) → anna"));
     assert!(ok(&["force", "key", "--key", "demo.storage.archiver", "--dry-run", "true"]).contains("forced false → true"));
-    assert!(ok(&["reset", "key", "--group", "tables", "--family", "pkmg", "--dry-run", "true"]).contains("0 key-value(s) would be reset"));
+    assert!(ok(&["reset", "key", "--group", "tables", "--family", "pkgm", "--dry-run", "true"]).contains("0 key-value(s) would be reset"));
     // a refusal is the real run's
     let o = e.cfgs(&["set", "key", "--key", "demo.engine.mode", "--value", "turbo", "--dry-run", "true"]);
     assert_eq!(o.status.code(), Some(1));
@@ -679,21 +679,21 @@ fn migrate_units_as_the_installer_needs_no_session_and_names_what_it_could_not_c
     let users = e.data.join("ao/users.toml");
     std::fs::create_dir_all(users.parent().unwrap()).unwrap();
     usrl_lib::Auth::with_paths(users, e.home.join("config/roles.yaml")).register("anna", "correct-horse-1", &[], None).unwrap();
-    std::fs::create_dir_all(e.data.join("pkmg/policies/pack")).unwrap();
+    std::fs::create_dir_all(e.data.join("pkgm/policies/pack")).unwrap();
     std::fs::create_dir_all(e.data.join("prot/policies/backup")).unwrap();
-    std::fs::write(e.data.join("pkmg/policies/pack/big.yaml"), "container-max-size: 2G\n").unwrap();
+    std::fs::write(e.data.join("pkgm/policies/pack/big.yaml"), "container-max-size: 2G\n").unwrap();
     std::fs::write(e.data.join("prot/policies/backup/backup.yaml"), "full-container-min-size: 4G\n").unwrap();
     // no session: refused, nothing written
     let o = e.cfgs(&["migrate", "units"]);
     assert!(!o.status.success() && err(&o).contains("log in (`aoex usrm login`)"), "{}", err(&o));
-    assert_eq!(std::fs::read_to_string(e.data.join("pkmg/policies/pack/big.yaml")).unwrap(), "container-max-size: 2G\n");
+    assert_eq!(std::fs::read_to_string(e.data.join("pkgm/policies/pack/big.yaml")).unwrap(), "container-max-size: 2G\n");
     // the rewrite of prot's file has no place for its new copy: that file stays, the other is converted
     std::fs::create_dir(e.data.join("prot/policies/backup/backup.yaml.units-tmp")).unwrap();
     let o = e.cfgs(&["migrate", "units", "--installer", "true"]);
     assert_eq!(o.status.code(), Some(1), "{}", err(&o));
     assert!(out(&o).contains("converted 1 size value(s) in 1 file(s)"), "{}", out(&o));
     assert!(err(&o).contains("1 file(s) not converted") && err(&o).contains("backup.yaml"), "{}", err(&o));
-    assert_eq!(std::fs::read_to_string(e.data.join("pkmg/policies/pack/big.yaml")).unwrap(), "container-max-size: 2GiB\n");
+    assert_eq!(std::fs::read_to_string(e.data.join("pkgm/policies/pack/big.yaml")).unwrap(), "container-max-size: 2GiB\n");
     assert_eq!(std::fs::read_to_string(e.data.join("prot/policies/backup/backup.yaml")).unwrap(), "full-container-min-size: 4G\n");
     let rows = cfgs_lib::audit::read(&e.data, None, None);
     assert_eq!(rows.iter().filter(|r| r.action == "migrate-units").count(), 1, "what was converted is audited");
@@ -724,28 +724,28 @@ fn a_family_has_its_own_value_of_an_environment_setting() {
     assert!(ok(&["get", "key", "--key", "demo.engine.mode"]).contains("= tiny   [default]"));
     ok(&["set", "key", "--key", "demo.engine.mode", "--value", "tiny"]);
     assert!(ok(&["get", "key", "--family", "ctnr", "--key", "demo.engine.mode"]).contains("= tiny   [host]"));
-    assert!(ok(&["set", "key", "--key", "demo.engine.mode", "--value", "enterprise", "--family", "pkmg", "--dry-run", "true"]).contains("DRY RUN"));
-    assert!(!e.data.join("pkmg/cfgs/env.json").exists());
-    assert!(ok(&["set", "key", "--key", "demo.engine.mode", "--value", "enterprise", "--family", "pkmg"]).contains("pkmg's own value"));
+    assert!(ok(&["set", "key", "--key", "demo.engine.mode", "--value", "enterprise", "--family", "pkgm", "--dry-run", "true"]).contains("DRY RUN"));
+    assert!(!e.data.join("pkgm/cfgs/env.json").exists());
+    assert!(ok(&["set", "key", "--key", "demo.engine.mode", "--value", "enterprise", "--family", "pkgm"]).contains("pkgm's own value"));
     assert_eq!(std::fs::read_to_string(e.home.join("config/demo.env")).unwrap(), "AO_DEMO_MODE=tiny\n", "the host's line stays");
-    assert!(ok(&["get", "key", "--family", "pkmg", "--key", "demo.engine.mode"]).contains("= enterprise   [own]"));
+    assert!(ok(&["get", "key", "--family", "pkgm", "--key", "demo.engine.mode"]).contains("= enterprise   [own]"));
     assert!(ok(&["get", "key", "--key", "demo.engine.mode"]).contains("= tiny   [host]"));
-    assert!(ok(&["get", "key", "--family", "ctnr", "--key", "demo.engine.mode"]).contains("candidates  pkmg = enterprise"));
-    assert!(ok(&["get", "key", "--family", "ctnr", "--key", "demo.engine.mode", "--for", "pkmg"]).contains("= enterprise   [pkmg]"));
-    assert!(ok(&["list", "keys", "--family", "pkmg"]).contains("demo.engine.mode"), "pkmg's view holds the value it has");
-    let o = e.cfgs(&["set", "key", "--key", "demo.engine.mode", "--value", "turbo", "--family", "pkmg"]);
+    assert!(ok(&["get", "key", "--family", "ctnr", "--key", "demo.engine.mode"]).contains("candidates  pkgm = enterprise"));
+    assert!(ok(&["get", "key", "--family", "ctnr", "--key", "demo.engine.mode", "--for", "pkgm"]).contains("= enterprise   [pkgm]"));
+    assert!(ok(&["list", "keys", "--family", "pkgm"]).contains("demo.engine.mode"), "pkgm's view holds the value it has");
+    let o = e.cfgs(&["set", "key", "--key", "demo.engine.mode", "--value", "turbo", "--family", "pkgm"]);
     assert!(!o.status.success() && err(&o).contains("is not one of its values"), "{}", err(&o));
-    let o = e.cfgs(&["set", "key", "--key", "demo.engine.account", "--value", "anna", "--family", "pkmg"]);
+    let o = e.cfgs(&["set", "key", "--key", "demo.engine.account", "--value", "anna", "--family", "pkgm"]);
     assert!(!o.status.success() && err(&o).contains("a security setting protects the whole host"), "{}", err(&o));
     assert!(ok(&["force", "key", "--key", "demo.engine.mode"]).contains("the global value tiny [global]"));
-    assert!(ok(&["get", "key", "--family", "pkmg", "--key", "demo.engine.mode"]).contains("= tiny   [forced]"));
+    assert!(ok(&["get", "key", "--family", "pkgm", "--key", "demo.engine.mode"]).contains("= tiny   [forced]"));
     let o = e.cfgs(&["set", "key", "--key", "demo.engine.mode", "--value", "tiny", "--family", "ctnr"]);
     assert!(!o.status.success() && err(&o).contains("forced by global"), "{}", err(&o));
     ok(&["force", "key", "--key", "demo.engine.mode", "--clear", "true"]);
-    assert!(ok(&["reset", "key", "--group", "engines", "--family", "pkmg"]).contains("demo.engine.mode"));
-    assert!(ok(&["get", "key", "--family", "pkmg", "--key", "demo.engine.mode"]).contains("= tiny   [host]"));
+    assert!(ok(&["reset", "key", "--group", "engines", "--family", "pkgm"]).contains("demo.engine.mode"));
+    assert!(ok(&["get", "key", "--family", "pkgm", "--key", "demo.engine.mode"]).contains("= tiny   [host]"));
     let log = ok(&["list", "changes", "--key", "demo.engine.mode"]);
-    assert!(log.contains("family pkmg"), "{log}");
+    assert!(log.contains("family pkgm"), "{log}");
     ok(&["reset", "key", "--key", "demo.engine.mode"]);
     assert_eq!(ok(&["list", "keys", "--output", "json"]), before, "as before the test");
 }

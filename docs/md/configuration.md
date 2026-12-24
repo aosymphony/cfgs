@@ -30,7 +30,7 @@ only control the GUI:
 - the command **`aoex cfgs`** explains every key-value, shows its value and
   changes it where it lives.
 
-The fgui daemon's `/api/v1/settings` routes run the same code (the
+The guip daemon's `/api/v1/settings` routes run the same code (the
 daemon's `settings` module is built on cfgs-lib), so the browser and the
 command line never disagree on a rule.
 
@@ -118,10 +118,10 @@ A catalogue that fails is named and left out; the others stand.
 
 | store | where | how cfgs writes it |
 |---|---|---|
-| `user-prefs` | `$AO_DATA/ao/fgui-prefs/<account>.json` (0600, directory 0700), one file per account, shared by every family's GUI | through any running GUI daemon |
-| `fgui-config` | `$AO_DATA/<family>/fgui/config.json` | through each family's GUI daemon (`--family F`: F's only) |
-| `fgui-settings` | `$AO_DATA/<family>/fgui/settings.json` | likewise; the daemon applies it at once |
-| `fgui-auth` | `$AO_DATA/ao/fgui-auth.toml`, the estate's GUI authorization policy | through any one GUI daemon |
+| `user-prefs` | `$AO_DATA/ao/guip-prefs/<account>.json` (0600, directory 0700), one file per account, shared by every family's GUI | through any running GUI daemon |
+| `guip-config` | `$AO_DATA/<family>/guip/config.json` | through each family's GUI daemon (`--family F`: F's only) |
+| `guip-settings` | `$AO_DATA/<family>/guip/settings.json` | likewise; the daemon applies it at once |
+| `guip-auth` | `$AO_DATA/ao/guip-auth.toml`, the estate's GUI authorization policy | through any one GUI daemon |
 | `ao-env` | a `NAME=value` line of `$AO_HOME/config/ao.env` | directly |
 | `env-file` | a `NAME=value` line of `$AO_HOME/<file>` (`config/wfen.env`) | directly |
 | — a family's value of an environment key-value | `$AO_DATA/<family>/cfgs/env.json` (§7.2.1) | directly |
@@ -143,7 +143,7 @@ A family keeps records every node reads from ONE file — the moni rule set's ru
 
 **The layers of a layered key-value** (§7):
 
-- `fgui-config` keeps a family's own value in its `config.json` (family ao's is the global one; a field absent is inherited).
+- `guip-config` keeps a family's own value in its `config.json` (family ao's is the global one; a field absent is inherited).
 - `user-prefs` and `cfgs` keep a family's (and the global) value in `$AO_DATA/<family>/cfgs/layer.json` (`values`).
 - Family ao's file also holds what is forced (`forced`, `forced_groups`).
 - An account's own value stays in its preferences file.
@@ -158,8 +158,8 @@ A family keeps records every node reads from ONE file — the moni rule set's ru
 - a value is written bare, in double quotes when a shell would split it;
 - a value with a double quote, a backslash, a `$`, a backtick or a control character is refused — the `aoex` dispatcher (which hands ao.env's `AO_*` lines to every command), systemd's `EnvironmentFile` and a shell sourcing the file would each take it differently.
 
-**A family's own directory** under `config/` (`config/pkmg/` for
-`pkmg.runs.wl-launch` in `config/pkmg/runs.env`) is made when `$AO_HOME/config`
+**A family's own directory** under `config/` (`config/pkgm/` for
+`pkgm.runs.wl-launch` in `config/pkgm/runs.env`) is made when `$AO_HOME/config`
 is there; without it — no installation — the write is refused.
 
 **A value in the process environment wins** over `config/<family>.env`;
@@ -245,13 +245,13 @@ Where the catalogues come from:
 
 ```
 # user — your own GUI preference, every browser and every family's GUI
-aoex cfgs set key --key fgui.tables.max-length --value 30
-aoex cfgs reset key --key fgui.tables.max-length
+aoex cfgs set key --key guip.tables.max-length --value 30
+aoex cfgs reset key --key guip.tables.max-length
 
 # instance — one family's GUI for every user; without --family every family's
-aoex cfgs set key --key fgui.general.colour-mode --value slate
-aoex cfgs set key --key fgui.general.colour-mode --value forest --family pkmg
-aoex cfgs get key --key fgui.general.colour-mode
+aoex cfgs set key --key guip.general.colour-mode --value slate
+aoex cfgs set key --key guip.general.colour-mode --value forest --family pkgm
+aoex cfgs get key --key guip.general.colour-mode
 
 # estate — a line of an environment file; the service is named, not restarted
 aoex cfgs set key --key wfen.engine.service-account --value bs29
@@ -271,7 +271,7 @@ On an estate with accounts (`aoex usrm login` first):
 | a global value (family ao), a force | `configure` on `ao` | `aoex cfgs`, the GUI daemon — the rights table, per object |
 | a family's own value | `configure` on that family (`ao:<family>`) | likewise |
 | a GUI daemon's switch | the `configure` permission | the GUI daemon (the same check as the key-value's own route) |
-| the GUI authorization policy (`fgui.general.auth-errors`) | `admin-users` | the GUI daemon |
+| the GUI authorization policy (`guip.general.auth-errors`) | `admin-users` | the GUI daemon |
 | an estate key-value | the `configure` permission | `aoex cfgs`, against the estate's account store and roles |
 | a value of the estate's records (estate-wide or a node's override) | `configure` on `ao` | `aoex cfgs`, the GUI daemon |
 
@@ -302,11 +302,11 @@ The catalogues shipped: 56 catalogues, 1079 key-values, 16 groups.
 
 - ao (205: the estate's install key-values, the Ceph cluster's desired state (group ceph) and the gates' `ao.gate.*`);
 - bnch (51: the benchmarks' parameters, the bench store and the named variants, group bench — `bnch.bench.*` in `config/bnch/bench.env`);
-- fgui (41, the GUI's);
+- guip (41, the GUI's);
 - wfen (22);
 - moni (35: the watch, the SLA, the rule set's record keys `moni.rules.<rule>.<field>`, `moni.nodes.<node>.<field>`, `moni.ruleset.evaluator`);
 - wlen (14);
-- pkmg (6);
+- pkgm (6);
 - user (5);
 - prot (14: the correlation, the storage, the scan and the notices, the benchmark prot's thresholds and variants);
 - migr, obsv (a correlation key-value beside the two below);
@@ -349,7 +349,7 @@ of the Configuration window's windows, of `list keys` and of `help`:
 
 ### 7.2 The layers
 
-A **layered** key-value — store `user-prefs`, `fgui-config` or `cfgs` — has a
+A **layered** key-value — store `user-prefs`, `guip-config` or `cfgs` — has a
 value per layer. For a family (the TARGET: the family whose GUI shows it, or
 whose code reads it) the value in force is, from the weakest to the strongest:
 
@@ -369,12 +369,12 @@ global value counts; lifting it needs configure on ao`). A reset below a force
 is allowed: it removes a value that does not count while the force holds.
 
 **A substrate run by two products** takes the value of the one whose command is
-running: ctnr in a pkmg run takes pkmg's value, in a prot run prot's. **Outside
+running: ctnr in a pkgm run takes pkgm's value, in a prot run prot's. **Outside
 a run** the families that could be the caller and hold a value are shown as
 **candidates** and none is used — `get key --key <key> --family ctnr` prints `candidates  prot =
 zip (in a run of that family; outside a run none is used)`. The caller layer is
-any family whose closure holds the target, whatever its class (pkmg is
-`CLASS=substrate` in its repo.conf and still gives ctnr its value in a pkmg
+any family whose closure holds the target, whatever its class (pkgm is
+`CLASS=substrate` in its repo.conf and still gives ctnr its value in a pkgm
 run); the global family ao is never a caller.
 
 **Every value says its source**: `default` · `global` · `<family>` (the running
@@ -387,8 +387,8 @@ else the default), the global one (back to the default).
 **Not layered** — one value, not inherited, never forced:
 
 - an environment key-value with one value for the host (§7.2.1);
-- the estate's authorization policy (`fgui-auth`);
-- a GUI daemon's running switches (`fgui-settings`: auto-spawn, the document engine).
+- the estate's authorization policy (`guip-auth`);
+- a GUI daemon's running switches (`guip-settings`: auto-spawn, the document engine).
 
 #### 7.2.1 The layers of an environment key-value
 

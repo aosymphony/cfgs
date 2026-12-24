@@ -33,7 +33,7 @@ use serde_json::{json, Value};
 
 /// Every family's key-values: what each one does, its value, and changing it.
 ///
-/// A key-value is named `<family>.<section>.<name>` (fgui.tables.max-length,
+/// A key-value is named `<family>.<section>.<name>` (guip.tables.max-length,
 /// wfen.engine.service-account). `aoex cfgs help` explains every one;
 /// `aoex cfgs help <family|section|key>` one part in full.
 #[derive(Parser)]
@@ -58,8 +58,8 @@ enum Top {
     /// with their meanings, default, where it is stored, who may change it,
     /// when a change counts, examples and the current value.
     Help {
-        /// A family (`fgui`), a group (`tables`), a family's group
-        /// (`fgui.tables`) or a key-value (`fgui.tables.max-length`).
+        /// A family (`guip`), a group (`tables`), a family's group
+        /// (`guip.tables`) or a key-value (`guip.tables.max-length`).
         topic: Option<String>,
     },
     /// List: keys — every key with its value in force, by group; changes — who changed which.
@@ -173,7 +173,7 @@ enum GetCmd {
     /// `get key --key <key> --family <family>`.
     #[command(name = "key")]
     Key {
-        /// The key (`fgui.tables.max-length`).
+        /// The key (`guip.tables.max-length`).
         #[arg(long, value_name = "KEY")]
         key: String,
         /// The family whose value in force is shown. Empty = the global
@@ -215,7 +215,7 @@ enum SetCmd {
     /// daemon.
     #[command(name = "key")]
     Key {
-        /// The key (`fgui.tables.max-length`).
+        /// The key (`guip.tables.max-length`).
         #[arg(long, value_name = "KEY")]
         key: String,
         /// Its new value (`aoex cfgs help <key>` names what is allowed).
@@ -294,7 +294,7 @@ enum MigrateCmd {
     /// by the new binaries. This finds the values written the old way — the
     /// size settings of the environment files (the bench sizes, the OSD
     /// memory target, the vvft class caps' memory=, the wfen broker sizes,
-    /// the fgui worker memory cap, wl.env's MEMORY_LIMIT), the tape
+    /// the guip worker memory cap, wl.env's MEMORY_LIMIT), the tape
     /// libraries' capacity, and the stored objects (every family's policies,
     /// wfen's stored workflows, commands and schedules, the broker's bus
     /// definitions) — and rewrites each with its family's former reading (a
@@ -782,7 +782,7 @@ enum Reach {
     Unreachable,
 }
 
-/// THE FAMILY GUI DAEMONS of the estate: `$AO_DATA/ao/fgui-ports.map`
+/// THE FAMILY GUI DAEMONS of the estate: `$AO_DATA/ao/guip-ports.map`
 /// (family → port, on this host's loopback), the caller's session sent
 /// along.
 struct Daemons {
@@ -797,7 +797,7 @@ impl Daemons {
         let ports = env
             .ao_data
             .as_ref()
-            .and_then(|d| std::fs::read_to_string(d.join("ao").join("fgui-ports.map")).ok())
+            .and_then(|d| std::fs::read_to_string(d.join("ao").join("guip-ports.map")).ok())
             .map(|t| {
                 t.lines()
                     .filter_map(|l| {
@@ -835,13 +835,13 @@ impl Daemons {
                 Ok(v) => Reach::Ok(v),
                 // a daemon without the settings routes answers an unknown
                 // path with the GUI's page
-                Err(_) => Reach::Refused(0, "this daemon has no settings routes yet — install the fgui family and restart the estate".into()),
+                Err(_) => Reach::Refused(0, "this daemon has no settings routes yet — install the guip family and restart the estate".into()),
             },
             Err(ureq::Error::Status(code, r)) => {
                 let why = r.into_json::<Value>().ok().and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string)).unwrap_or_default();
                 let why = match code {
                     404 | 405 if why.is_empty() || !path.contains("/settings/") => {
-                        "this daemon has no settings routes yet — install the fgui family and restart the estate".to_string()
+                        "this daemon has no settings routes yet — install the guip family and restart the estate".to_string()
                     }
                     _ if why.is_empty() => format!("HTTP {code}"),
                     _ => why,
@@ -940,9 +940,9 @@ fn from_file(env: &Env, s: &Setting, family: Option<&str>, user: Option<&str>) -
             let (d, u) = (data?, user?);
             stores::load_prefs(d, u).get(&s.key).cloned()
         }
-        "fgui-config" => stores::json_field(&stores::fgui_state_dir(data?, family?).join("config.json"), &field),
-        "fgui-settings" => stores::json_field(&stores::fgui_state_dir(data?, family?).join("settings.json"), &field),
-        "fgui-auth" => stores::auth_mode(&stores::auth_policy_path(data?)).map(Value::String),
+        "guip-config" => stores::json_field(&stores::guip_state_dir(data?, family?).join("config.json"), &field),
+        "guip-settings" => stores::json_field(&stores::guip_state_dir(data?, family?).join("settings.json"), &field),
+        "guip-auth" => stores::auth_mode(&stores::auth_policy_path(data?)).map(Value::String),
         "ao-env" | "env-file" => stores::setting_env_value(&env.ao_home, s).map(|(v, _)| Value::String(v)),
         _ => None,
     };
@@ -966,14 +966,14 @@ fn per_family_targets(d: &Daemons, only: Option<&str>) -> Result<Vec<String>, St
     match only {
         Some(f) => {
             if d.port(f).is_none() {
-                return Err(format!("no GUI daemon of family `{f}` in fgui-ports.map"));
+                return Err(format!("no GUI daemon of family `{f}` in guip-ports.map"));
             }
             Ok(vec![f.to_string()])
         }
         None => {
             let v: Vec<String> = d.ports.iter().map(|(f, _)| f.clone()).collect();
             if v.is_empty() {
-                return Err("no GUI daemon is recorded ($AO_DATA/ao/fgui-ports.map is missing or empty)".into());
+                return Err("no GUI daemon is recorded ($AO_DATA/ao/guip-ports.map is missing or empty)".into());
             }
             Ok(v)
         }
@@ -1925,7 +1925,7 @@ WHO MAY CHANGE WHAT (an estate with accounts; `aoex usrm login` first)
   a family's value               configure on that family (ao:<family>)
   host key-values, and a         configure on ao
   family's own value of one
-  the authorization policy (fgui.general.auth-errors)   admin-users
+  the authorization policy (guip.general.auth-errors)   admin-users
   the documents gate's exemptions
   (user.account-documents.exempt)                       admin-users
 
@@ -2020,11 +2020,11 @@ fn indent(t: &str, n: usize) -> String {
 
 fn where_text(s: &Setting) -> String {
     match s.store.as_str() {
-        "user-prefs" => "your account's preferences, $AO_DATA/ao/fgui-prefs/<account>.json; a family's and the global default in $AO_DATA/<family>/cfgs/layer.json".into(),
-        "fgui-config" => format!("$AO_DATA/<family>/fgui/config.json, field {} (ao's = global; a family's own overrides it)", s.store_field()),
+        "user-prefs" => "your account's preferences, $AO_DATA/ao/guip-prefs/<account>.json; a family's and the global default in $AO_DATA/<family>/cfgs/layer.json".into(),
+        "guip-config" => format!("$AO_DATA/<family>/guip/config.json, field {} (ao's = global; a family's own overrides it)", s.store_field()),
         "cfgs" => "$AO_DATA/<family>/cfgs/layer.json (ao's = global; a family's own overrides it)".into(),
-        "fgui-settings" => format!("$AO_DATA/<family>/fgui/settings.json, field {} (each family's GUI daemon)", s.store_field()),
-        "fgui-auth" => "$AO_DATA/ao/fgui-auth.toml (the estate's; through any GUI daemon)".into(),
+        "guip-settings" => format!("$AO_DATA/<family>/guip/settings.json, field {} (each family's GUI daemon)", s.store_field()),
+        "guip-auth" => "$AO_DATA/ao/guip-auth.toml (the estate's; through any GUI daemon)".into(),
         "ao-env" => format!("{}=… in $AO_HOME/config/ao.env{}{}", s.env_name().as_deref().unwrap_or("?"), legacy_text(s), env_layer_text(s)),
         "env-file" => format!("{}=… in $AO_HOME/{}{}{}", s.env_name().as_deref().unwrap_or("?"), s.file.as_deref().unwrap_or("?"), legacy_text(s), env_layer_text(s)),
         "estate-records" => format!("the estate's records: <estate store>/{} (else $AO_HOME/config/{}), field {} — one source for every node{}", s.file.as_deref().unwrap_or("?"), s.file.as_deref().unwrap_or("?"), s.key.split('.').skip(1).collect::<Vec<_>>().join("."), if s.nodes { "; a node's override under nodes.<node> (--node)" } else { "" }),

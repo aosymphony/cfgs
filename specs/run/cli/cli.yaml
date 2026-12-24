@@ -14,7 +14,7 @@ about_long: |-
   changing it.
 
   A key-value is named `<family>.<section>.<name>`
-  (fgui.tables.max-length, wfen.engine.service-account). `aoex
+  (guip.tables.max-length, wfen.engine.service-account). `aoex
   cfgs help` explains every one; `aoex cfgs help
   <family|section|key>` one part in full.
 parameters:
@@ -132,7 +132,7 @@ commands:
         parameters:
           key:
             help: |-
-              The key (`fgui.tables.max-length`)
+              The key (`guip.tables.max-length`)
             type: string
             value: KEY
             required: true
@@ -221,9 +221,9 @@ commands:
     positionals:
     - name: topic
       help: |-
-        A family (`fgui`), a group (`tables`), a family's group
-        (`fgui.tables`) or a key-value
-        (`fgui.tables.max-length`)
+        A family (`guip`), a group (`tables`), a family's group
+        (`guip.tables`) or a key-value
+        (`guip.tables.max-length`)
       type: string
   list:
     about: |-
@@ -401,7 +401,7 @@ commands:
           refused by the new binaries. This finds the values written the
           old way — the size settings of the environment files (the
           bench sizes, the OSD memory target, the vvft class caps'
-          memory=, the wfen broker sizes, the fgui worker memory cap,
+          memory=, the wfen broker sizes, the guip worker memory cap,
           wl.env's MEMORY_LIMIT), the tape libraries' capacity, and the
           stored objects (every family's policies, wfen's stored
           workflows, commands and schedules, the broker's bus definitions)
@@ -531,7 +531,7 @@ commands:
         parameters:
           key:
             help: |-
-              The key (`fgui.tables.max-length`)
+              The key (`guip.tables.max-length`)
             type: string
             value: KEY
             required: true

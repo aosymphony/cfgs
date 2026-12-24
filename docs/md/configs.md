@@ -34,7 +34,7 @@ topic: configs
 ## What it reads and writes
 
 - The catalogues of every installed family (36 in the fleet's checkouts).
-- The stores of the values: `user-prefs`, `fgui-config`, `fgui-settings`, `fgui-auth`, `ao-env`, `env-file`, `cfgs` — each with its path in [`configuration.md`](configuration.md) §3.
+- The stores of the values: `user-prefs`, `guip-config`, `guip-settings`, `guip-auth`, `ao-env`, `env-file`, `cfgs` — each with its path in [`configuration.md`](configuration.md) §3.
 - Its own store `cfgs`: `$AO_DATA/<family>/cfgs/layer.json`, the layered values of a family; family ao's file also holds what is forced.
 - The install closure `ao/specs/deploy/family-deps.yaml` (installed, else the fleet's): which family's run gives a substrate its values.
 
@@ -46,7 +46,7 @@ The zone, the GUI and REST port blocks, the services `ao-gui` and `ao-api`, and 
 
 | port | proto | what | binds by default | opened by |
 |---|---|---|---|---|
-| 7828 | tcp | the GUI (its port P in `$AO_DATA/ao/fgui-ports.map`) | 127.0.0.1 (`AO_FGUI_HOST`) | service `ao-gui` |
+| 7828 | tcp | the GUI (its port P in `$AO_DATA/ao/guip-ports.map`) | 127.0.0.1 (`AO_GUIP_HOST`) | service `ao-gui` |
 | 7928 | tcp | the REST API, `aoex cfgs serve` (P + 100) | 127.0.0.1 (`--listen`) | service `ao-api` |
 
 - 7828 is the reference host's value of P.
