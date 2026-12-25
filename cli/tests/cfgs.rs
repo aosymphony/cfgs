@@ -837,3 +837,63 @@ fn export_and_import_carry_the_configuration_between_estates() {
     assert!(!c.data.join("ao/cfgs/layer.json").exists() && !c.data.join("state/cfgs/audit.jsonl").exists(), "nothing written");
     assert!(c.fails(&["import", "keys", "--file", c.data.join("none.yaml").to_str().unwrap()]).contains("none.yaml"));
 }
+
+/// VERSIONS AND ROLLBACK FROM THE AUDIT: `list versions` numbers every
+/// change; `rollback change --to N` puts back every key-value and layer
+/// changed after N (global, a family's own, the host's line, a force, a
+/// record and a node's override), a dry run first writes nothing, each
+/// write is in the audit `via rollback to N`; --key limits it to one key;
+/// a value today's catalogue refuses stops the whole rollback; a broken
+/// chain is refused.
+#[test]
+fn a_rollback_puts_back_a_version_of_the_audit() {
+    let e = estate().with_records();
+    e.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar"]); // 1
+    e.ok(&["set", "key", "--key", "demo.engine.account", "--value", "anna"]); // 2
+    e.ok(&["set", "key", "--key", "rec.rules.host.interval-secs", "--value", "30"]); // 3
+    let before = e.ok(&["export", "keys"]);
+    e.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip"]); // 4
+    e.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar-zstd", "--family", "ctnr"]); // 5
+    e.ok(&["set", "key", "--key", "demo.engine.account", "--value", "otto"]); // 6
+    e.ok(&["force", "key", "--key", "demo.storage.archiver"]); // 7
+    e.ok(&["set", "key", "--key", "rec.rules.host.interval-secs", "--value", "5", "--node", "ao02"]); // 8
+    e.ok(&["reset", "key", "--key", "rec.rules.host.interval-secs"]); // 9
+    let v = e.ok(&["list", "versions"]);
+    assert_eq!(v.lines().filter(|l| l.trim_start().starts_with(char::is_numeric)).count(), 9, "{v}");
+    assert!(v.contains("    4  ") && v.contains("rollback change --to"), "{v}");
+    let j: serde_json::Value = serde_json::from_str(&e.ok(&["list", "versions", "--key", "demo.engine.account", "--output", "json"])).unwrap();
+    assert_eq!(j["versions"].as_array().unwrap().iter().map(|x| x["version"].as_u64().unwrap()).collect::<Vec<_>>(), vec![2, 6]);
+
+    // one key alone
+    let one = e.ok(&["rollback", "change", "--to", "3", "--key", "demo.engine.account", "--dry-run", "true"]);
+    assert!(one.contains("demo.engine.account back to anna") && !one.contains("archiver"), "{one}");
+    let dry = e.ok(&["rollback", "change", "--to", "3", "--dry-run", "true"]);
+    assert!(dry.contains("DRY RUN — 6 value(s) would be put back to version 3"), "{dry}");
+    assert!(dry.contains("demo.storage.archiver back to tar   (global; 1 change(s)"), "{dry}");
+    assert_eq!(e.ok(&["list", "versions"]).lines().count(), v.lines().count(), "a dry run writes nothing");
+    let done = e.ok(&["rollback", "change", "--to", "3"]);
+    assert!(done.contains("put back 6 value(s) to version 3"), "{done}");
+    let strip = |t: &str| t.lines().filter(|l| !l.starts_with("exported:")).collect::<Vec<_>>().join("\n");
+    assert_eq!(strip(&e.ok(&["export", "keys"])), strip(&before), "the configuration of version 3 again");
+    assert!(e.ok(&["list", "changes"]).contains("(via rollback to 3)"));
+    // back to nothing at all
+    assert!(e.ok(&["rollback", "change", "--to", "0"]).contains("to version 0"));
+    assert!(!e.ok(&["export", "keys"]).contains("key: "), "nothing stored at any layer");
+    assert!(e.ok(&["rollback", "change", "--to", "0", "--key", "demo.nope.x"]).contains("nothing to put back"));
+    assert!(e.fails(&["rollback", "change", "--to", "999"]).contains("the audit holds"));
+
+    // a value today's catalogue no longer takes refuses the whole rollback
+    let n = e.ok(&["list", "versions", "--output", "json"]);
+    let last = serde_json::from_str::<serde_json::Value>(&n).unwrap()["versions"].as_array().unwrap().len().to_string();
+    e.ok(&["set", "key", "--key", "demo.engine.mode", "--value", "enterprise"]);
+    e.ok(&["set", "key", "--key", "demo.engine.mode", "--value", "tiny"]);
+    let cat = e.home.join("demo/specs/configs/settings.yaml");
+    std::fs::write(&cat, std::fs::read_to_string(&cat).unwrap().replace("{value: enterprise, meaning: \"no caps\"}", "{value: huge, meaning: \"no caps\"}")).unwrap();
+    let to = (last.parse::<usize>().unwrap() + 1).to_string();
+    let err = e.fails(&["rollback", "change", "--to", &to]);
+    assert!(err.contains("cannot be put back — nothing written") && err.contains("`enterprise` is not one of its values"), "{err}");
+    // a broken chain is refused
+    let f = e.data.join("state/cfgs/audit.jsonl");
+    std::fs::write(&f, std::fs::read_to_string(&f).unwrap().replacen("\"anna\"", "\"eve\"", 1)).unwrap();
+    assert!(e.fails(&["list", "versions"]).contains("versions are read from an unbroken chain only"));
+}
