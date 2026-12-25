@@ -268,7 +268,7 @@ impl Setting {
 
 /// The stores this library knows how to read and write. A catalogue may name
 /// others (a family's own); those are shown and refused for a change.
-pub const STORES: &[&str] = &["user-prefs", "fgui-config", "fgui-settings", "fgui-auth", "login-policy", "ao-env", "env-file", "cfgs", "estate-records"];
+pub const STORES: &[&str] = &["user-prefs", "guip-config", "guip-settings", "guip-auth", "login-policy", "ao-env", "env-file", "cfgs", "estate-records"];
 pub const TYPES: &[&str] = &["enum", "int", "number", "bool", "string", "colour", "path", "count", "map", "url", "text", "secret-ref"];
 
 /// A record's name in a record key: letters, digits, `-`, `_`; not hidden,
