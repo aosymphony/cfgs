@@ -227,6 +227,7 @@ name = "cfgs-lib"
 version = "1.0.0"
 dependencies = [
  "fndn-prim",
+ "libc",
  "serde",
  "serde_json",
  "serde_yaml",
