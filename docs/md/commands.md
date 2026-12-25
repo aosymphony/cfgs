@@ -20,11 +20,12 @@ The rule and the table: ao `docs/md/commands.md`, "The command groups".
 | key (1) | `list keys` |
 | versions (1) | `list versions` |
 
-### Run (1) — start or steer work
+### Run (2) — start or steer work
 
 | Object | Commands |
 |---|---|
 | key (1) | `force key` |
+| rollout (1) | `rollout key` |
 
 ### Make & delete (1) — AO makes something new, or deletes it
 
