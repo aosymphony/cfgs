@@ -11,7 +11,7 @@ runner: shell
 variables:
   WORKFLOW: 'wfen'  # wfen | queue — the workflow engine that runs this card
   WORKLOAD: 'wlen'  # wlen | slurm — the workload engine that places its work
-  AFTER: ''  # Answer the first change after this generation. Empty = the generation now (wait for the next change)
+  GENERATION: ''  # Answer the first change after this generation. Empty = the generation now (wait for the next change)
   TIMEOUT_SECS: '60'  # How long to wait, in seconds
   OUTPUT: 'text'  # The form of the answer: text or json — text | json
   TIME_LIMIT: ''  # the step's time limit (90s, 30m, 2h); empty = none — wlen ends the step at it
@@ -19,5 +19,5 @@ variables:
 tasks:
 - name: changes
   command: >-
-    aoex cfgs watch changes --after "${AFTER}" --timeout-secs "${TIMEOUT_SECS}" --output "${OUTPUT}"
+    aoex cfgs watch changes --after "${GENERATION}" --timeout-secs "${TIMEOUT_SECS}" --output "${OUTPUT}"
   constraints: {time: '${TIME_LIMIT}', memory: '${MEMORY_LIMIT}'}

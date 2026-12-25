@@ -4,14 +4,14 @@
 # family, action, generation — never the value)
 # 1 step(s).
 # Optional (--flag, or environment variable): --workflow, --workload,
-# --after, --timeout-secs, --output, --time-limit, --memory-limit
+# --generation, --timeout-secs, --output, --time-limit, --memory-limit
 # Generated from the wfen workflow by ao/gen-wf-scripts.py — edit the yaml.
 
 set -euo pipefail
 
 WORKFLOW="${WORKFLOW:-wfen}"
 WORKLOAD="${WORKLOAD:-wlen}"
-AFTER="${AFTER:-}"
+GENERATION="${GENERATION:-}"
 TIMEOUT_SECS="${TIMEOUT_SECS:-60}"
 OUTPUT="${OUTPUT:-text}"
 TIME_LIMIT="${TIME_LIMIT:-}"
@@ -21,7 +21,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --workflow) WORKFLOW="$2"; shift 2 ;;
     --workload) WORKLOAD="$2"; shift 2 ;;
-    --after) AFTER="$2"; shift 2 ;;
+    --generation) GENERATION="$2"; shift 2 ;;
     --timeout-secs) TIMEOUT_SECS="$2"; shift 2 ;;
     --output) OUTPUT="$2"; shift 2 ;;
     --time-limit) TIME_LIMIT="$2"; shift 2 ;;
@@ -34,6 +34,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: changes"
-${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs watch changes --after "${AFTER}" --timeout-secs "${TIMEOUT_SECS}" --output "${OUTPUT}"
+${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs watch changes --after "${GENERATION}" --timeout-secs "${TIMEOUT_SECS}" --output "${OUTPUT}"
 
 log "watch changes complete."
