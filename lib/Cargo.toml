@@ -12,10 +12,10 @@ serde_json = "1"
 serde_yaml = "0.9"
 # the audit chain of setting changes (audit.rs): the fleet's journal;
 # family-deps.yaml through its typed schema (layers.rs): fleet
-fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.74", features = ["journal", "fleet"] }
+fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.76", features = ["journal", "fleet"] }
 
 [dev-dependencies]
-fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.74", features = ["fixtures"] }
+fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.76", features = ["fixtures"] }
 # the differential test's copy of the append the journal replaced
 sha2 = "0.10"
 tempfile = "3"
