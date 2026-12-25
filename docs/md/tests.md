@@ -15,19 +15,19 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 |---|---|---|
 | CLI scenarios | `specs/test/cli/scenarios.tab` | 10 cases in 10 scenario files |
 | CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 10 |
-| unit tests | `#[test]` in the crates' `src/` | 71 |
+| unit tests | `#[test]` in the crates' `src/` | 76 |
 | integration tests | `#[test]` in the crates' `tests/` | 22 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex-cfgs` | 9 | 22 | 0 |
+| `aoex-cfgs` | 14 | 22 | 0 |
 | `cfgs-lib` | 62 | 0 | 0 |
 
 ## 2. The commands and their tests
 
-17 commands; 9 have every test kind their class requires.
+17 commands; 14 have every test kind their class requires.
 One row per command and test: the kind, the test, what it proves.
 A scenario with cases names them; `exit` in the check column means only the exit code is checked, `asserted` that the outcome is.
 `<family>:<scenario>` is a scenario of another family that calls the command.
@@ -68,6 +68,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `get key` | integration | 6 more in `aoex-cfgs` | test | |
 | `get policy` | — | — | — | excluded by the test plan |
 | `import keys` | cli | `export-import` | asserted | export keys of a scratch estate into one file, import keys into a second estate (dry run, import, again nothing), a bad file refused whole. |
+| `import keys` | unit | `aoex-cfgs` `import_keys_writes_what_export_keys_wrote_and_refuses_a_bad_file_whole` | test | import keys writes what export keys wrote and refuses a bad file whole |
 | `import keys` | integration | `aoex-cfgs` `export_and_import_carry_the_configuration_between_estates` | test | export and import carry the configuration between estates |
 | `list changes` | cli | `estate-records` | asserted | a record key into the estate store's one source, a node's override, refusals, reset, dry run, the audit, the file without an estate store. |
 | `list changes` | cli | `export-import` | asserted | export keys of a scratch estate into one file, import keys into a second estate (dry run, import, again nothing), a bad file refused whole. |
@@ -94,6 +95,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list keys` | integration | `aoex-cfgs` `the_former_forms_run_with_a_warning_until_their_release` | test | the former forms run with a warning until their release |
 | `list keys` | integration | `aoex-cfgs` `a_family_has_its_own_value_of_an_environment_setting` | test | a family has its own value of an environment setting |
 | `list versions` | cli | `versions-rollback` | asserted | list versions numbers the audit, rollback change --to N (dry run, one key, all) puts back version N, a version past the audit and a broken chain refused. |
+| `list versions` | unit | `aoex-cfgs` `list_versions_numbers_the_audit_and_rollback_change_puts_a_version_back` | test | list versions numbers the audit and rollback change puts a version back |
 | `list versions` | integration | `aoex-cfgs` `a_rollback_puts_back_a_version_of_the_audit` | test | a rollback puts back a version of the audit |
 | `migrate envs` | cli | `migrate-envs` | asserted | the former variables of renamed settings a node still holds — get reads one still read and refuses one whose release is over (naming the variable), the check fails, the dry run lists them and writes nothing, the migrati… |
 | `migrate envs` | cli | `ao:unit-activation-sizes` (unit-activation-sizes) | asserted | the units step renames the former variables of renamed settings, then converts the node's size values without their unit before anything restarts — count and files printed, each change audited, a second run converts not… |
@@ -118,9 +120,12 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `reset key` | integration | `aoex-cfgs` `the_released_forms_are_refused_and_the_other_order_is_the_command` | test | the released forms are refused and the other order is the command |
 | `reset key` | integration | 4 more in `aoex-cfgs` | test | |
 | `rollback change` | cli | `versions-rollback` | asserted | list versions numbers the audit, rollback change --to N (dry run, one key, all) puts back version N, a version past the audit and a broken chain refused. |
+| `rollback change` | unit | `aoex-cfgs` `list_versions_numbers_the_audit_and_rollback_change_puts_a_version_back` | test | list versions numbers the audit and rollback change puts a version back |
 | `rollback change` | integration | `aoex-cfgs` `a_rollback_puts_back_a_version_of_the_audit` | test | a rollback puts back a version of the audit |
 | `rollout key` | cli | `rollout-key` | asserted | rollout key node by node through a stand-in health gate — dry run, a failed gate rolled back, all nodes passed become the estate value, refusals. |
+| `rollout key` | unit | `aoex-cfgs` `rollout_key_goes_node_by_node_through_the_gate_and_backs_out_on_a_failure` | test | rollout key goes node by node through the gate and backs out on a failure |
 | `rollout key` | integration | `aoex-cfgs` `a_rollout_goes_node_by_node_and_rolls_back_on_a_failed_gate` | test | a rollout goes node by node and rolls back on a failed gate |
+| `rollout key` | failure | `aoex-cfgs` `rollout_key_goes_node_by_node_through_the_gate_and_backs_out_on_a_failure` | test | rollout key goes node by node through the gate and backs out on a failure |
 | `set key` | cli | `estate-records` | asserted | a record key into the estate store's one source, a node's override, refusals, reset, dry run, the audit, the file without an estate store. |
 | `set key` | cli | `export-import` | exit | export keys of a scratch estate into one file, import keys into a second estate (dry run, import, again nothing), a bad file refused whole. |
 | `set key` | cli | `force-clear` | asserted | force a global value over a family override, a set below it refused, --clear true lifts it, a group forced and cleared, a non-layered setting refused. |
@@ -141,20 +146,14 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `set key` | integration | 12 more in `aoex-cfgs` | test | |
 | `set policy` | — | — | — | excluded by the test plan |
 | `watch changes` | cli | `watch-changes` | asserted | watch changes woken by a set key of another command (never the value), --after answers at once, a timeout without a change exits 1. |
+| `watch changes` | unit | `aoex-cfgs` `watch_changes_wakes_on_the_next_change_and_times_out_without_one` | test | watch changes wakes on the next change and times out without one |
+| `watch changes` | unit | `aoex-cfgs` `watch_changes_concurrent_watchers_and_writers_stress` | test | watch changes concurrent watchers and writers stress |
 | `watch changes` | integration | `aoex-cfgs` `a_change_is_signalled_to_whoever_watches` | test | a change is signalled to whoever watches |
+| `watch changes` | stress | `aoex-cfgs` `watch_changes_concurrent_watchers_and_writers_stress` | test | watch changes concurrent watchers and writers stress |
 
 ## 3. Not tested yet
 
-A required kind without a test, and the rule that requires it.
-
-| command | missing | required because |
-|---|---|---|
-| `import keys` | unit | a spec command of a family with Rust crates |
-| `list versions` | unit | a spec command of a family with Rust crates |
-| `rollback change` | unit | a spec command of a family with Rust crates |
-| `rollout key` | unit | a spec command of a family with Rust crates |
-| `watch changes` | unit | a spec command of a family with Rust crates |
-| `watch changes` | stress | the command word watch |
+Every command has every required kind.
 
 ## 4. Called, the result not checked
 
