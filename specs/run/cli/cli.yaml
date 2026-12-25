@@ -72,6 +72,46 @@ commands:
             possible_values:
             - 'true'
             - 'false'
+  export:
+    about: |-
+      Export: keys — the values stored at a layer and the forced
+      keys, as one YAML file
+    compiled: true
+    commands:
+      keys:
+        about: |-
+          Write the configuration as one YAML file: every value stored at
+          a layer and every forced key
+        about_long: |-
+          Write the configuration as one YAML file: every value stored at
+          a layer and every forced key.
+
+          The values stored at a layer — global (family ao), a family's
+          own, the host's environment line, the estate's records and a
+          node's override — and the keys forced by global, of the whole
+          estate, of one family's catalogue (--catalogue-family) or of one
+          group (--group). The accounts' own values and a GUI daemon's
+          running switches are no part of it. `import keys` reads the file
+          back. The file is written whole, mode 0600; without --file the
+          document goes to stdout. It changes nothing.
+        parameters:
+          catalogue-family:
+            help: |-
+              Only the keys of this family's catalogue. Empty = every
+              installed family's
+            type: string
+            value: CATALOGUE_FAMILY
+          group:
+            help: |-
+              Only one group (`aoex cfgs help` lists them). Empty =
+              every group
+            type: string
+            value: SETTINGS_GROUP
+          file:
+            help: |-
+              The file written. Empty or `-` = stdout
+            type: path
+            value: FILE
   force:
     about: 'Force a global value: key — one key, or a whole group'
     compiled: true
@@ -225,10 +265,50 @@ commands:
         (`guip.tables`) or a key-value
         (`guip.tables.max-length`)
       type: string
+  import:
+    about: |-
+      Import: keys — a file `export keys` wrote, every entry checked
+      before any is written
+    compiled: true
+    commands:
+      keys:
+        about: |-
+          Write the values of a file `export keys` wrote — every entry
+          checked before any is written
+        about_long: |-
+          Write the values of a file `export keys` wrote — every entry
+          checked before any is written.
+
+          Every entry is checked first: the key known, the value valid for
+          it, the layer one the key has, the family and the node named
+          where the layer needs them. One that fails refuses the whole
+          file, each failing entry named, and nothing is written. Then
+          every value not already stored is written as `set key` writes it
+          (its permission, its line in the audit, marked `via import`),
+          and the forced keys are forced. A value the file does not name
+          is left as it is; a force is never lifted by an import.
+        parameters:
+          file:
+            help: |-
+              The file `export keys` wrote (`-` = stdin)
+            type: path
+            value: FILE
+            required: true
+          dry-run:
+            help: |-
+              true = a DRY RUN: every value it would write listed,
+              every check made — nothing written
+            type: enum
+            value: DRY_RUN
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
   list:
     about: |-
       List: keys — every key with its value in force, by group;
-      changes — who changed which
+      changes — who changed which; versions — the numbered changes
+      a rollback goes back to
     compiled: true
     commands:
       changes:
@@ -315,6 +395,33 @@ commands:
             type: string
             value: RUN_FAMILY
             env: AO_RUN_FAMILY
+          output:
+            help: |-
+              The form of the answer: text or json
+            type: enum
+            value: OUTPUT
+            default: text
+            possible_values:
+            - text
+            - json
+      versions:
+        about: |-
+          The versions: every change of the audit numbered, the value
+          before and after, and whether a rollback can put it back
+        about_long: |-
+          The versions: every change of the audit numbered, the value
+          before and after, and whether a rollback can put it back.
+
+          Version N is the configuration right after the N-th change;
+          `aoex cfgs rollback change --to N` goes back to it. With --key
+          only that key's changes (numbered as in the whole list). The
+          chain is checked first: a broken chain is refused (exit 1).
+        parameters:
+          key:
+            help: |-
+              Only the changes of this key. Empty = every change
+            type: string
+            value: KEY
           output:
             help: |-
               The form of the answer: text or json
@@ -510,6 +617,144 @@ commands:
             possible_values:
             - 'true'
             - 'false'
+  rollback:
+    about: |-
+      Roll back: change — put back the values of a version of the
+      audit
+    compiled: true
+    commands:
+      change:
+        about: |-
+          Put back the values of a version: every key-value changed after
+          change N gets the value it had before
+        about_long: |-
+          Put back the values of a version: every key-value changed after
+          change N gets the value it had before.
+
+          Version N is the configuration right after the N-th line of the
+          audit (`aoex cfgs list versions` numbers them; 0 = before the
+          first change). For every key-value and layer changed after N
+          (with --key, that key only) the value before its first change
+          after N is put back — written as `set key`, `reset key` or
+          `force key` write it, with their permission, each in the audit
+          marked `via rollback to N`. Every value is checked against
+          today's catalogue first; one it no longer takes refuses the
+          rollback, nothing written. A GUI daemon's switch and the
+          conversions of `migrate` are named and left as they are. The
+          chain must be unbroken.
+        parameters:
+          to:
+            help: |-
+              The version to go back to: the number of the last change
+              kept (`list versions`); 0 = before the first change
+            type: uint
+            value: VERSION
+            required: true
+          key:
+            help: |-
+              Only this key's changes. Empty = every key changed after
+              the version
+            type: string
+            value: KEY
+          dry-run:
+            help: |-
+              true = a DRY RUN: every value it would put back listed
+              — nothing written
+            type: enum
+            value: DRY_RUN
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
+  rollout:
+    about: |-
+      Roll out: key — a new value node by node, each through a
+      health gate, rolled back on a failure
+    compiled: true
+    commands:
+      key:
+        about: |-
+          Roll a new value out node by node: each node's override, the
+          bake time, the health gate; a failed gate puts the nodes done
+          back
+        about_long: |-
+          Roll a new value out node by node: each node's override, the
+          bake time, the health gate; a failed gate puts the nodes done
+          back.
+
+          For a key-value of the estate's records that may differ per node
+          (its help says "a node may override it"). In the order of
+          --nodes: the value is set as that node's override, the rollout
+          waits --bake-secs, then runs the health gate for that node —
+          --health-command (`{node}` is the node's name), else the setting
+          cfgs.rollout.health-command, else `aoex hlth status --scope ao
+          --node true --url http://{node}:7899` (exit 0 pass, 1 warn, 2
+          fail). A gate that fails (a warn too with --allow-warn false)
+          puts every node done back to its override before (or none), in
+          reverse order, and ends with exit 1 naming the node and the
+          gate's answer; the estate value is not touched. When every node
+          passed, the value becomes the estate-wide value and the
+          rollout's node overrides are taken out. Every write is in the
+          audit, marked `via rollout <key>`. Needs the permission `set
+          key` needs. cfgs restarts nothing.
+        parameters:
+          key:
+            help: |-
+              The key-value (a record key names its record:
+              `moni.rules.host.interval-secs`)
+            type: string
+            value: KEY
+            required: true
+          value:
+            help: |-
+              The new value (`aoex cfgs help <key>` names what is
+              allowed)
+            type: string
+            value: VALUE
+            required: true
+          nodes:
+            help: |-
+              The nodes, in the order of the rollout (comma-separated:
+              ao01,ao02,ao03)
+            type: string
+            value: NODES
+            required: true
+            repeatable: true
+          bake-secs:
+            help: |-
+              How long each node runs with the new value before its
+              gate, in seconds
+            type: uint
+            value: BAKE_SECS
+            default: '30'
+          health-command:
+            help: |-
+              The health gate for one node, `{node}` its name (a shell
+              command: exit 0 pass, 1 warn, other fail). Empty = the
+              setting cfgs.rollout.health-command, else hlth's verdict
+              of the node
+            type: string
+            value: HEALTH_COMMAND
+          allow-warn:
+            help: |-
+              true (the default) = a warn (exit 1) passes the gate;
+              false = only a pass
+            type: enum
+            value: ALLOW_WARN
+            default: 'true'
+            possible_values:
+            - 'true'
+            - 'false'
+          dry-run:
+            help: |-
+              true = a DRY RUN: the steps listed (node, value before
+              → after, the gate) — nothing written, no gate run
+            type: enum
+            value: DRY_RUN
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
   set:
     about: 'Change: key — the value of one key where it lives'
     compiled: true
@@ -599,11 +844,17 @@ commands:
             required: true
             possible_values:
             - list changes
+            - list versions
             - list keys
             - get key
             - set key
             - reset key
             - force key
+            - watch changes
+            - rollout key
+            - rollback change
+            - export keys
+            - import keys
             - migrate units
             - migrate envs
           name:
@@ -637,6 +888,14 @@ commands:
             type: string
             value: DESCRIPTION
         by_command:
+          export keys:
+            about: |-
+              Write the configuration as one YAML file: every value stored at
+              a layer and every forced key
+            parameters:
+            - catalogue-family
+            - group
+            - file
           force key:
             about: |-
               FORCE a global value over every family and account — one key
@@ -660,6 +919,12 @@ commands:
             about: Show the stored policies, or one of them by name
             parameters:
             - output
+          import keys:
+            about: |-
+              Write the values of a file `export keys` wrote — every entry
+              checked before any is written
+            parameters:
+            - file
           list changes:
             about: |-
               The changes of the key-values: who set, reset or forced which,
@@ -678,6 +943,13 @@ commands:
             - family
             - group
             - for
+            - output
+          list versions:
+            about: |-
+              The versions: every change of the audit numbered, the value
+              before and after, and whether a rollback can put it back
+            parameters:
+            - key
             - output
           migrate envs:
             about: |-
@@ -703,6 +975,25 @@ commands:
             - family
             - account
             - node
+          rollback change:
+            about: |-
+              Put back the values of a version: every key-value changed after
+              change N gets the value it had before
+            parameters:
+            - to
+            - key
+          rollout key:
+            about: |-
+              Roll a new value out node by node: each node's override, the
+              bake time, the health gate; a failed gate puts the nodes done
+              back
+            parameters:
+            - key
+            - value
+            - nodes
+            - bake-secs
+            - health-command
+            - allow-warn
           set key:
             about: Change the value of one key where it lives
             parameters:
@@ -713,3 +1004,56 @@ commands:
             - node
           set policy:
             about: Set a parameter policy as its next version
+          watch changes:
+            about: |-
+              Wait for the next change of a key-value and say it (key, layer,
+              family, action, generation — never the value)
+            parameters:
+            - after
+            - timeout-secs
+            - output
+  watch:
+    about: |-
+      Watch: changes — wait for the next change of a key-value (the
+      change signal)
+    compiled: true
+    commands:
+      changes:
+        about: |-
+          Wait for the next change of a key-value and say it (key, layer,
+          family, action, generation — never the value)
+        about_long: |-
+          Wait for the next change of a key-value and say it (key, layer,
+          family, action, generation — never the value).
+
+          Every change cfgs's writers make (the command line, the GUI, an
+          import, a rollback) rewrites the change signal
+          `$AO_DATA/state/cfgs/changed.json`: a generation that only grows
+          and the change. This waits — woken by the file system, not by
+          polling the values — until a generation after --after
+          (default: the one now, so the next change) and prints it; a
+          service or a script reloads what it needs. Exit 0 with the
+          change; 1 when none came within --timeout-secs. The signal is
+          this node's.
+        parameters:
+          after:
+            help: |-
+              Answer the first change after this generation. Empty =
+              the generation now (wait for the next change)
+            type: uint
+            value: GENERATION
+          timeout-secs:
+            help: |-
+              How long to wait, in seconds
+            type: uint
+            value: TIMEOUT_SECS
+            default: '60'
+          output:
+            help: |-
+              The form of the answer: text or json
+            type: enum
+            value: OUTPUT
+            default: text
+            possible_values:
+            - text
+            - json

@@ -1,0 +1,79 @@
+# AO workflow — scenario: rollout-key
+#
+# A STAGED ROLLOUT in a scratch estate: a key-value of the estate's records
+# that may differ per node is set node by node, each node through a health
+# gate (here a stand-in gate command that fails for one node); a failed gate
+# puts the nodes done back and keeps the estate value; every node passing
+# makes it the estate value and takes the overrides out; a dry run runs no
+# gate; a key-value that cannot differ per node is refused.
+name: rollout-key
+description: |-
+  Scenario: rollout key node by node through a stand-in health gate — dry run, a failed gate rolled back, all nodes passed become the estate value, refusals.
+runner: shell
+variables:
+  WORK: ''   # the scratch for captures. Required.
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-scratch-estate
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    mkdir -p "${WORK}" "${AO_DATA}" "${HOME}" "${AO_HOME}/config" "${AO_HOME}/demo/specs/configs" "${AO_HOME}/rec/specs/configs";
+    printf '# the roots\n' > "${AO_HOME}/config/ao.env";
+    printf '%s\n'
+    'family: demo'
+    'settings:'
+    '  - { key: demo.engine.account, group: security, scope: estate, store: ao-env, env: AO_DEMO_ACCOUNT, label: service account, type: string, default: demo, help: "The account scheduled work runs as.", applies: [next-command, "restart:ao-demo.service"] }'
+    '  - { key: demo.storage.archiver, group: storage, scope: instance, store: cfgs, label: archiver, type: enum, values: [{value: tar-zstd}, {value: tar}, {value: zip}], default: tar-zstd, help: "The container archiver." }'
+    > "${AO_HOME}/demo/specs/configs/settings.yaml";
+    printf '%s\n'
+    'family: rec'
+    'settings:'
+    '  - { key: rec.rules.<rule>.interval-secs, group: runs, scope: estate, store: estate-records, file: rec/rules.yaml, label: interval, type: int, min: 1, max: 3600, default: 60, nodes: true, help: "How often a rule is evaluated." }'
+    '  - { key: rec.ruleset.evaluator, group: runs, scope: estate, store: estate-records, file: rec/rules.yaml, label: evaluator, type: string, default: local, help: "Who evaluates the rules." }'
+    > "${AO_HOME}/rec/specs/configs/settings.yaml"
+- name: a-gate-and-a-value
+  depends_on: [a-scratch-estate]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    printf '%s\n' '#!/bin/sh' 'echo "checked $1" >> "$(dirname "$0")/gates.txt"' '[ "$1" = ao03 ] && { echo "ceph: HEALTH_ERR"; exit 2; }' 'exit 0' > "${WORK}/gate.sh";
+    chmod 755 "${WORK}/gate.sh";
+    aoex cfgs set key --key rec.rules.host.interval-secs --value 60 > /dev/null;
+    aoex cfgs set key --key rec.rules.host.interval-secs --value 45 --node ao02 > /dev/null
+- name: a-dry-run-runs-no-gate
+  depends_on: [a-gate-and-a-value]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs rollout key --key rec.rules.host.interval-secs --value 30 --nodes ao01,ao02,ao03 --bake-secs 0 --health-command "${WORK}/gate.sh {node}" --dry-run true > "${WORK}/dry.txt";
+    grep -q 'step 2: rec.rules.host.interval-secs on node ao02 45 → 30' "${WORK}/dry.txt"; grep -q 'for the estate' "${WORK}/dry.txt";
+    test ! -e "${WORK}/gates.txt"
+- name: a-failed-gate-rolls-back
+  depends_on: [a-dry-run-runs-no-gate]
+  command: >-
+    unset AO_CFGS_CATALOGUE_ROOT; rc=0;
+    aoex cfgs rollout key --key rec.rules.host.interval-secs --value 30 --nodes ao01,ao02,ao03 --bake-secs 0 --health-command "${WORK}/gate.sh {node}" > /dev/null 2> "${WORK}/fail.err" || rc=$?;
+    test "$rc" -ne 0 && grep -q 'the gate failed on node ao03 (exit 2: ceph: HEALTH_ERR)' "${WORK}/fail.err" || exit 1;
+    aoex cfgs get key --key rec.rules.host.interval-secs --node ao01 | grep -q '= 60   \[estate' &&
+    aoex cfgs get key --key rec.rules.host.interval-secs --node ao02 | grep -q '= 45   \[node ao02' &&
+    aoex cfgs list changes | grep -q '(via rollout rec.rules.host.interval-secs)'
+- name: every-node-passes
+  depends_on: [a-failed-gate-rolls-back]
+  command: >-
+    set -e; unset AO_CFGS_CATALOGUE_ROOT;
+    aoex cfgs rollout key --key rec.rules.host.interval-secs --value 30 --nodes ao01,ao02 --bake-secs 0 --health-command "${WORK}/gate.sh {node}" > "${WORK}/ok.txt";
+    grep -q 'rolled out: rec.rules.host.interval-secs = 30 for the estate after 2 node(s)' "${WORK}/ok.txt";
+    aoex cfgs get key --key rec.rules.host.interval-secs --node ao02 | grep -q '= 30   \[estate'
+- name: refusals
+  depends_on: [every-node-passes]
+  command: >-
+    unset AO_CFGS_CATALOGUE_ROOT;
+    ! aoex cfgs rollout key --key rec.ruleset.evaluator --value x --nodes ao01 2> "${WORK}/r1.err" && grep -q 'may differ per node' "${WORK}/r1.err" &&
+    ! aoex cfgs rollout key --key rec.rules.host.interval-secs --value 30 --nodes ao01,ao01 2> "${WORK}/r2.err" && grep -q 'named twice' "${WORK}/r2.err"

@@ -92,6 +92,11 @@ enum Top {
         #[command(subcommand)]
         cmd: WatchCmd,
     },
+    /// Roll out: key — a new value node by node, each through a health gate, rolled back on a failure.
+    Rollout {
+        #[command(subcommand)]
+        cmd: RolloutCmd,
+    },
     /// Roll back: change — put back the values of a version of the audit.
     Rollback {
         #[command(subcommand)]
@@ -426,6 +431,56 @@ enum WatchCmd {
 }
 
 #[derive(Subcommand)]
+enum RolloutCmd {
+    /// Roll a new value out node by node: each node's override, the bake
+    /// time, the health gate; a failed gate puts the nodes done back.
+    ///
+    /// For a key-value of the estate's records that may differ per node
+    /// (its help says "a node may override it"). In the order of --nodes:
+    /// the value is set as that node's override, the rollout waits
+    /// --bake-secs, then runs the health gate for that node — --health-command
+    /// (`{node}` is the node's name), else the setting
+    /// cfgs.rollout.health-command, else `aoex hlth status --scope ao --node
+    /// true --url http://{node}:7899` (exit 0 pass, 1 warn, 2 fail). A gate
+    /// that fails (a warn too with --allow-warn false) puts every node done
+    /// back to its override before (or none), in reverse order, and ends
+    /// with exit 1 naming the node and the gate's answer; the estate value
+    /// is not touched. When every node passed, the value becomes the
+    /// estate-wide value and the rollout's node overrides are taken out.
+    /// Every write is in the audit, marked `via rollout <key>`. Needs the
+    /// permission `set key` needs. cfgs restarts nothing.
+    #[command(name = "key")]
+    Key {
+        /// The key-value (a record key names its record:
+        /// `moni.rules.host.interval-secs`).
+        #[arg(long, value_name = "KEY")]
+        key: String,
+        /// The new value (`aoex cfgs help <key>` names what is allowed).
+        #[arg(long, value_name = "VALUE", allow_hyphen_values = true)]
+        value: String,
+        /// The nodes, in the order of the rollout (comma-separated: ao01,ao02,ao03).
+        #[arg(long, value_name = "NODES", value_delimiter = ',', required = true)]
+        nodes: Vec<String>,
+        /// How long each node runs with the new value before its gate, in seconds.
+        #[arg(long = "bake-secs", value_name = "BAKE_SECS", default_value_t = 30)]
+        bake_secs: u64,
+        /// The health gate for one node, `{node}` its name (a shell command:
+        /// exit 0 pass, 1 warn, other fail). Empty = the setting
+        /// cfgs.rollout.health-command, else hlth's verdict of the node.
+        #[arg(long = "health-command", value_name = "HEALTH_COMMAND")]
+        health_command: Option<String>,
+        /// true (the default) = a warn (exit 1) passes the gate; false = only a pass.
+        #[arg(long = "allow-warn", value_name = "ALLOW_WARN", action = clap::ArgAction::Set, default_value_t = true)]
+        allow_warn: bool,
+        /// true = a DRY RUN: the steps listed (node, value before → after,
+        /// the gate) — nothing written, no gate run.
+        #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+              action = clap::ArgAction::Set, default_value_t = false)]
+        dry_run: bool,
+    },
+}
+
+#[derive(Subcommand)]
 enum RollbackCmd {
     /// Put back the values of a version: every key-value changed after
     /// change N gets the value it had before.
@@ -696,6 +751,9 @@ fn run_in(env: &Env, cli: Cli) -> Result<(), String> {
         Top::Force { cmd: ForceCmd::Key { key, group, clear, dry_run } } => force(&Ctx { dry: dry_run, ..ctx }, key.as_deref().or(group.as_deref()).unwrap_or_default(), !clear),
         Top::List { cmd: ListCmd::Changes { key, group, since, output } } => history(&ctx, key.as_deref().or(group.as_deref()), since.as_deref(), output == "json"),
         Top::Watch { cmd: WatchCmd::Changes { after, timeout_secs, output } } => watch_changes(&ctx, after, timeout_secs, output == "json"),
+        Top::Rollout { cmd: RolloutCmd::Key { key, value, nodes, bake_secs, health_command, allow_warn, dry_run } } => {
+            rollout::rollout(&Ctx { dry: dry_run, ..ctx }, &key, &value, &nodes, bake_secs, named(health_command).as_deref(), allow_warn)
+        }
         Top::List { cmd: ListCmd::Versions { key, output } } => versions::list(&ctx, named(key).as_deref(), output == "json"),
         Top::Rollback { cmd: RollbackCmd::Change { to, key, dry_run } } => versions::rollback(&Ctx { dry: dry_run, ..ctx }, to, named(key).as_deref()),
         Top::Export { cmd: ExportCmd::Keys { catalogue, group, file } } => exchange::export(&ctx, named(catalogue).as_deref(), named(group).as_deref(), file.as_deref().filter(|f| !f.as_os_str().is_empty())),
@@ -2113,6 +2171,7 @@ by the same rules as in the GUI's Configuration window.
   aoex cfgs list versions [--key K] [--output json]
   aoex cfgs watch changes [--after GENERATION] [--timeout-secs S] [--output json]
   aoex cfgs rollback change --to N [--key K] [--dry-run true]
+  aoex cfgs rollout key --key K --value V --nodes N1,N2,… [--bake-secs S] [--health-command CMD] [--dry-run true]
   aoex cfgs export keys [--catalogue-family F] [--group G] [--file FILE]
   aoex cfgs import keys --file FILE [--dry-run true]
   Each also in the other order: aoex cfgs key get --key K, aoex cfgs key set …
@@ -2386,6 +2445,7 @@ fn gen_man(out: &Path) -> Result<(), String> {
 }
 
 mod exchange;
+mod rollout;
 mod versions;
 
 #[cfg(test)]

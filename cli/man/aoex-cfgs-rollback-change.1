@@ -1,0 +1,34 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH aoex-cfgs-rollback-change 1  "aoex-cfgs-rollback-change " 
+.SH NAME
+aoex\-cfgs\-rollback\-change \- Put back the values of a version: every key\-value changed after change N gets the value it had before
+.SH SYNOPSIS
+\fBaoex\-cfgs\-rollback\-change\fR <\fB\-\-to\fR> [\fB\-\-key\fR] [\fB\-\-dry\-run\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+.SH DESCRIPTION
+Put back the values of a version: every key\-value changed after change N gets the value it had before.
+.PP
+Version N is the configuration right after the N\-th line of the audit (`aoex cfgs list versions` numbers them; 0 = before the first change). For every key\-value and layer changed after N (with \-\-key, that key only) the value before its first change after N is put back — written as `set key`, `reset key` or `force key` write it, with their permission, each in the audit marked `via rollback to N`. Every value is checked against today\*(Aqs catalogue first; one it no longer takes refuses the rollback, nothing written. A GUI daemon\*(Aqs switch and the conversions of `migrate` are named and left as they are. The chain must be unbroken.
+.SH OPTIONS
+.TP
+\fB\-\-to\fR \fI<VERSION>\fR
+The version to go back to: the number of the last change kept (`list versions`); 0 = before the first change
+.TP
+\fB\-\-key\fR \fI<KEY>\fR
+Only this key\*(Aqs changes. Empty = every key changed after the version
+.TP
+\fB\-\-dry\-run\fR [\fI<DRY_RUN>\fR] [default: false]
+true = a DRY RUN: every value it would put back listed — nothing written
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+true
+.IP \(bu 2
+false
+.RE
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)

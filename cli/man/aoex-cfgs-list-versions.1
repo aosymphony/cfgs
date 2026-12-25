@@ -1,0 +1,31 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH aoex-cfgs-list-versions 1  "aoex-cfgs-list-versions " 
+.SH NAME
+aoex\-cfgs\-list\-versions \- The versions: every change of the audit numbered, the value before and after, and whether a rollback can put it back
+.SH SYNOPSIS
+\fBaoex\-cfgs\-list\-versions\fR [\fB\-\-key\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+.SH DESCRIPTION
+The versions: every change of the audit numbered, the value before and after, and whether a rollback can put it back.
+.PP
+Version N is the configuration right after the N\-th change; `aoex cfgs rollback change \-\-to N` goes back to it. With \-\-key only that key\*(Aqs changes (numbered as in the whole list). The chain is checked first: a broken chain is refused (exit 1).
+.SH OPTIONS
+.TP
+\fB\-\-key\fR \fI<KEY>\fR
+Only the changes of this key. Empty = every change
+.TP
+\fB\-\-output\fR \fI<OUTPUT>\fR [default: text]
+The form of the answer: text or json
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+text
+.IP \(bu 2
+json
+.RE
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)

@@ -1,0 +1,31 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH aoex-cfgs-import-keys 1  "aoex-cfgs-import-keys " 
+.SH NAME
+aoex\-cfgs\-import\-keys \- Write the values of a file `export keys` wrote — every entry checked before any is written
+.SH SYNOPSIS
+\fBaoex\-cfgs\-import\-keys\fR <\fB\-\-file\fR> [\fB\-\-dry\-run\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+.SH DESCRIPTION
+Write the values of a file `export keys` wrote — every entry checked before any is written.
+.PP
+Every entry is checked first: the key known, the value valid for it, the layer one the key has, the family and the node named where the layer needs them. One that fails refuses the whole file, each failing entry named, and nothing is written. Then every value not already stored is written as `set key` writes it (its permission, its line in the audit, marked `via import`), and the forced keys are forced. A value the file does not name is left as it is; a force is never lifted by an import.
+.SH OPTIONS
+.TP
+\fB\-\-file\fR \fI<FILE>\fR
+The file `export keys` wrote (`\-` = stdin)
+.TP
+\fB\-\-dry\-run\fR [\fI<DRY_RUN>\fR] [default: false]
+true = a DRY RUN: every value it would write listed, every check made — nothing written
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+true
+.IP \(bu 2
+false
+.RE
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)

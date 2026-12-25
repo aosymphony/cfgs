@@ -6,9 +6,13 @@
 # Columns:  NAME  TIER  SCRIPT-OR-WORKFLOW [KEY=VALUE…]
 # TIER ∈ single | journey | subcommand, + `-fake` when the scenario runs
 # against a stand-in rather than the real component.
-estate-records  single  wf/estate-records.yaml
-force-clear     single  wf/force-clear.yaml
-help-list-get   single  wf/help-list-get.yaml
-migrate-envs    single  wf/migrate-envs.yaml
-migrate-units   single  wf/migrate-units.yaml
-set-reset       single  wf/set-reset.yaml
+estate-records     single  wf/estate-records.yaml
+export-import      single  wf/export-import.yaml
+force-clear        single  wf/force-clear.yaml
+help-list-get      single  wf/help-list-get.yaml
+migrate-envs       single  wf/migrate-envs.yaml
+migrate-units      single  wf/migrate-units.yaml
+rollout-key        single  wf/rollout-key.yaml
+set-reset          single  wf/set-reset.yaml
+versions-rollback  single  wf/versions-rollback.yaml
+watch-changes      single  wf/watch-changes.yaml

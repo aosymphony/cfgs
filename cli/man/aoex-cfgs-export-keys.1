@@ -1,0 +1,24 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH aoex-cfgs-export-keys 1  "aoex-cfgs-export-keys " 
+.SH NAME
+aoex\-cfgs\-export\-keys \- Write the configuration as one YAML file: every value stored at a layer and every forced key
+.SH SYNOPSIS
+\fBaoex\-cfgs\-export\-keys\fR [\fB\-\-catalogue\-family\fR] [\fB\-\-group\fR] [\fB\-\-file\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+.SH DESCRIPTION
+Write the configuration as one YAML file: every value stored at a layer and every forced key.
+.PP
+The values stored at a layer — global (family ao), a family\*(Aqs own, the host\*(Aqs environment line, the estate\*(Aqs records and a node\*(Aqs override — and the keys forced by global, of the whole estate, of one family\*(Aqs catalogue (\-\-catalogue\-family) or of one group (\-\-group). The accounts\*(Aq own values and a GUI daemon\*(Aqs running switches are no part of it. `import keys` reads the file back. The file is written whole, mode 0600; without \-\-file the document goes to stdout. It changes nothing.
+.SH OPTIONS
+.TP
+\fB\-\-catalogue\-family\fR \fI<CATALOGUE_FAMILY>\fR
+Only the keys of this family\*(Aqs catalogue. Empty = every installed family\*(Aqs
+.TP
+\fB\-\-group\fR \fI<SETTINGS_GROUP>\fR
+Only one group (`aoex cfgs help` lists them). Empty = every group
+.TP
+\fB\-\-file\fR \fI<FILE>\fR
+The file written. Empty or `\-` = stdout
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)

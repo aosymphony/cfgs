@@ -28,7 +28,7 @@ aoex\-cfgs\-help(1)
 Explain the key\-values, or one family, group or key in full
 .TP
 aoex\-cfgs\-list(1)
-List: keys — every key with its value in force, by group; changes — who changed which
+List: keys — every key with its value in force, by group; changes — who changed which; versions — the numbered changes a rollback goes back to
 .TP
 aoex\-cfgs\-get(1)
 Show: key — one key\*(Aqs value in force and where it comes from
@@ -41,6 +41,21 @@ Reset to inherited: key — one key, or every key of a group
 .TP
 aoex\-cfgs\-force(1)
 Force a global value: key — one key, or a whole group
+.TP
+aoex\-cfgs\-watch(1)
+Watch: changes — wait for the next change of a key\-value (the change signal)
+.TP
+aoex\-cfgs\-rollout(1)
+Roll out: key — a new value node by node, each through a health gate, rolled back on a failure
+.TP
+aoex\-cfgs\-rollback(1)
+Roll back: change — put back the values of a version of the audit
+.TP
+aoex\-cfgs\-export(1)
+Export: keys — the values stored at a layer and the forced keys, as one YAML file
+.TP
+aoex\-cfgs\-import(1)
+Import: keys — a file `export keys` wrote, every entry checked before any is written
 .TP
 aoex\-cfgs\-migrate(1)
 Migrate: units — the node\*(Aqs size values to an explicit unit; envs — the former variables of renamed settings to their derived names
