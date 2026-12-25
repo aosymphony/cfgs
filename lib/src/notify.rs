@@ -10,7 +10,7 @@
 //! misses nothing that happened between two reads (it re-reads what it
 //! needs; the audit says every change). The file is written whole (a
 //! temporary file renamed over it) under an exclusive lock
-//! (`changed.lock`), so two writers never hand out the same generation.
+//! (`changed.json.lock`), so two writers never hand out the same generation.
 //!
 //! The file is node-local, as the stores it signals are (the estate's
 //! records excepted: they are one file in the estate store, and every node
@@ -43,10 +43,6 @@ pub fn path(ao_data: &Path) -> PathBuf {
     ao_data.join("state").join("cfgs").join("changed.json")
 }
 
-fn lock_path(ao_data: &Path) -> PathBuf {
-    ao_data.join("state").join("cfgs").join("changed.lock")
-}
-
 /// The newest signal, None before the first change.
 pub fn read(ao_data: &Path) -> Option<Signal> {
     std::fs::read_to_string(path(ao_data)).ok().and_then(|t| serde_json::from_str(&t).ok())
@@ -62,13 +58,11 @@ pub fn signal(ao_data: &Path, c: &Change) -> Result<Signal, String> {
     let f = path(ao_data);
     let dir = f.parent().expect("a directory");
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(lock_path(ao_data)).map_err(|e| format!("{}: {e}", lock_path(ao_data).display()))?;
-    lock.lock().map_err(|e| format!("{}: {e}", lock_path(ao_data).display()))?;
+    // the store lock and the atomic replacement (P5 fndn_prim::durable)
+    let _lock = fndn_prim::durable::StoreLock::exclusive(&f).map_err(|e| format!("{}: {e}", fndn_prim::durable::lock_path(&f).display()))?;
     let s = Signal { generation: generation(ao_data) + 1, ts: c.ts.clone(), key: c.key.clone(), layer: c.layer.clone(), family: c.family.clone(), action: c.action.clone(), via: c.via.clone() };
-    let tmp = f.with_extension(format!("json.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, serde_json::to_string(&s).map_err(|e| e.to_string())? + "\n").map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &f).map_err(|e| format!("{}: {e}", f.display()))?;
-    let _ = lock.unlock();
+    let text = serde_json::to_string(&s).map_err(|e| e.to_string())? + "\n";
+    fndn_prim::durable::atomic_write(&f, text.as_bytes(), 0o644).map_err(|e| format!("{}: {e}", f.display()))?;
     Ok(s)
 }
 
