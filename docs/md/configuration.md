@@ -93,12 +93,19 @@ settings:
 | `accounts` | an environment key-value an account may have its own value of, over the family's (§7.2.1) |
 | `aliases` | the former keys of a renamed key-value, accepted by `get key`, `set key`, `reset key`, `force key` and `help` for one release (a note names the new key); the stored value does not move |
 
+A renamed family's catalogue names its former names beside `family:`, for one release after the rename (`formerly: [fgui]` in guip's catalogue, `formerly: [pkmg]` in pkgm's):
+
+- a key under a former name (`fgui.<part>.<name>`) answers as the key of today (`guip.<part>.<name>`) in `get key`, `set key`, `reset key`, `force key` and `help`;
+- the catalogue is found by a former name as by the name of today;
+- a former key (`aliases`) may start with a former name.
+
 The check (cfgs-lib `check`, run on every catalogue `aoex cfgs` reads) refuses:
 
 - a key outside its family, or a key of fewer than three parts;
 - a key-value without a group or with one not in the vocabulary;
 - a key twice;
-- a former key (`aliases`) outside its family, or one that names another key-value too;
+- a former key (`aliases`) outside its family and its former names, or one that names another key-value too;
+- a former name (`formerly`) that is no family name (lower-case letters and digits);
 - an unknown type or scope;
 - a user key-value outside `user-prefs` or without its browser copy;
 - an estate key-value outside an environment file or the estate's records (and one there that is not an estate key-value);
