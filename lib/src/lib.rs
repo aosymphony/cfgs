@@ -30,6 +30,8 @@
 //!   field (`moni.rules.<rule>.interval-secs`), estate-wide or per node;
 //! - [`audit`] — the hash-chained record of every change made through
 //!   this library's writers (`aoex cfgs list changes`);
+//! - [`exchange`] — the configuration as one file (`aoex cfgs export keys |
+//!   import keys`): the document's format;
 //! - [`exits`] — the attachments of user exits: at an exit point, the
 //!   activity to run, in the same layers (global < product < family,
 //!   forced; all matching fire).
@@ -42,6 +44,7 @@ pub mod catalogue;
 pub mod discover;
 pub mod envlayers;
 pub mod envs;
+pub mod exchange;
 pub mod exits;
 pub mod groups;
 pub mod layers;

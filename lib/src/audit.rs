@@ -38,6 +38,11 @@ pub struct Change {
     /// the value after (null: removed)
     #[serde(default)]
     pub new: Value,
+    /// what made the change when it was no single command of its own:
+    /// `import <file>`, `rollback to <n>`, `rollout <key>` (empty: the
+    /// command itself)
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub via: String,
     /// the SHA-256 of the line before (empty: the first)
     #[serde(default)]
     pub prev: String,
