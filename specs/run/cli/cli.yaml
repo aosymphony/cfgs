@@ -735,6 +735,7 @@ commands:
               of the node
             type: string
             value: HEALTH_COMMAND
+            env: AO_CFGS_ROLLOUT_HEALTH_COMMAND
           allow-warn:
             help: |-
               true (the default) = a warn (exit 1) passes the gate;

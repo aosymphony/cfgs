@@ -25,6 +25,9 @@ How long each node runs with the new value before its gate, in seconds
 .TP
 \fB\-\-health\-command\fR \fI<HEALTH_COMMAND>\fR
 The health gate for one node, `{node}` its name (a shell command: exit 0 pass, 1 warn, other fail). Empty = the setting cfgs.rollout.health\-command, else hlth\*(Aqs verdict of the node
+.RS
+May also be specified with the \fBAO_CFGS_ROLLOUT_HEALTH_COMMAND\fR environment variable. 
+.RE
 .TP
 \fB\-\-allow\-warn\fR \fI<ALLOW_WARN>\fR [default: true]
 true (the default) = a warn (exit 1) passes the gate; false = only a pass

@@ -467,7 +467,7 @@ enum RolloutCmd {
         /// The health gate for one node, `{node}` its name (a shell command:
         /// exit 0 pass, 1 warn, other fail). Empty = the setting
         /// cfgs.rollout.health-command, else hlth's verdict of the node.
-        #[arg(long = "health-command", value_name = "HEALTH_COMMAND")]
+        #[arg(long = "health-command", env = "AO_CFGS_ROLLOUT_HEALTH_COMMAND", value_name = "HEALTH_COMMAND")]
         health_command: Option<String>,
         /// true (the default) = a warn (exit 1) passes the gate; false = only a pass.
         #[arg(long = "allow-warn", value_name = "ALLOW_WARN", action = clap::ArgAction::Set, default_value_t = true)]
