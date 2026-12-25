@@ -16,7 +16,7 @@ runner: shell
 variables:
   SETTINGS_GROUP: 'storage'  # --group: the group of the narrowed listing (aoex cfgs help lists the groups)
   SCOPE: 'estate'            # --scope: user | instance | estate
-  FAMILY: 'ctnr'             # --family: the family whose view the fourth step shows
+  FAMILY: 'pkct'             # --family: the family whose view the fourth step shows
   WORK: ''                   # the run's scratch (bound by the sandbox)
 sandbox:
   env:

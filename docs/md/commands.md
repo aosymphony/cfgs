@@ -103,7 +103,7 @@ The rule and the table: ao `docs/md/commands.md`, "The command groups".
 ```sh
 aoex cfgs help guip.tables                       # one family's group, in full
 aoex cfgs list keys --family pkgm --group storage     # pkgm's storage settings, each with its source
-aoex cfgs get key --family ctnr --key ctnr.runs.wl-launch           # one value, every layer
+aoex cfgs get key --family pkct --key pkct.runs.wl-launch           # one value, every layer
 aoex cfgs set key --key guip.general.colour-mode --value forest --family pkgm
 aoex cfgs reset key --key guip.general.colour-mode --family pkgm
 aoex cfgs force key --group tables                           # family ao's table settings hold everywhere

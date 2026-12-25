@@ -51,5 +51,5 @@ tasks:
 - name: version-two-and-the-defaults
   depends_on: [use-it]
   command: >-
-    set -e; aoex cfgs set policy --command "${COMMAND}" --name "${NAME}" --group "${SETTINGS_GROUP}" --family ctnr > "${WORK}/v2.txt" && aoex util show file --file "${WORK}/v2.txt"; aoex util check text --file "${WORK}/v2.txt" --contains 'version 2';
+    set -e; aoex cfgs set policy --command "${COMMAND}" --name "${NAME}" --group "${SETTINGS_GROUP}" --family pkct > "${WORK}/v2.txt" && aoex util show file --file "${WORK}/v2.txt"; aoex util check text --file "${WORK}/v2.txt" --contains 'version 2';
     ls "${AO_DATA}/cfgs/policies/list.keys/versions"; aoex cfgs get policy --name default --output json | head -c 600; echo

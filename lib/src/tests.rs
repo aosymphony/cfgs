@@ -376,9 +376,9 @@ fn every_sibling_catalogue_names_a_group_for_every_setting() {
 const DEPS: &str = r#"
 families:
 - { family: ao, class: control, require-all: [ao, guip, wfen, wlen] }
-- { family: ctnr, class: substrate, require-all: [ao, ctnr, guip, wfen|x, wlen] }
-- { family: pkgm, class: substrate, require-all: [ao, ctnr, guip, pkgm, wfen, wlen] }
-- { family: prot, class: product, require-all: [ao, ctnr, guip, pkgm, prot, wfen, wlen] }
+- { family: pkct, class: substrate, require-all: [ao, pkct, guip, wfen|x, wlen] }
+- { family: pkgm, class: substrate, require-all: [ao, pkct, guip, pkgm, wfen, wlen] }
+- { family: prot, class: product, require-all: [ao, pkct, guip, pkgm, prot, wfen, wlen] }
 - { family: ictm, class: product, require-all: [ao, ictm] }
 "#;
 
@@ -408,9 +408,9 @@ fn at(f: &str) -> At {
 #[test]
 fn the_closure_says_who_runs_whom() {
     let d = Deps::parse(DEPS).unwrap();
-    assert!(d.runs("pkgm", "ctnr") && d.runs("prot", "ctnr") && d.runs("prot", "pkgm"));
-    assert!(!d.runs("ctnr", "ctnr") && !d.runs("ictm", "ctnr") && !d.runs("ao", "ctnr") && !d.runs("ctnr", "pkgm"));
-    assert_eq!(d.callers_of("ctnr"), vec!["pkgm".to_string(), "prot".to_string()]);
+    assert!(d.runs("pkgm", "pkct") && d.runs("prot", "pkct") && d.runs("prot", "pkgm"));
+    assert!(!d.runs("pkct", "pkct") && !d.runs("ictm", "pkct") && !d.runs("ao", "pkct") && !d.runs("pkct", "pkgm"));
+    assert_eq!(d.callers_of("pkct"), vec!["pkgm".to_string(), "prot".to_string()]);
     assert_eq!(d.class("prot"), Some("product"));
 }
 
@@ -422,30 +422,30 @@ fn the_precedence_chain_global_caller_own() {
     let l = x.layers();
     let c = mini();
     let s = c.get("demo.storage.archiver").unwrap();
-    let r = l.resolve(s, "ctnr", None, None);
+    let r = l.resolve(s, "pkct", None, None);
     assert_eq!((r.value.clone(), r.source.as_str()), (json!("tar-zstd"), "default"));
     l.write(s, &at("ao"), Some(&json!("tar"))).unwrap();
-    let r = l.resolve(s, "ctnr", None, None);
+    let r = l.resolve(s, "pkct", None, None);
     assert_eq!((r.value.clone(), r.source.as_str()), (json!("tar"), "global"));
     // a PRODUCT's value is the default it gives the substrates it runs
     l.write(s, &at("prot"), Some(&json!("zip"))).unwrap();
-    let r = l.resolve(s, "ctnr", Some("prot"), None);
+    let r = l.resolve(s, "pkct", Some("prot"), None);
     assert_eq!((r.value.clone(), r.source.as_str()), (json!("zip"), "prot"));
     // outside a run: the product's value is a CANDIDATE, none is used
-    let r = l.resolve(s, "ctnr", None, None);
+    let r = l.resolve(s, "pkct", None, None);
     assert_eq!((r.value.clone(), r.source.as_str()), (json!("tar"), "global"));
     assert_eq!(r.candidates, vec![layers::Candidate { family: "prot".into(), value: json!("zip") }]);
-    // a family that does not run ctnr is no caller
-    let r = l.resolve(s, "ctnr", Some("ictm"), None);
+    // a family that does not run pkct is no caller
+    let r = l.resolve(s, "pkct", Some("ictm"), None);
     assert_eq!(r.source, "global");
     // THE SUBSTRATE'S OWN VALUE BEATS THE PRODUCT'S
-    l.write(s, &at("ctnr"), Some(&json!("tar-zstd"))).unwrap();
-    let r = l.resolve(s, "ctnr", Some("prot"), None);
+    l.write(s, &at("pkct"), Some(&json!("tar-zstd"))).unwrap();
+    let r = l.resolve(s, "pkct", Some("prot"), None);
     assert_eq!((r.value.clone(), r.source.as_str()), (json!("tar-zstd"), "own"));
     assert_eq!((r.inherited.clone(), r.inherited_from.as_str()), (json!("zip"), "prot"));
     // reset to inherited: the product's again
-    l.write(s, &at("ctnr"), None).unwrap();
-    assert_eq!(l.resolve(s, "ctnr", Some("prot"), None).source, "prot");
+    l.write(s, &at("pkct"), None).unwrap();
+    assert_eq!(l.resolve(s, "pkct", Some("prot"), None).source, "prot");
     // the global view: ao's value, its own layer is the global one
     let r = l.resolve(s, "ao", None, None);
     assert_eq!((r.value.clone(), r.source.as_str()), (json!("tar"), "global"));
@@ -462,9 +462,9 @@ fn two_products_each_give_their_own_value_in_their_run() {
     let s = c.get("demo.storage.archiver").unwrap();
     l.write(s, &at("pkgm"), Some(&json!("tar"))).unwrap();
     l.write(s, &at("prot"), Some(&json!("zip"))).unwrap();
-    assert_eq!(l.resolve(s, "ctnr", Some("pkgm"), None).value, json!("tar"));
-    assert_eq!(l.resolve(s, "ctnr", Some("prot"), None).value, json!("zip"));
-    let r = l.resolve(s, "ctnr", None, None);
+    assert_eq!(l.resolve(s, "pkct", Some("pkgm"), None).value, json!("tar"));
+    assert_eq!(l.resolve(s, "pkct", Some("prot"), None).value, json!("zip"));
+    let r = l.resolve(s, "pkct", None, None);
     assert_eq!((r.value, r.candidates.len()), (json!("tar-zstd"), 2));
 }
 
@@ -479,7 +479,7 @@ fn the_account_sits_on_top_of_the_family_layers() {
     l.write(s, &at("ao"), Some(&json!(50))).unwrap();
     l.write(s, &at("pkgm"), Some(&json!(60))).unwrap();
     assert_eq!(l.resolve(s, "pkgm", None, Some("anna")).source, "own");
-    assert_eq!(l.resolve(s, "ctnr", None, Some("anna")).source, "global");
+    assert_eq!(l.resolve(s, "pkct", None, Some("anna")).source, "global");
     l.write(s, &At::Account("anna".into()), Some(&json!("30"))).unwrap();
     let r = l.resolve(s, "pkgm", None, Some("anna"));
     assert_eq!((r.value.clone(), r.source.as_str()), (json!(30), "account"));
@@ -503,19 +503,19 @@ fn families_and_accounts_a_value_holds_for() {
     let l = x.layers();
     let c = mini();
     let s = c.get("demo.tables.max-length").unwrap();
-    let fams = ["ao", "ctnr", "pkgm", "prot"];
+    let fams = ["ao", "pkct", "pkgm", "prot"];
     // nothing set: no family and no account holds one
     assert!(l.keep_own(s, fams).is_empty() && l.accounts_own(s).is_empty());
     // ALL families: the global value
     l.write(s, &at("ao"), Some(&json!(50))).unwrap();
-    for f in ["ctnr", "pkgm", "prot"] {
+    for f in ["pkct", "pkgm", "prot"] {
         assert_eq!((l.resolve(s, f, None, Some("anna")).value, l.resolve(s, f, None, Some("anna")).source), (json!(50), "global".to_string()));
     }
     // A LIST of families: one value per family's layer
-    for f in ["ctnr", "pkgm"] {
+    for f in ["pkct", "pkgm"] {
         l.write(s, &at(f), Some(&json!(60))).unwrap();
     }
-    assert_eq!(json!(l.keep_own(s, fams)), json!([{"family": "ctnr", "value": 60}, {"family": "pkgm", "value": 60}]));
+    assert_eq!(json!(l.keep_own(s, fams)), json!([{"family": "pkct", "value": 60}, {"family": "pkgm", "value": 60}]));
     assert_eq!(l.resolve(s, "prot", None, None).value, json!(50));
     // A LIST of accounts: one value per account — any account is named, not
     // only the caller's; it holds in every family
@@ -555,17 +555,17 @@ fn a_forced_global_beats_substrate_product_and_account() {
     let a = c.get("demo.storage.archiver").unwrap();
     l.write(a, &at("ao"), Some(&json!("tar"))).unwrap();
     l.write(a, &at("prot"), Some(&json!("zip"))).unwrap();
-    l.write(a, &at("ctnr"), Some(&json!("tar-zstd"))).unwrap();
+    l.write(a, &at("pkct"), Some(&json!("tar-zstd"))).unwrap();
     layers::set_forced(&x.data, &layers::Item::Key(a.key.clone()), true).unwrap();
-    let r = l.resolve(a, "ctnr", Some("prot"), None);
+    let r = l.resolve(a, "pkct", Some("prot"), None);
     assert_eq!((r.value.clone(), r.source.as_str(), r.forced), (json!("tar"), "forced", true));
     // the lower values are still there, shown, not counted
     assert_eq!(r.own, Some(json!("tar-zstd")));
-    let e = l.write(a, &at("ctnr"), Some(&json!("zip"))).unwrap_err();
+    let e = l.write(a, &at("pkct"), Some(&json!("zip"))).unwrap_err();
     assert!(e.contains("forced by global (family ao, the item)") && e.contains("configure` on ao"), "{e}");
     // the global layer itself may still change the forced value
     l.write(a, &at("ao"), Some(&json!("zip"))).unwrap();
-    assert_eq!(l.resolve(a, "ctnr", None, None).value, json!("zip"));
+    assert_eq!(l.resolve(a, "pkct", None, None).value, json!("zip"));
     // over an account
     let m = c.get("demo.tables.max-length").unwrap();
     l.write(m, &At::Account("anna".into()), Some(&json!(30))).unwrap();
@@ -659,7 +659,7 @@ fn a_setting_is_common_or_the_familys() {
     let c = mini();
     for s in &c.settings {
         assert_eq!(view_item(s, GLOBAL) == ViewItem::Common, layered(s), "{}: in ao every layered one", s.key);
-        assert_eq!(view_item(s, "ctnr") == ViewItem::Common, layered(s), "{}: in a family the others' layered ones", s.key);
+        assert_eq!(view_item(s, "pkct") == ViewItem::Common, layered(s), "{}: in a family the others' layered ones", s.key);
         assert_eq!(view_item(s, s.family()), ViewItem::Family, "{}: its own catalogue", s.key);
     }
     assert_eq!((ViewItem::parse("common"), ViewItem::parse("x")), (Some(ViewItem::Common), None));
@@ -671,11 +671,11 @@ fn who_keeps_an_own_value_is_named_unless_the_global_one_is_forced() {
     let l = x.layers();
     let c = mini();
     let s = c.get("demo.storage.archiver").unwrap();
-    let keep = |s: &Setting| l.keep_own(s, ["ao", "ctnr", "pkgm", "prot"]);
+    let keep = |s: &Setting| l.keep_own(s, ["ao", "pkct", "pkgm", "prot"]);
     l.write(s, &at("ao"), Some(&json!("tar"))).unwrap();
     assert!(keep(s).is_empty(), "the global value itself is no family's own");
-    l.write(s, &at("ctnr"), Some(&json!("zip"))).unwrap();
-    assert_eq!(keep(s), vec![layers::Candidate { family: "ctnr".into(), value: json!("zip") }]);
+    l.write(s, &at("pkct"), Some(&json!("zip"))).unwrap();
+    assert_eq!(keep(s), vec![layers::Candidate { family: "pkct".into(), value: json!("zip") }]);
     assert!(keep(c.get("demo.engine.account").unwrap()).is_empty(), "not layered: one value");
     layers::set_forced(&x.data, &layers::Item::Key(s.key.clone()), true).unwrap();
     assert!(keep(s).is_empty(), "the forced value reaches every family");
@@ -820,27 +820,27 @@ fn an_environment_setting_has_the_layers_of_every_other() {
         (shown(&r.value), r.source)
     };
     let is = |v: &str, f: &str| (v.to_string(), f.to_string());
-    assert_eq!(r("ctnr", Some("prot")), is("01:00", "global"), "the host's line is the global value");
+    assert_eq!(r("pkct", Some("prot")), is("01:00", "global"), "the host's line is the global value");
     h.set("prot", "demo.period.start", json!("03:00"));
     h.set("pkgm", "demo.period.start", json!("02:00"));
-    assert_eq!(r("ctnr", Some("prot")), is("03:00", "prot"));
-    assert_eq!(r("ctnr", Some("pkgm")), is("02:00", "pkgm"));
-    assert_eq!(r("ctnr", None), is("01:00", "global"), "outside a run no caller's value");
-    assert_eq!(h.l().resolve(s, "ctnr", None, None).candidates.len(), 2);
-    assert_eq!(r("ctnr", Some("ictm")), is("01:00", "global"), "ictm does not run ctnr");
-    h.set("ctnr", "demo.period.start", json!("04:00"));
-    assert_eq!(r("ctnr", Some("prot")), is("04:00", "own"));
+    assert_eq!(r("pkct", Some("prot")), is("03:00", "prot"));
+    assert_eq!(r("pkct", Some("pkgm")), is("02:00", "pkgm"));
+    assert_eq!(r("pkct", None), is("01:00", "global"), "outside a run no caller's value");
+    assert_eq!(h.l().resolve(s, "pkct", None, None).candidates.len(), 2);
+    assert_eq!(r("pkct", Some("ictm")), is("01:00", "global"), "ictm does not run pkct");
+    h.set("pkct", "demo.period.start", json!("04:00"));
+    assert_eq!(r("pkct", Some("prot")), is("04:00", "own"));
     // forced: the host's value over them all; a set below is refused, a reset not
     layers::set_forced(&h.s.data, &layers::Item::Key(s.key.clone()), true).unwrap();
-    assert_eq!(r("ctnr", Some("prot")), is("01:00", "forced"));
-    assert!(h.project("ctnr", Some("prot"), &[]).is_empty(), "a forced setting is the host's line: nothing to set");
-    let e = h.l().write(s, &EnvAt::Family("ctnr".into()), Some(&json!("05:00"))).unwrap_err();
+    assert_eq!(r("pkct", Some("prot")), is("01:00", "forced"));
+    assert!(h.project("pkct", Some("prot"), &[]).is_empty(), "a forced setting is the host's line: nothing to set");
+    let e = h.l().write(s, &EnvAt::Family("pkct".into()), Some(&json!("05:00"))).unwrap_err();
     assert!(e.contains("forced by global"), "{e}");
-    h.l().write(s, &EnvAt::Family("ctnr".into()), None).unwrap();
+    h.l().write(s, &EnvAt::Family("pkct".into()), None).unwrap();
     layers::set_forced(&h.s.data, &layers::Item::Key(s.key.clone()), false).unwrap();
-    assert_eq!(r("ctnr", Some("prot")), is("03:00", "prot"), "the reset gave the running product's value back");
+    assert_eq!(r("pkct", Some("prot")), is("03:00", "prot"), "the reset gave the running product's value back");
     layers::set_forced(&h.s.data, &layers::Item::Group("runs".into()), true).unwrap();
-    assert_eq!(r("ctnr", Some("prot")), is("01:00", "forced"), "its group is forced");
+    assert_eq!(r("pkct", Some("prot")), is("01:00", "forced"), "its group is forced");
 }
 
 #[test]
@@ -850,10 +850,10 @@ fn an_account_has_its_own_value_only_where_the_setting_allows_it() {
     let m = h.cat.get("demo.period.model").unwrap();
     let me = EnvAt::Account("bs29".into());
     h.l().write(m, &me, Some(&json!("small"))).unwrap();
-    h.set("ctnr", "demo.period.model", json!("large"));
-    assert_eq!(h.l().resolve(m, "ctnr", None, Some("bs29")).value, json!("small"));
-    assert_eq!(h.l().resolve(m, "ctnr", None, Some("horst")).value, json!("large"));
-    assert_eq!(h.project("ctnr", None, &[]).get("AO_DEMO_PERIOD_MODEL").map(String::as_str), Some("small"));
+    h.set("pkct", "demo.period.model", json!("large"));
+    assert_eq!(h.l().resolve(m, "pkct", None, Some("bs29")).value, json!("small"));
+    assert_eq!(h.l().resolve(m, "pkct", None, Some("horst")).value, json!("large"));
+    assert_eq!(h.project("pkct", None, &[]).get("AO_DEMO_PERIOD_MODEL").map(String::as_str), Some("small"));
     let p = h.s.data.join("ao/cfgs/env-accounts/bs29.json");
     assert_eq!(std::fs::metadata(p).unwrap().permissions().mode() & 0o777, 0o600);
     assert!(h.l().write(h.cat.get("demo.period.start").unwrap(), &me, Some(&json!("1"))).unwrap_err().contains("not a per-account setting"));
@@ -895,14 +895,14 @@ fn what_has_one_value_for_the_host_is_refused_a_layer() {
 fn the_dispatcher_sets_only_what_a_layer_gives() {
     let h = Host::new();
     h.set("prot", "demo.period.start", json!("03:00"));
-    h.set("ctnr", "demo.period.jobs", json!(2));
+    h.set("pkct", "demo.period.jobs", json!(2));
     let want = |v: &[(&str, &str)]| v.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<BTreeMap<_, _>>();
     assert_eq!(h.project("prot", None, &[]), want(&[("AO_DEMO_PERIOD_START", "03:00")]));
-    assert_eq!(h.project("ctnr", Some("prot"), &[]), want(&[("AO_DEMO_PERIOD_JOBS", "2"), ("AO_DEMO_PERIOD_START", "03:00")]));
+    assert_eq!(h.project("pkct", Some("prot"), &[]), want(&[("AO_DEMO_PERIOD_JOBS", "2"), ("AO_DEMO_PERIOD_START", "03:00")]));
     assert!(h.project("pkgm", None, &[]).is_empty());
     // a variable given to the call wins; one that repeats the host's line does not
-    assert_eq!(h.project("ctnr", None, &[("AO_DEMO_PERIOD_JOBS", "5")]), want(&[]));
-    assert_eq!(h.project("ctnr", None, &[("AO_DEMO_PERIOD_JOBS", "8")]), want(&[("AO_DEMO_PERIOD_JOBS", "2")]));
+    assert_eq!(h.project("pkct", None, &[("AO_DEMO_PERIOD_JOBS", "5")]), want(&[]));
+    assert_eq!(h.project("pkct", None, &[("AO_DEMO_PERIOD_JOBS", "8")]), want(&[("AO_DEMO_PERIOD_JOBS", "2")]));
     // what a dispatcher above set for prot is not taken for the caller's
     let mark = r#"{"AO_DEMO_PERIOD_START":"03:00"}"#;
     let above = [("AO_DEMO_PERIOD_START", "03:00"), (MARK, mark)];

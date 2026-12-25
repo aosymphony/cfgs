@@ -14,7 +14,7 @@
 //! selection: { catalogue_family: demo }
 //! values:
 //!   - { key: demo.storage.archiver, layer: global, value: tar }
-//!   - { key: demo.storage.archiver, layer: family, family: ctnr, value: zip }
+//!   - { key: demo.storage.archiver, layer: family, family: pkct, value: zip }
 //!   - { key: demo.engine.account, layer: host, value: anna }
 //! forced: [demo.storage.archiver]
 //! ```
@@ -146,7 +146,7 @@ mod tests {
     fn a_document_round_trips_and_a_foreign_one_is_refused() {
         let mut d = Document::new(Some("demo"), None);
         d.values.push(Entry::at("demo.storage.archiver", "global", None, None, Value::String("tar".into())));
-        d.values.push(Entry::at("demo.storage.archiver", "family", Some("ctnr"), None, Value::String("zip".into())));
+        d.values.push(Entry::at("demo.storage.archiver", "family", Some("pkct"), None, Value::String("zip".into())));
         d.values.push(Entry::at("moni.rules.host.interval-secs", "node", None, Some("ao02"), Value::from(30)));
         d.forced.push("demo.storage.archiver".into());
         let y = d.to_yaml().unwrap();
@@ -156,7 +156,7 @@ mod tests {
         assert!(Document::parse("kind: cfgs-keys\nversion: 9\n").unwrap_err().contains("version 9"));
         assert!(Document::parse("kind: cfgs-keys\nversion: 1\nvalues: [{key: a.b.c, layer: moon, value: 1}]\n").unwrap_err().contains("layer `moon`"));
         assert!(Document::parse("- nope").is_err());
-        assert_eq!(d.values[1].place(), "ctnr's own value");
+        assert_eq!(d.values[1].place(), "pkct's own value");
         assert_eq!(d.values[2].place(), "node ao02's override");
     }
 

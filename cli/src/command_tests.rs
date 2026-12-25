@@ -62,11 +62,11 @@ fn set_writes_a_setting_where_it_lives_and_get_reads_it_back() {
     assert!(e.file("config/ao.env").contains("AO_DEMO_ACCOUNT=anna"));
     // layered: global, then a family's override wins for that family only
     e.run(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar"]).unwrap();
-    e.run(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "ctnr"]).unwrap();
+    e.run(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "pkct"]).unwrap();
     let s = e.setting("demo.storage.archiver");
-    assert_eq!(cfgs_lib::layers::layer_value(e.data(), "ctnr", &s), Some(Value::String("zip".into())));
+    assert_eq!(cfgs_lib::layers::layer_value(e.data(), "pkct", &s), Some(Value::String("zip".into())));
     assert_eq!(cfgs_lib::layers::layer_value(e.data(), "pkgm", &s), None, "pkgm inherits");
-    for a in [&["get", "key", "--key", "demo.engine.account"][..], &["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver", "--output", "json"], &["get", "key", "--key", "demo.storage.archiver", "--family", "pkgm"]] {
+    for a in [&["get", "key", "--key", "demo.engine.account"][..], &["get", "key", "--family", "pkct", "--key", "demo.storage.archiver", "--output", "json"], &["get", "key", "--key", "demo.storage.archiver", "--family", "pkgm"]] {
         e.run(a).unwrap();
     }
     assert!(e.run(&["get", "key", "--key", "demo.nope"]).is_err(), "an unknown key is refused");
@@ -78,10 +78,10 @@ fn reset_returns_to_the_inherited_value_and_the_audit_lists_every_change() {
     let e = Estate::new();
     e.run(&["set", "key", "--key", "demo.engine.account", "--value", "anna"]).unwrap();
     e.run(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar"]).unwrap();
-    e.run(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "ctnr"]).unwrap();
-    e.run(&["reset", "key", "--key", "demo.storage.archiver", "--family", "ctnr"]).unwrap();
+    e.run(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "pkct"]).unwrap();
+    e.run(&["reset", "key", "--key", "demo.storage.archiver", "--family", "pkct"]).unwrap();
     let s = e.setting("demo.storage.archiver");
-    assert_eq!(cfgs_lib::layers::layer_value(e.data(), "ctnr", &s), None, "the override is gone");
+    assert_eq!(cfgs_lib::layers::layer_value(e.data(), "pkct", &s), None, "the override is gone");
     e.run(&["reset", "key", "--key", "demo.engine.account"]).unwrap();
     assert!(!e.file("config/ao.env").contains("AO_DEMO_ACCOUNT"));
     let rows = cfgs_lib::audit::read(e.data(), None, None);
@@ -112,7 +112,7 @@ fn list_shows_the_catalogue_by_family_group_and_scope() {
         &["list", "keys", "--output", "json"],
         &["list", "keys", "--catalogue-family", "demo", "--group", "storage"],
         &["list", "keys", "--scope", "estate"],
-        &["list", "keys", "--family", "ctnr"],
+        &["list", "keys", "--family", "pkct"],
     ] {
         e.run(a).unwrap_or_else(|m| panic!("{a:?}: {m}"));
     }

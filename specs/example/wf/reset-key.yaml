@@ -15,7 +15,7 @@ description: |-
 runner: shell
 variables:
   KEY: 'demo.storage.archiver'  # the layered key-value of the first steps
-  FAMILY: 'ctnr'                # --family: the layer reset first
+  FAMILY: 'pkct'                # --family: the layer reset first
   SETTINGS_GROUP: 'storage'     # --group: the group reset in the last step
   WORK: ''                      # the run's scratch (bound by the sandbox)
 sandbox:

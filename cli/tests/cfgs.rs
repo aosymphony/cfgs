@@ -17,13 +17,13 @@ settings:
   - { key: demo.storage.archiver, group: storage, scope: instance, store: cfgs, label: archiver, type: enum, values: [{value: tar-zstd}, {value: tar}, {value: zip}], default: tar-zstd, help: "The container archiver." }
 "##;
 
-/// The closure the layers read: ctnr is run by pkgm and prot.
+/// The closure the layers read: pkct is run by pkgm and prot.
 const DEPS: &str = r#"
 families:
 - { family: ao, class: control, require-all: [ao, guip] }
-- { family: ctnr, class: substrate, require-all: [ao, ctnr] }
-- { family: pkgm, class: substrate, require-all: [ao, ctnr, pkgm] }
-- { family: prot, class: product, require-all: [ao, ctnr, pkgm, prot] }
+- { family: pkct, class: substrate, require-all: [ao, pkct] }
+- { family: pkgm, class: substrate, require-all: [ao, pkct, pkgm] }
+- { family: prot, class: product, require-all: [ao, pkct, pkgm, prot] }
 "#;
 
 struct Estate {
@@ -211,32 +211,32 @@ fn global_and_family_configuration_on_the_command_line() {
         out(&o)
     };
     // nothing stored: the default
-    assert!(ok(&["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver"]).starts_with("ctnr: demo.storage.archiver = tar-zstd   [default]"));
+    assert!(ok(&["get", "key", "--family", "pkct", "--key", "demo.storage.archiver"]).starts_with("pkct: demo.storage.archiver = tar-zstd   [default]"));
     // global writes go to family ao
     assert!(ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar"]).contains("global (family ao)"));
     assert!(e.data.join("ao/cfgs/layer.json").is_file());
-    assert!(ok(&["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver"]).starts_with("ctnr: demo.storage.archiver = tar   [global]"));
+    assert!(ok(&["get", "key", "--family", "pkct", "--key", "demo.storage.archiver"]).starts_with("pkct: demo.storage.archiver = tar   [global]"));
     // a product's value: the default it gives the substrates it runs
     ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "prot"]);
-    let g = ok(&["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver"]);
-    assert!(g.starts_with("ctnr: demo.storage.archiver = tar   [global]") && g.contains("candidates  prot = zip"), "{g}");
-    let g = ok(&["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver", "--for", "prot"]);
-    assert!(g.starts_with("ctnr: demo.storage.archiver = zip   [prot]"), "{g}");
+    let g = ok(&["get", "key", "--family", "pkct", "--key", "demo.storage.archiver"]);
+    assert!(g.starts_with("pkct: demo.storage.archiver = tar   [global]") && g.contains("candidates  prot = zip"), "{g}");
+    let g = ok(&["get", "key", "--family", "pkct", "--key", "demo.storage.archiver", "--for", "prot"]);
+    assert!(g.starts_with("pkct: demo.storage.archiver = zip   [prot]"), "{g}");
     // the running family from the engine's AO_RUN_FAMILY
-    let o = Command::new(env!("CARGO_BIN_EXE_aoex-cfgs")).args(["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver"]).env("AO_HOME", &e.home).env("AO_DATA", &e.data).env("HOME", &e.user_home).env("AO_RUN_FAMILY", "prot").output().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_aoex-cfgs")).args(["get", "key", "--family", "pkct", "--key", "demo.storage.archiver"]).env("AO_HOME", &e.home).env("AO_DATA", &e.data).env("HOME", &e.user_home).env("AO_RUN_FAMILY", "prot").output().unwrap();
     assert!(out(&o).contains("= zip   [prot]"), "{}", out(&o));
     // THE SUBSTRATE'S OWN VALUE BEATS THE PRODUCT'S
-    ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar-zstd", "--family", "ctnr"]);
-    let g = ok(&["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver", "--for", "prot"]);
-    assert!(g.starts_with("ctnr: demo.storage.archiver = tar-zstd   [own]") && g.contains("reset to inherited (ctnr) → zip [prot]"), "{g}");
+    ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar-zstd", "--family", "pkct"]);
+    let g = ok(&["get", "key", "--family", "pkct", "--key", "demo.storage.archiver", "--for", "prot"]);
+    assert!(g.starts_with("pkct: demo.storage.archiver = tar-zstd   [own]") && g.contains("reset to inherited (pkct) → zip [prot]"), "{g}");
     // FORCED global over the substrate's own; a set below is refused
     assert!(ok(&["force", "key", "--key", "demo.storage.archiver"]).contains("forced — the global value tar"));
-    assert!(ok(&["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver", "--for", "prot"]).starts_with("ctnr: demo.storage.archiver = tar   [forced]"));
-    let o = e.cfgs(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "ctnr"]);
+    assert!(ok(&["get", "key", "--family", "pkct", "--key", "demo.storage.archiver", "--for", "prot"]).starts_with("pkct: demo.storage.archiver = tar   [forced]"));
+    let o = e.cfgs(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "pkct"]);
     assert!(!o.status.success() && err(&o).contains("forced by global (family ao, the item)"), "{}", err(&o));
     ok(&["force", "key", "--key", "demo.storage.archiver", "--clear", "true"]);
     // reset to inherited
-    assert!(ok(&["reset", "key", "--key", "demo.storage.archiver", "--family", "ctnr"]).contains("now tar [global]"));
+    assert!(ok(&["reset", "key", "--key", "demo.storage.archiver", "--family", "pkct"]).contains("now tar [global]"));
     // AN ACCOUNT on top of the family layers (the OS user in local mode)
     ok(&["set", "key", "--key", "demo.tables.max-length", "--value", "60", "--family", "pkgm"]);
     ok(&["set", "key", "--key", "demo.tables.max-length", "--value", "30"]);
@@ -285,7 +285,7 @@ fn a_named_accounts_own_value_on_the_command_line() {
     let g = ok(&["get", "key", "--key", k, "--family", "pkgm", "--account", "bob"]);
     assert!(g.starts_with(&format!("pkgm: {k} = 30   [account]")) && g.contains("reset to inherited (account bob) → 60 [own]"), "{g}");
     // in every family
-    assert!(ok(&["get", "key", "--key", k, "--family", "ctnr", "--account", "carl"]).contains("= 30   [account]"));
+    assert!(ok(&["get", "key", "--key", k, "--family", "pkct", "--account", "carl"]).contains("= 30   [account]"));
     // who holds a value of its own
     let j: serde_json::Value = serde_json::from_str(&ok(&["get", "key", "--key", k, "--output", "json"])).unwrap();
     assert_eq!(j["families_own"], serde_json::json!([{"family": "pkgm", "value": 60}]), "{j}");
@@ -432,7 +432,7 @@ fn the_listing_follows_the_groups() {
     e.cfgs(&["set", "key", "--key", "demo.look.firm", "--value", "AKA", "--family", "pkgm"]);
     let f = out(&e.cfgs(&["list", "keys", "--catalogue-family", "demo", "--family", "pkgm", "--group", "appearance"]));
     assert!(f.contains("the Configuration of pkgm") && f.contains("AKA   [own]"), "{f}");
-    let f = out(&e.cfgs(&["list", "keys", "--catalogue-family", "demo", "--family", "ctnr", "--group", "appearance"]));
+    let f = out(&e.cfgs(&["list", "keys", "--catalogue-family", "demo", "--family", "pkct", "--group", "appearance"]));
     assert!(f.contains("aomation   [default; in a run of pkgm=AKA]"), "{f}");
     let j: serde_json::Value = serde_json::from_slice(&e.cfgs(&["list", "keys", "--catalogue-family", "demo", "--family", "pkgm", "--output", "json"]).stdout).unwrap();
     let firm = j["settings"].as_array().unwrap().iter().find(|r| r["key"] == "demo.look.firm").unwrap();
@@ -472,13 +472,13 @@ fn every_change_is_in_the_audit_and_history_shows_it() {
         out(&o)
     };
     ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar"]);
-    ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "ctnr"]);
+    ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "pkct"]);
     ok(&["set", "key", "--key", "demo.engine.account", "--value", "anna"]);
     ok(&["force", "key", "--key", "demo.storage.archiver"]);
-    ok(&["reset", "key", "--key", "demo.storage.archiver", "--family", "ctnr"]);
+    ok(&["reset", "key", "--key", "demo.storage.archiver", "--family", "pkct"]);
     let h = ok(&["list", "changes"]);
     assert_eq!(h.lines().count(), 5, "{h}");
-    assert!(h.contains("set") && h.contains("demo.storage.archiver") && h.contains("family ctnr") && h.contains("→ zip"), "{h}");
+    assert!(h.contains("set") && h.contains("demo.storage.archiver") && h.contains("family pkct") && h.contains("→ zip"), "{h}");
     assert!(h.contains("host") && h.contains("demo.engine.account"), "{h}");
     assert!(h.contains("force"), "{h}");
     let one = ok(&["list", "changes", "--key", "demo.engine.account"]);
@@ -486,7 +486,7 @@ fn every_change_is_in_the_audit_and_history_shows_it() {
     let j: serde_json::Value = serde_json::from_str(&ok(&["list", "changes", "--output", "json"])).unwrap();
     assert_eq!(j["chain"], "ok");
     let ch = &j["changes"][4];
-    assert_eq!((ch["action"].as_str(), ch["layer"].as_str(), ch["family"].as_str()), (Some("reset"), Some("family"), Some("ctnr")));
+    assert_eq!((ch["action"].as_str(), ch["layer"].as_str(), ch["family"].as_str()), (Some("reset"), Some("family"), Some("pkct")));
     assert_eq!(ch["old"], "zip");
     assert_eq!(ch["account"], "anna");
     // an edited line breaks the chain
@@ -505,7 +505,7 @@ fn the_released_forms_are_refused_and_the_other_order_is_the_command() {
     let e = estate();
     for (old, new) in [
         (&["get", "demo.engine.account"][..], "get key"),
-        (&["get", "ctnr", "demo.storage.archiver"], "get key"),
+        (&["get", "pkct", "demo.storage.archiver"], "get key"),
         (&["set", "demo.engine.account", "anna"], "set key"),
         (&["set", "--family", "pkgm", "demo.tables.max-length", "60"], "set key"),
         (&["list", "demo"], "list keys"),
@@ -568,8 +568,8 @@ fn the_former_forms_run_with_a_warning_until_their_release() {
     assert!(o.status.success() && out(&o).contains("demo.engine.account = bob"), "{}", err(&o));
     // former-form: keep
     assert_eq!(err(&o).lines().filter(|l| l.contains(old)).collect::<Vec<_>>(), [format!("warning: aoex cfgs get key <key> {old} — write aoex cfgs get key --key <key> {until}")]);
-    let o = e.cfgs(&["get", "key", "ctnr", "demo.storage.archiver"]);
-    assert!(o.status.success() && out(&o).starts_with("ctnr: demo.storage.archiver"), "{}", err(&o));
+    let o = e.cfgs(&["get", "key", "pkct", "demo.storage.archiver"]);
+    assert!(o.status.success() && out(&o).starts_with("pkct: demo.storage.archiver"), "{}", err(&o));
     assert!(err(&o).contains("write aoex cfgs get key --family <family> --key <key>"), "{}", err(&o));
     let o = e.cfgs(&["reset", "key", "demo.engine.account"]);
     assert!(o.status.success() && err(&o).contains("write aoex cfgs reset key --key <key>"), "{}", err(&o));
@@ -639,7 +639,7 @@ fn a_dry_run_says_the_change_and_writes_nothing() {
     let layer = std::fs::read_to_string(e.data.join("ao/cfgs/layer.json")).unwrap();
     assert!(ok(&["reset", "key", "--key", "demo.storage.archiver", "--dry-run", "true"]).contains("demo.storage.archiver tar → (inherited)"));
     assert_eq!(std::fs::read_to_string(e.data.join("ao/cfgs/layer.json")).unwrap(), layer);
-    assert!(ok(&["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver"]).contains("= tar   [global]"));
+    assert!(ok(&["get", "key", "--family", "pkct", "--key", "demo.storage.archiver"]).contains("= tar   [global]"));
 }
 
 // tests: migrate units
@@ -723,15 +723,15 @@ fn a_family_has_its_own_value_of_an_environment_setting() {
     let before = ok(&["list", "keys", "--output", "json"]);
     assert!(ok(&["get", "key", "--key", "demo.engine.mode"]).contains("= tiny   [default]"));
     ok(&["set", "key", "--key", "demo.engine.mode", "--value", "tiny"]);
-    assert!(ok(&["get", "key", "--family", "ctnr", "--key", "demo.engine.mode"]).contains("= tiny   [host]"));
+    assert!(ok(&["get", "key", "--family", "pkct", "--key", "demo.engine.mode"]).contains("= tiny   [host]"));
     assert!(ok(&["set", "key", "--key", "demo.engine.mode", "--value", "enterprise", "--family", "pkgm", "--dry-run", "true"]).contains("DRY RUN"));
     assert!(!e.data.join("pkgm/cfgs/env.json").exists());
     assert!(ok(&["set", "key", "--key", "demo.engine.mode", "--value", "enterprise", "--family", "pkgm"]).contains("pkgm's own value"));
     assert_eq!(std::fs::read_to_string(e.home.join("config/demo.env")).unwrap(), "AO_DEMO_MODE=tiny\n", "the host's line stays");
     assert!(ok(&["get", "key", "--family", "pkgm", "--key", "demo.engine.mode"]).contains("= enterprise   [own]"));
     assert!(ok(&["get", "key", "--key", "demo.engine.mode"]).contains("= tiny   [host]"));
-    assert!(ok(&["get", "key", "--family", "ctnr", "--key", "demo.engine.mode"]).contains("candidates  pkgm = enterprise"));
-    assert!(ok(&["get", "key", "--family", "ctnr", "--key", "demo.engine.mode", "--for", "pkgm"]).contains("= enterprise   [pkgm]"));
+    assert!(ok(&["get", "key", "--family", "pkct", "--key", "demo.engine.mode"]).contains("candidates  pkgm = enterprise"));
+    assert!(ok(&["get", "key", "--family", "pkct", "--key", "demo.engine.mode", "--for", "pkgm"]).contains("= enterprise   [pkgm]"));
     assert!(ok(&["list", "keys", "--family", "pkgm"]).contains("demo.engine.mode"), "pkgm's view holds the value it has");
     let o = e.cfgs(&["set", "key", "--key", "demo.engine.mode", "--value", "turbo", "--family", "pkgm"]);
     assert!(!o.status.success() && err(&o).contains("is not one of its values"), "{}", err(&o));
@@ -739,7 +739,7 @@ fn a_family_has_its_own_value_of_an_environment_setting() {
     assert!(!o.status.success() && err(&o).contains("a security setting protects the whole host"), "{}", err(&o));
     assert!(ok(&["force", "key", "--key", "demo.engine.mode"]).contains("the global value tiny [global]"));
     assert!(ok(&["get", "key", "--family", "pkgm", "--key", "demo.engine.mode"]).contains("= tiny   [forced]"));
-    let o = e.cfgs(&["set", "key", "--key", "demo.engine.mode", "--value", "tiny", "--family", "ctnr"]);
+    let o = e.cfgs(&["set", "key", "--key", "demo.engine.mode", "--value", "tiny", "--family", "pkct"]);
     assert!(!o.status.success() && err(&o).contains("forced by global"), "{}", err(&o));
     ok(&["force", "key", "--key", "demo.engine.mode", "--clear", "true"]);
     assert!(ok(&["reset", "key", "--group", "engines", "--family", "pkgm"]).contains("demo.engine.mode"));
@@ -790,7 +790,7 @@ impl Estate {
 fn export_and_import_carry_the_configuration_between_estates() {
     let a = estate().with_records();
     a.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar"]);
-    a.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "ctnr"]);
+    a.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "pkct"]);
     a.ok(&["set", "key", "--key", "demo.engine.account", "--value", "anna"]);
     a.ok(&["set", "key", "--key", "demo.engine.mode", "--value", "enterprise", "--family", "pkgm"]);
     a.ok(&["set", "key", "--key", "rec.ruleset.evaluator", "--value", "ao01"]);
@@ -800,7 +800,7 @@ fn export_and_import_carry_the_configuration_between_estates() {
     let file = a.data.join("export/keys.yaml");
     assert!(a.ok(&["export", "keys", "--file", file.to_str().unwrap()]).contains("exported 7 value(s) and 1 forced key(s)"));
     let doc = std::fs::read_to_string(&file).unwrap();
-    for want in ["kind: cfgs-keys", "layer: global", "family: ctnr", "layer: host", "family: pkgm", "layer: estate", "node: ao02", "forced:\n- demo.storage.archiver"] {
+    for want in ["kind: cfgs-keys", "layer: global", "family: pkct", "layer: host", "family: pkgm", "layer: estate", "node: ao02", "forced:\n- demo.storage.archiver"] {
         assert!(doc.contains(want), "{want} in\n{doc}");
     }
     // one catalogue, one group: the selection
@@ -814,7 +814,7 @@ fn export_and_import_carry_the_configuration_between_estates() {
     assert!(!b.data.join("state/cfgs/audit.jsonl").exists(), "a dry run writes nothing");
     let imp = b.ok(&["import", "keys", "--file", file.to_str().unwrap()]);
     assert!(imp.contains("imported 7 value(s) and 1 force(s)"), "{imp}");
-    assert!(b.ok(&["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver"]).contains("= tar   [forced]"));
+    assert!(b.ok(&["get", "key", "--family", "pkct", "--key", "demo.storage.archiver"]).contains("= tar   [forced]"));
     assert!(b.ok(&["get", "key", "--family", "pkgm", "--key", "demo.engine.mode"]).contains("= enterprise   [own]"));
     assert!(b.ok(&["get", "key", "--key", "demo.engine.account"]).contains("= anna"));
     assert!(b.ok(&["get", "key", "--key", "rec.rules.host.interval-secs", "--node", "ao02"]).contains("= 10"));
@@ -853,7 +853,7 @@ fn a_rollback_puts_back_a_version_of_the_audit() {
     e.ok(&["set", "key", "--key", "rec.rules.host.interval-secs", "--value", "30"]); // 3
     let before = e.ok(&["export", "keys"]);
     e.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip"]); // 4
-    e.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar-zstd", "--family", "ctnr"]); // 5
+    e.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar-zstd", "--family", "pkct"]); // 5
     e.ok(&["set", "key", "--key", "demo.engine.account", "--value", "otto"]); // 6
     e.ok(&["force", "key", "--key", "demo.storage.archiver"]); // 7
     e.ok(&["set", "key", "--key", "rec.rules.host.interval-secs", "--value", "5", "--node", "ao02"]); // 8
@@ -909,11 +909,11 @@ fn a_change_is_signalled_to_whoever_watches() {
     let e = estate();
     let child = e.command(&["watch", "changes", "--timeout-secs", "30", "--output", "json"]).stdout(std::process::Stdio::piped()).spawn().unwrap();
     std::thread::sleep(std::time::Duration::from_millis(400));
-    e.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "ctnr"]);
+    e.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "pkct"]);
     let o = child.wait_with_output().unwrap();
     assert!(o.status.success(), "{}", err(&o));
     let s: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
-    assert_eq!((s["generation"].as_u64(), s["key"].as_str(), s["layer"].as_str(), s["family"].as_str()), (Some(1), Some("demo.storage.archiver"), Some("family"), Some("ctnr")));
+    assert_eq!((s["generation"].as_u64(), s["key"].as_str(), s["layer"].as_str(), s["family"].as_str()), (Some(1), Some("demo.storage.archiver"), Some("family"), Some("pkct")));
     assert!(!String::from_utf8_lossy(&o.stdout).contains("zip"), "never the value");
     assert!(e.ok(&["watch", "changes", "--after", "0", "--timeout-secs", "5"]).starts_with("generation 1 "));
     assert!(e.fails(&["watch", "changes", "--timeout-secs", "1"]).contains("no change after generation 1 within 1 s"));

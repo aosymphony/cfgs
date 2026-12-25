@@ -49,8 +49,8 @@ tasks:
   depends_on: [an-estate-key-value-into-its-file]
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set key --key demo.storage.archiver --value tar > "${WORK}/global.txt" && aoex util show file --file "${WORK}/global.txt"; aoex util check text --file "${WORK}/global.txt" --contains 'global (family ao)';
-    aoex cfgs set key --key demo.notify.endpoint --value https://hooks.example.org/ctnr --family ctnr > "${WORK}/own.txt" && aoex util show file --file "${WORK}/own.txt";
-    aoex cfgs get key --family ctnr --key demo.notify.endpoint | aoex util check text --file - --matches 'hooks.example.org/ctnr'
+    aoex cfgs set key --key demo.notify.endpoint --value https://hooks.example.org/pkct --family pkct > "${WORK}/own.txt" && aoex util show file --file "${WORK}/own.txt";
+    aoex cfgs get key --family pkct --key demo.notify.endpoint | aoex util check text --file - --matches 'hooks.example.org/pkct'
 - name: a-wrong-value-is-refused
   depends_on: [a-layered-key-value]
   # the refusal names what is allowed; the file keeps its value

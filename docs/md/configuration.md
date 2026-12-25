@@ -199,7 +199,7 @@ aoex cfgs rollout key --key K --value V --nodes A,B,… [--bake-secs S] [--healt
   family that runs F and holds a value is named as a candidate (`; in a run
   of prot=zip`); `--for P` (default `AO_RUN_FAMILY`) resolves as in P's run.
 - **`get key`** — one key-value for one family (`get key --key <key> --family <family>`, without a
-  family the global one): `ctnr: <key> = <value>   [<source>]`, then every
+  family the global one): `pkct: <key> = <value>   [<source>]`, then every
   layer — `global` (FORCED when it is), the running family, `own`, `account`,
   the candidates — and what **reset to inherited** gives. A key-value that is
   not layered says `one value, not inherited` and its source (`host`, the
@@ -383,12 +383,12 @@ global value counts; lifting it needs configure on ao`). A reset below a force
 is allowed: it removes a value that does not count while the force holds.
 
 **A substrate run by two products** takes the value of the one whose command is
-running: ctnr in a pkgm run takes pkgm's value, in a prot run prot's. **Outside
+running: pkct in a pkgm run takes pkgm's value, in a prot run prot's. **Outside
 a run** the families that could be the caller and hold a value are shown as
-**candidates** and none is used — `get key --key <key> --family ctnr` prints `candidates  prot =
+**candidates** and none is used — `get key --key <key> --family pkct` prints `candidates  prot =
 zip (in a run of that family; outside a run none is used)`. The caller layer is
 any family whose closure holds the target, whatever its class (pkgm is
-`CLASS=substrate` in its repo.conf and still gives ctnr its value in a pkgm
+`CLASS=substrate` in its repo.conf and still gives pkct its value in a pkgm
 run); the global family ao is never a caller.
 
 **Every value says its source**: `default` · `global` · `<family>` (the running

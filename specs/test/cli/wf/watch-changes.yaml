@@ -45,9 +45,9 @@ tasks:
     set -e; unset AO_CFGS_CATALOGUE_ROOT;
     aoex cfgs watch changes --timeout-secs 60 --output json > "${WORK}/watch.json" & w=$!;
     sleep 2;
-    aoex cfgs set key --key demo.storage.archiver --value zip --family ctnr > /dev/null;
+    aoex cfgs set key --key demo.storage.archiver --value zip --family pkct > /dev/null;
     wait $w;
-    python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); assert (s["generation"], s["key"], s["layer"], s["family"])==(1, "demo.storage.archiver", "family", "ctnr"), s' "${WORK}/watch.json";
+    python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); assert (s["generation"], s["key"], s["layer"], s["family"])==(1, "demo.storage.archiver", "family", "pkct"), s' "${WORK}/watch.json";
     ! grep -q zip "${WORK}/watch.json" || exit 1
 - name: after-answers-at-once
   depends_on: [a-watcher-is-woken]

@@ -67,7 +67,7 @@ tasks:
     grep -q 'demo.rules.host.interval-secs: 2 is out of range' "${WORK}/range.err" || exit 1;
     rc=0; aoex cfgs set key --key demo.rules.host.threshold --value 3 --node n2 2> "${WORK}/node.err" || rc=$?; test "$rc" -ne 0 || exit 1;
     grep -q 'does not differ per node' "${WORK}/node.err" || exit 1;
-    rc=0; aoex cfgs set key --key demo.rules.host.interval-secs --value 40 --family ctnr 2> "${WORK}/fam.err" || rc=$?; test "$rc" -ne 0 || exit 1;
+    rc=0; aoex cfgs set key --key demo.rules.host.interval-secs --value 40 --family pkct 2> "${WORK}/fam.err" || rc=$?; test "$rc" -ne 0 || exit 1;
     rc=0; aoex cfgs set key --key demo.rules.a.b.interval-secs --value 40 2> "${WORK}/key.err" || rc=$?; test "$rc" -ne 0 || exit 1;
     test "$before" = "$(cat "${AO_ESTATE_STORE}/demo/ruleset.yaml")"
 - name: dry-run-reset-and-the-audit

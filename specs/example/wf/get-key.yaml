@@ -46,7 +46,7 @@ tasks:
   command: >-
     set -e; unset AO_CFGS_CATALOGUE_ROOT; aoex cfgs set key --key "${KEY}" --value 90 --family "${FAMILY}" > /dev/null;
     aoex cfgs get key --family "${FAMILY}" --key "${KEY}" > "${WORK}/own.txt" && aoex util show file --file "${WORK}/own.txt"; aoex util check text --file "${WORK}/own.txt" --contains '= 90';
-    aoex cfgs get key --family ctnr --key "${KEY}" | grep -q '= 14 .*\[global\]'
+    aoex cfgs get key --family pkct --key "${KEY}" | grep -q '= 14 .*\[global\]'
 - name: as-json
   depends_on: [one-familys-own-value]
   command: >-
