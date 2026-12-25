@@ -914,3 +914,32 @@ fn the_dispatcher_sets_only_what_a_layer_gives() {
     assert!(inherited(&|k| m.get(k).map(|v| v.to_string())).is_empty(), "changed since: the caller's own");
     assert_eq!(h.l().value(s, "pkgm", None, None, &|k| m.get(k).map(|v| v.to_string())), json!("09:00"));
 }
+
+/// A SECRET BY REFERENCE (type `secret-ref`): every scheme of the fleet's
+/// reference grammar is taken as written, empty means none, a value that is
+/// the secret itself is refused — and the refusal never repeats it.
+#[test]
+fn a_secret_ref_takes_a_reference_and_refuses_the_secret() {
+    let c = parse(r##"
+family: demo
+settings:
+  - { key: demo.alerts.credential, group: security, scope: estate, store: ao-env, env: AO_DEMO_ALERTS_CREDENTIAL, label: l, type: secret-ref, default: "", help: h, examples: [{value: "safe://bao/kv/ao/demo#token"}] }
+"##).unwrap();
+    assert!(check(&c).is_empty(), "{:#?}", check(&c));
+    let s = c.get("demo.alerts.credential").unwrap();
+    for r in ["", "env:AM_TOKEN", "file:/etc/ao/am.token", "vault:bao/kv/ao/am#token", "credential:am", "safe://bao/kv/ao/demo#token", "  env:AM_TOKEN  "] {
+        assert_eq!(validate(s, &json!(r)).unwrap(), json!(r.trim()), "{r}");
+    }
+    assert_eq!(validate(s, &Value::Null).unwrap(), json!(""));
+    let e = validate(s, &json!("hunter2-plain-secret")).unwrap_err();
+    assert!(e.contains("by reference, never as its value") && !e.contains("hunter2"), "{e}");
+    let e = validate(s, &json!("ldap:cn=admin,secret=hunter2")).unwrap_err();
+    assert!(e.contains("`ldap:` is no reference scheme") && !e.contains("hunter2"), "{e}");
+    assert!(validate(s, &json!("file:relative/path")).unwrap_err().contains("absolute"));
+    assert!(validate(s, &json!("env:not a name")).unwrap_err().contains("not an environment variable name"));
+    assert!(validate(s, &json!(42)).unwrap_err().contains("not a reference"));
+    assert!(allowed(s).contains("safe://<backend>/<path>#<field>") && allowed(s).contains("or empty"));
+    // a default that is a plain secret fails the catalogue's check
+    let bad = parse("family: demo\nsettings:\n  - { key: demo.alerts.token, group: security, scope: estate, store: ao-env, env: AO_DEMO_T, label: l, type: secret-ref, default: \"s3cr3t\", help: h }\n").unwrap();
+    assert!(check(&bad).iter().any(|p| p.contains("the default is not a valid value")), "{:#?}", check(&bad));
+}

@@ -268,8 +268,8 @@ impl Setting {
 
 /// The stores this library knows how to read and write. A catalogue may name
 /// others (a family's own); those are shown and refused for a change.
-pub const STORES: &[&str] = &["user-prefs", "guip-config", "guip-settings", "guip-auth", "login-policy", "ao-env", "env-file", "cfgs", "estate-records"];
-pub const TYPES: &[&str] = &["enum", "int", "number", "bool", "string", "colour", "path", "count", "map", "url", "text"];
+pub const STORES: &[&str] = &["user-prefs", "fgui-config", "fgui-settings", "fgui-auth", "login-policy", "ao-env", "env-file", "cfgs", "estate-records"];
+pub const TYPES: &[&str] = &["enum", "int", "number", "bool", "string", "colour", "path", "count", "map", "url", "text", "secret-ref"];
 
 /// A record's name in a record key: letters, digits, `-`, `_`; not hidden,
 /// at most 63.
@@ -486,6 +486,7 @@ pub fn allowed(s: &Setting) -> String {
         "path" => "a path, or empty".into(),
         "url" => "an http:// or https:// address, or empty (off)".into(),
         "text" => "a text, or empty".into(),
+        "secret-ref" => format!("a secret reference, never the secret — {}; or empty (none)", fndn_prim::secret::SCHEMES),
         _ => "a text".into(),
     }
 }
@@ -618,6 +619,26 @@ pub fn validate(s: &Setting, v: &Value) -> Result<Value, String> {
                 return refuse("control characters");
             }
             Ok(Value::String(t))
+        }
+        // A SECRET BY REFERENCE (`secret-ref`): only a reference of the five
+        // schemes is taken — a value that is the secret itself is refused,
+        // and nothing here resolves one (cfgs stores and shows the reference)
+        "secret-ref" => {
+            let t = match v {
+                Value::Null => String::new(),
+                Value::String(t) => t.trim().to_string(),
+                _ => return refuse("not a reference"),
+            };
+            if t.is_empty() {
+                return Ok(Value::String(t));
+            }
+            match fndn_prim::secret::SecretRef::parse(&t) {
+                Ok(_) => Ok(Value::String(t)),
+                // the refusal never repeats a value that may be the secret
+                Err(fndn_prim::secret::RefError::Plain) => Err(format!("{}: a secret is kept by reference, never as its value (the value given is not shown) — allowed: {}", s.key, allowed(s))),
+                Err(fndn_prim::secret::RefError::UnknownScheme { scheme }) => Err(format!("{}: `{scheme}:` is no reference scheme (the rest of the value is not shown) — allowed: {}", s.key, allowed(s))),
+                Err(e) => refuse(&e.to_string()),
+            }
         }
         _ => {
             let Some(t) = as_text(v) else { return refuse("not a text") };
