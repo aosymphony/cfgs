@@ -792,7 +792,7 @@ fn export_and_import_carry_the_configuration_between_estates() {
     a.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar"]);
     a.ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "zip", "--family", "ctnr"]);
     a.ok(&["set", "key", "--key", "demo.engine.account", "--value", "anna"]);
-    a.ok(&["set", "key", "--key", "demo.engine.mode", "--value", "enterprise", "--family", "pkmg"]);
+    a.ok(&["set", "key", "--key", "demo.engine.mode", "--value", "enterprise", "--family", "pkgm"]);
     a.ok(&["set", "key", "--key", "rec.ruleset.evaluator", "--value", "ao01"]);
     a.ok(&["set", "key", "--key", "rec.rules.host.interval-secs", "--value", "30"]);
     a.ok(&["set", "key", "--key", "rec.rules.host.interval-secs", "--value", "10", "--node", "ao02"]);
@@ -800,7 +800,7 @@ fn export_and_import_carry_the_configuration_between_estates() {
     let file = a.data.join("export/keys.yaml");
     assert!(a.ok(&["export", "keys", "--file", file.to_str().unwrap()]).contains("exported 7 value(s) and 1 forced key(s)"));
     let doc = std::fs::read_to_string(&file).unwrap();
-    for want in ["kind: cfgs-keys", "layer: global", "family: ctnr", "layer: host", "family: pkmg", "layer: estate", "node: ao02", "forced:\n- demo.storage.archiver"] {
+    for want in ["kind: cfgs-keys", "layer: global", "family: ctnr", "layer: host", "family: pkgm", "layer: estate", "node: ao02", "forced:\n- demo.storage.archiver"] {
         assert!(doc.contains(want), "{want} in\n{doc}");
     }
     // one catalogue, one group: the selection
@@ -815,7 +815,7 @@ fn export_and_import_carry_the_configuration_between_estates() {
     let imp = b.ok(&["import", "keys", "--file", file.to_str().unwrap()]);
     assert!(imp.contains("imported 7 value(s) and 1 force(s)"), "{imp}");
     assert!(b.ok(&["get", "key", "--family", "ctnr", "--key", "demo.storage.archiver"]).contains("= tar   [forced]"));
-    assert!(b.ok(&["get", "key", "--family", "pkmg", "--key", "demo.engine.mode"]).contains("= enterprise   [own]"));
+    assert!(b.ok(&["get", "key", "--family", "pkgm", "--key", "demo.engine.mode"]).contains("= enterprise   [own]"));
     assert!(b.ok(&["get", "key", "--key", "demo.engine.account"]).contains("= anna"));
     assert!(b.ok(&["get", "key", "--key", "rec.rules.host.interval-secs", "--node", "ao02"]).contains("= 10"));
     assert!(b.ok(&["list", "changes"]).contains("(via import "));
@@ -828,7 +828,7 @@ fn export_and_import_carry_the_configuration_between_estates() {
     let c = estate().with_records();
     let bad = c.data.join("bad.yaml");
     std::fs::create_dir_all(&c.data).unwrap();
-    std::fs::write(&bad, "kind: cfgs-keys\nversion: 1\nvalues:\n- {key: demo.storage.archiver, layer: global, value: tar}\n- {key: demo.engine.mode, layer: host, value: turbo}\n- {key: demo.nope.x, layer: global, value: 1}\n- {key: demo.engine.account, layer: family, family: pkmg, value: anna}\n- {key: rec.ruleset.evaluator, layer: node, node: ao02, value: x}\n").unwrap();
+    std::fs::write(&bad, "kind: cfgs-keys\nversion: 1\nvalues:\n- {key: demo.storage.archiver, layer: global, value: tar}\n- {key: demo.engine.mode, layer: host, value: turbo}\n- {key: demo.nope.x, layer: global, value: 1}\n- {key: demo.engine.account, layer: family, family: pkgm, value: anna}\n- {key: rec.ruleset.evaluator, layer: node, node: ao02, value: x}\n").unwrap();
     let e = c.fails(&["import", "keys", "--file", bad.to_str().unwrap()]);
     assert!(e.contains("4 entr(y/ies) cannot be imported — nothing written"), "{e}");
     for want in ["entry 2: demo.engine.mode", "entry 3: unknown key-value `demo.nope.x`", "entry 4: demo.engine.account: it has no `family` layer", "entry 5: rec.ruleset.evaluator: it has no `node` layer"] {
