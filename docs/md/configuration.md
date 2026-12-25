@@ -12,7 +12,7 @@ kind: operations
 
 *Guide*
 
-*Companion documents: [README](../../README.md) · family ao [configuration](../../../ao/docs/md/configuration.md) (the precedence, for the fleet) · fgui [configs](../../../fgui/docs/md/configs.md) §6 (the Configuration window and `/api/v1/settings`) · wfen [configs](../../../wfen/docs/md/configs.md) · pkmg [configs](../../../pkmg/docs/md/configs.md)*
+*Companion documents: [README](../../README.md) · family ao [configuration](../../../ao/docs/md/configuration.md) (the precedence, for the fleet) · guip [configs](../../../guip/docs/md/configs.md) §6 (the Configuration window and `/api/v1/settings`) · wfen [configs](../../../wfen/docs/md/configs.md) · pkgm [configs](../../../pkgm/docs/md/configs.md)*
 
 ## 1. What cfgs is
 
@@ -139,7 +139,7 @@ A family keeps records every node reads from ONE file — the moni rule set's ru
 - a reset removes the field, and the record and map it leaves empty — the family's own value holds again;
 - the file is written whole (a temporary file renamed over it, 0644), every other record kept, under a head that says cfgs writes it;
 - one value for the estate: no family layer (`--family` is refused), never forced;
-- the GUI writes the same (PUT `/api/v1/settings?node=N`, fgui configs.md §6).
+- the GUI writes the same (PUT `/api/v1/settings?node=N`, guip configs.md §6).
 
 **The layers of a layered key-value** (§7):
 

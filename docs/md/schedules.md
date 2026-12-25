@@ -14,7 +14,7 @@ A key-value changed at a set time — a mode for the night, a switch for a black
 ```sh
 # from a cfgs checkout: the card, its values, its schedule
 aoex wfen store workflow specs/run/wf/atomic/set.key.yaml --name night-colour \
-  --schedule 'daily 22:00' -p KEY=fgui.general.colour-mode -p VALUE=slate
+  --schedule 'daily 22:00' -p KEY=guip.general.colour-mode -p VALUE=slate
 aoex wfen night-colour        # run it by hand
 ```
 
