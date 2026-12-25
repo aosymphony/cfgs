@@ -59,11 +59,33 @@ pub struct When {
     /// context fields (`target: "/srv/*"`), exact or glob
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub fields: BTreeMap<String, String>,
+    /// WHEN in time: `always` · `in-hours` · `out-of-hours` — inside or
+    /// outside the hours of `calendar`
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub window: Option<String>,
+    /// the workflow engine's timeframe (its windows are the hours) or
+    /// calendar (its days are) that `window` is judged on
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calendar: Option<String>,
 }
+
+/// The values of `when.window`.
+pub const WINDOWS: &[&str] = &["always", "in-hours", "out-of-hours"];
 
 impl When {
     pub fn is_empty(&self) -> bool {
         *self == When::default()
+    }
+
+    /// THE TIME CONDITION: the calendar whose hours decide and whether the
+    /// moment must be inside them (`in-hours`) or outside (`out-of-hours`);
+    /// None = no time condition (`always`, or none given).
+    pub fn hours(&self) -> Option<(&str, bool)> {
+        match (self.window.as_deref(), self.calendar.as_deref()) {
+            (Some("in-hours"), Some(c)) => Some((c, true)),
+            (Some("out-of-hours"), Some(c)) => Some((c, false)),
+            _ => None,
+        }
     }
 }
 
@@ -211,6 +233,17 @@ impl Attachment {
         if !self.when.families.is_empty() && layer != GLOBAL {
             e.push(format!("attachment `{n}`: when.families is the global layer's"));
         }
+        match (self.when.window.as_deref(), self.when.calendar.as_deref().map(str::trim)) {
+            (Some(w), _) if !WINDOWS.contains(&w) => e.push(format!("attachment `{n}`: when.window `{w}` is always | in-hours | out-of-hours")),
+            (Some("in-hours" | "out-of-hours"), None | Some("")) => {
+                e.push(format!("attachment `{n}`: when.window {} needs when.calendar — the workflow engine's timeframe or calendar whose hours decide", self.when.window.as_deref().unwrap_or_default()))
+            }
+            (None | Some("always"), Some(c)) if !c.is_empty() => e.push(format!("attachment `{n}`: when.calendar `{c}` needs when.window in-hours | out-of-hours")),
+            (_, Some(c)) if !c.is_empty() && !c.chars().all(|x| x.is_ascii_alphanumeric() || matches!(x, '-' | '_' | '.' | ':')) => {
+                e.push(format!("attachment `{n}`: when.calendar `{c}` is a timeframe's or a calendar's name"))
+            }
+            _ => {}
+        }
         e
     }
 
@@ -249,6 +282,15 @@ impl Attachment {
                 Some(o) if w.outcome.contains(o) => {}
                 Some(o) => return Some(format!("outcome {o} not in when.outcome")),
                 None => return Some("no outcome yet (when.outcome is for after / failed)".into()),
+            }
+        }
+        if let Some((cal, inside)) = w.hours() {
+            match (c.hours.get(cal), c.hours_unknown.get(cal)) {
+                (Some(now_inside), _) if *now_inside == inside => {}
+                (Some(true), _) => return Some(format!("inside the hours of {cal} (when.window out-of-hours)")),
+                (Some(false), _) => return Some(format!("outside the hours of {cal} (when.window in-hours)")),
+                (None, Some(why)) => return Some(format!("the hours of {cal} are not known: {why} (when.window)")),
+                (None, None) => return Some(format!("the hours of {cal} were not asked (when.window)")),
             }
         }
         for (k, pat) in &w.fields {
@@ -366,6 +408,27 @@ pub struct Context {
     pub outcome: Option<String>,
     /// the context fields (the call's parameters, by name)
     pub fields: BTreeMap<String, String>,
+    /// per calendar a `when.window` names: is the moment inside its hours
+    /// (the workflow engine's answer; this library evaluates no calendar)
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub hours: BTreeMap<String, bool>,
+    /// per calendar whose hours could not be asked: why
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub hours_unknown: BTreeMap<String, String>,
+}
+
+/// THE CALENDARS whose hours the conditions of `placed` need for a point —
+/// what the caller asks the workflow engine before it judges them, each once.
+pub fn calendars_needed(placed: &[Placed], point: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for p in placed.iter().filter(|p| p.active() && p.attachment.takes(point)) {
+        if let Some((c, _)) = p.attachment.when.hours() {
+            if !out.iter().any(|x| x == c) {
+                out.push(c.to_string());
+            }
+        }
+    }
+    out
 }
 
 // ── the layers ──────────────────────────────────────────────────────
@@ -569,6 +632,77 @@ mod tests {
         let mut c = ctx("prot.backup.after");
         c.outcome = Some("failed".into());
         assert!(o.refuses(&c).unwrap().contains("outcome failed"));
+    }
+
+    // tests: exits attach, exits test
+    #[test]
+    fn a_time_window_fires_inside_or_outside_the_hours_of_its_calendar() {
+        let mut a = att("tape", "prot.backup.after", "aoex a b");
+        a.when.window = Some("out-of-hours".into());
+        a.when.calendar = Some("office".into());
+        assert!(a.validate("prot").is_empty(), "{:?}", a.validate("prot"));
+        assert_eq!(a.when.hours(), Some(("office", false)));
+        let mut c = ctx("prot.backup.after");
+        // nobody asked the engine: it does not fire, and says so
+        assert!(a.refuses(&c).unwrap().contains("were not asked"));
+        c.hours_unknown.insert("office".into(), "no timeframe office".into());
+        assert!(a.refuses(&c).unwrap().contains("not known: no timeframe office"));
+        c.hours.insert("office".into(), true);
+        assert!(a.refuses(&c).unwrap().contains("inside the hours of office"));
+        c.hours.insert("office".into(), false);
+        assert_eq!(a.refuses(&c), None);
+        a.when.window = Some("in-hours".into());
+        assert!(a.refuses(&c).unwrap().contains("outside the hours of office"));
+        c.hours.insert("office".into(), true);
+        assert_eq!(a.refuses(&c), None);
+        // always is no condition; the other conditions still count
+        a.when.window = Some("always".into());
+        a.when.calendar = None;
+        assert_eq!((a.when.hours(), a.refuses(&ctx("prot.backup.after"))), (None, None));
+        a.when.outcome = vec!["ok".into()];
+        assert!(a.refuses(&ctx("prot.backup.after")).unwrap().contains("no outcome yet"));
+    }
+
+    // tests: exits attach
+    #[test]
+    fn a_window_and_its_calendar_go_together() {
+        let with = |w: Option<&str>, c: Option<&str>| {
+            let mut a = att("t", "prot.backup.after", "aoex a b");
+            a.when.window = w.map(str::to_string);
+            a.when.calendar = c.map(str::to_string);
+            a.validate("prot").join("\n")
+        };
+        assert!(with(Some("nights"), Some("office")).contains("always | in-hours | out-of-hours"));
+        assert!(with(Some("in-hours"), None).contains("needs when.calendar"));
+        assert!(with(Some("out-of-hours"), Some(" ")).contains("needs when.calendar"));
+        assert!(with(None, Some("office")).contains("needs when.window"));
+        assert!(with(Some("always"), Some("office")).contains("needs when.window"));
+        assert!(with(Some("in-hours"), Some("office; rm")).contains("timeframe's or a calendar's name"));
+        for ok in [(Some("always"), None), (None, None), (Some("in-hours"), Some("office")), (Some("out-of-hours"), Some("de:business-days"))] {
+            assert_eq!(with(ok.0, ok.1), "", "{ok:?}");
+        }
+        // the file form reads and writes them
+        let f: ExitsFile = serde_yaml::from_str("attachments:\n- name: t\n  point: prot.backup.after\n  run: aoex a b\n  when: {outcome: [ok], window: out-of-hours, calendar: office}\n").unwrap();
+        assert_eq!(f.attachments[0].when.hours(), Some(("office", false)));
+        assert!(serde_yaml::to_string(&f).unwrap().contains("window: out-of-hours"));
+        assert!(!serde_yaml::to_string(&att("n", "p.a.after", "aoex a b")).unwrap().contains("window"), "none given, none written");
+    }
+
+    // tests: exits test
+    #[test]
+    fn the_calendars_to_ask_are_those_of_the_attachments_taking_the_point() {
+        let place = |name: &str, point: &str, cal: Option<&str>, off: bool| {
+            let mut a = att(name, point, "aoex a b");
+            if let Some(c) = cal {
+                a.when.window = Some("in-hours".into());
+                a.when.calendar = Some(c.into());
+            }
+            a.off = off;
+            Placed { attachment: a, layer: "own".into(), from: "prot".into(), status: "active".into() }
+        };
+        let placed = vec![place("a", "prot.backup.after", Some("office"), false), place("b", "prot.backup.after", Some("office"), false), place("c", "prot.backup.after", Some("night"), false), place("d", "prot.restore.before", Some("weekend"), false), place("e", "prot.backup.after", None, false), place("f", "prot.backup.after", Some("gone"), true)];
+        assert_eq!(calendars_needed(&placed, "prot.backup.after"), ["office", "night"]);
+        assert!(calendars_needed(&placed, "prot.verify.after").is_empty());
     }
 
     #[test]
