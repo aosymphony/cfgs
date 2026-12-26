@@ -13,7 +13,7 @@ translated_from: {source: md/configuration.md, sha256: 4677742019534e35f29520df9
 
 *Anleitung*
 
-*Begleitdokumente: [README](../../README.md) · Familie ao [configuration](../../../ao/docs/md/configuration.md) (die Rangfolge, für die Flotte) · fgui [configs](../../../fgui/docs/md/configs.md) §6 (das Fenster Configuration und `/api/v1/settings`) · wfen [configs](../../../wfen/docs/md/configs.md) · pkmg [configs](../../../pkmg/docs/md/configs.md)*
+*Begleitdokumente: [README](../../README.md) · Familie ao [configuration](../../../ao/docs/md/configuration.md) (die Rangfolge, für die Flotte) · guip [configs](../../../guip/docs/md/configs.md) §6 (das Fenster Configuration und `/api/v1/settings`) · wfen [configs](../../../wfen/docs/md/configs.md) · pkmg [configs](../../../pkmg/docs/md/configs.md)*
 
 ## 1. Was cfgs ist
 
@@ -31,7 +31,7 @@ Hilfe; Konfigurationen steuern nicht nur die GUI:
 - das Kommando **`aoex cfgs`** erklärt jeden Schlüsselwert, zeigt seinen Wert und
   ändert ihn dort, wo er liegt.
 
-Die Routen `/api/v1/settings` des fgui-Daemons führen denselben Code aus (das
+Die Routen `/api/v1/settings` des guip-Daemons führen denselben Code aus (das
 Modul `settings` des Daemons baut auf cfgs-lib auf), daher sind sich Browser und
 Kommandozeile nie über eine Regel uneinig.
 
@@ -119,10 +119,10 @@ Ein Katalog, der durchfällt, wird genannt und ausgelassen; die anderen bleiben 
 
 | Speicher | wo | wie cfgs ihn schreibt |
 |---|---|---|
-| `user-prefs` | `$AO_DATA/ao/fgui-prefs/<account>.json` (0600, Verzeichnis 0700), eine Datei je Konto, geteilt von der GUI jeder Familie | über jeden laufenden GUI-Daemon |
-| `fgui-config` | `$AO_DATA/<family>/fgui/config.json` | über den GUI-Daemon jeder Familie (`--family F`: nur den von F) |
-| `fgui-settings` | `$AO_DATA/<family>/fgui/settings.json` | ebenso; der Daemon wendet ihn sofort an |
-| `fgui-auth` | `$AO_DATA/ao/fgui-auth.toml`, die GUI-Autorisierungsrichtlinie des Bestands | über einen beliebigen GUI-Daemon |
+| `user-prefs` | `$AO_DATA/ao/guip-prefs/<account>.json` (0600, Verzeichnis 0700), eine Datei je Konto, geteilt von der GUI jeder Familie | über jeden laufenden GUI-Daemon |
+| `guip-config` | `$AO_DATA/<family>/guip/config.json` | über den GUI-Daemon jeder Familie (`--family F`: nur den von F) |
+| `guip-settings` | `$AO_DATA/<family>/guip/settings.json` | ebenso; der Daemon wendet ihn sofort an |
+| `guip-auth` | `$AO_DATA/ao/guip-auth.toml`, die GUI-Autorisierungsrichtlinie des Bestands | über einen beliebigen GUI-Daemon |
 | `ao-env` | eine Zeile `NAME=value` in `$AO_HOME/config/ao.env` | direkt |
 | `env-file` | eine Zeile `NAME=value` in `$AO_HOME/<file>` (`config/wfen.env`) | direkt |
 | — der Wert einer Familie für einen Umgebungs-Schlüsselwert | `$AO_DATA/<family>/cfgs/env.json` (§7.2.1) | direkt |
@@ -140,11 +140,11 @@ Eine Familie hält Datensätze, die jeder Knoten aus EINER Datei liest — die R
 - ein Zurücksetzen entfernt das Feld sowie den Datensatz und die Map, die es leer lässt — der eigene Wert der Familie gilt wieder;
 - die Datei wird ganz geschrieben (eine temporäre Datei, die über sie umbenannt wird, 0644), jeder andere Datensatz bleibt erhalten, unter einem Kopf, der sagt, dass cfgs sie schreibt;
 - ein Wert für den Bestand: keine Familienebene (`--family` wird abgelehnt), nie erzwungen;
-- die GUI schreibt dasselbe (PUT `/api/v1/settings?node=N`, fgui configs.md §6).
+- die GUI schreibt dasselbe (PUT `/api/v1/settings?node=N`, guip configs.md §6).
 
 **Die Ebenen eines geschichteten Schlüsselwerts** (§7):
 
-- `fgui-config` hält den eigenen Wert einer Familie in ihrer `config.json` (der der Familie ao ist der globale; ein fehlendes Feld wird geerbt).
+- `guip-config` hält den eigenen Wert einer Familie in ihrer `config.json` (der der Familie ao ist der globale; ein fehlendes Feld wird geerbt).
 - `user-prefs` und `cfgs` halten den Wert einer Familie (und den globalen) in `$AO_DATA/<family>/cfgs/layer.json` (`values`).
 - Die Datei der Familie ao hält auch, was erzwungen ist (`forced`, `forced_groups`).
 - Der eigene Wert eines Kontos bleibt in seiner Präferenzdatei.
@@ -249,13 +249,13 @@ Woher die Kataloge kommen:
 
 ```
 # user — your own GUI preference, every browser and every family's GUI
-aoex cfgs set key --key fgui.tables.max-length --value 30
-aoex cfgs reset key --key fgui.tables.max-length
+aoex cfgs set key --key guip.tables.max-length --value 30
+aoex cfgs reset key --key guip.tables.max-length
 
 # instance — one family's GUI for every user; without --family every family's
-aoex cfgs set key --key fgui.general.colour-mode --value slate
-aoex cfgs set key --key fgui.general.colour-mode --value forest --family pkmg
-aoex cfgs get key --key fgui.general.colour-mode
+aoex cfgs set key --key guip.general.colour-mode --value slate
+aoex cfgs set key --key guip.general.colour-mode --value forest --family pkmg
+aoex cfgs get key --key guip.general.colour-mode
 
 # estate — a line of an environment file; the service is named, not restarted
 aoex cfgs set key --key wfen.engine.service-account --value bs29
@@ -275,7 +275,7 @@ Auf einem Bestand mit Konten (zuerst `aoex usrm login`):
 | ein globaler Wert (Familie ao), ein Erzwingen | `configure` auf `ao` | `aoex cfgs`, dem GUI-Daemon — die Rechtetabelle, je Objekt |
 | der eigene Wert einer Familie | `configure` auf dieser Familie (`ao:<family>`) | ebenso |
 | ein Schalter eines GUI-Daemons | die Berechtigung `configure` | dem GUI-Daemon (dieselbe Prüfung wie die eigene Route des Schlüsselwerts) |
-| die GUI-Autorisierungsrichtlinie (`fgui.general.auth-errors`) | `admin-users` | dem GUI-Daemon |
+| die GUI-Autorisierungsrichtlinie (`guip.general.auth-errors`) | `admin-users` | dem GUI-Daemon |
 | ein Bestands-Schlüsselwert | die Berechtigung `configure` | `aoex cfgs`, gegen den Kontenspeicher und die Rollen des Bestands |
 | ein Wert der Datensätze des Bestands (bestandsweit oder die Überschreibung eines Knotens) | `configure` auf `ao` | `aoex cfgs`, dem GUI-Daemon |
 
@@ -306,7 +306,7 @@ Die ausgelieferten Kataloge: 56 Kataloge, 1079 Schlüsselwerte, 16 Gruppen.
 
 - ao (205: die Installations-Schlüsselwerte des Bestands, der Sollzustand des Ceph-Clusters (Gruppe ceph) und die `ao.gate.*` der Gates);
 - bnch (51: die Parameter der Benchmarks, der Bench-Speicher und die benannten Varianten, Gruppe bench — `bnch.bench.*` in `config/bnch/bench.env`);
-- fgui (41, die der GUI);
+- guip (41, die der GUI);
 - wfen (22);
 - moni (35: die Überwachung, das SLA, die Datensatz-Schlüssel des Regelsatzes `moni.rules.<rule>.<field>`, `moni.nodes.<node>.<field>`, `moni.ruleset.evaluator`);
 - wlen (14);
@@ -353,7 +353,7 @@ der Fenster des Fensters Configuration, von `list keys` und von `help`:
 
 ### 7.2 Die Ebenen
 
-Ein **geschichteter** Schlüsselwert — Speicher `user-prefs`, `fgui-config` oder `cfgs` — hat
+Ein **geschichteter** Schlüsselwert — Speicher `user-prefs`, `guip-config` oder `cfgs` — hat
 einen Wert je Ebene. Für eine Familie (das ZIEL: die Familie, deren GUI ihn zeigt oder
 deren Code ihn liest) ist der geltende Wert, vom schwächsten zum stärksten:
 
@@ -391,8 +391,8 @@ globalen, sonst dem Standard), den globalen (zurück zum Standard).
 **Nicht geschichtet** — ein Wert, nicht geerbt, nie erzwungen:
 
 - ein Umgebungs-Schlüsselwert mit einem Wert für den Host (§7.2.1);
-- die Autorisierungsrichtlinie des Bestands (`fgui-auth`);
-- die laufenden Schalter eines GUI-Daemons (`fgui-settings`: auto-spawn, die Dokument-Engine).
+- die Autorisierungsrichtlinie des Bestands (`guip-auth`);
+- die laufenden Schalter eines GUI-Daemons (`guip-settings`: auto-spawn, die Dokument-Engine).
 
 #### 7.2.1 Die Ebenen eines Umgebungs-Schlüsselwerts
 

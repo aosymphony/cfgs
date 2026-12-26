@@ -8,7 +8,7 @@ translated_from: {source: ../README.md, sha256: 11ab4fc4bc7957ce013053a5de1385a6
 
 - Jede Familie deklariert ihre Schlüssel-Werte in einem eigenen Katalog.
 - `cfgs` liest die Kataloge der installierten Familien, erklärt jeden Schlüssel-Wert, prüft einen neuen Wert, schreibt ihn dorthin, wo er liegt, und sagt, wann er wirksam wird.
-- Der fgui-Daemon nutzt dieselbe Bibliothek; Browser und Kommandozeile sind sich daher bei keiner Regel uneins.
+- Der guip-Daemon nutzt dieselbe Bibliothek; Browser und Kommandozeile sind sich daher bei keiner Regel uneins.
 - Konfigurationen steuern nicht nur die GUI, daher ist die Konfiguration eine eigene Familie, `aoex cfgs`.
 
 > **Substrat · gemeinsam** · Oberflächen: **CLI** (`aoex-cfgs`) + **Bibliothek** (`cfgs-lib`)
@@ -19,10 +19,10 @@ Jede Familie liefert `specs/configs/settings.yaml` aus; `install host` legt ihn 
 
 | Feld | |
 |---|---|
-| `key` | zuerst die Familie: `fgui.tables.max-length`, `wfen.engine.service-account` |
+| `key` | zuerst die Familie: `guip.tables.max-length`, `wfen.engine.service-account` |
 | `group` | eine der sechzehn Gruppen der Flotte (`specs/configs/groups.yaml`: engines · runs · resources · storage · ceph · connections · security · ai · documents · integration · appearance · tables · messages · gates · bench · sales) |
 | `scope` | `user` (jedes Konto sein eigener), `instance` (der Daemon einer Familie, jeder Benutzer), `estate` (der ganze Host) |
-| `store` | wo der Wert liegt: `user-prefs` (`$AO_DATA/ao/fgui-prefs/<user>.json`), die Datei eines Familien-Daemons, `ao-env` (`$AO_HOME/config/ao.env`), … |
+| `store` | wo der Wert liegt: `user-prefs` (`$AO_DATA/ao/guip-prefs/<user>.json`), die Datei eines Familien-Daemons, `ao-env` (`$AO_HOME/config/ao.env`), … |
 | `type`, `values`, `default` | was gesetzt werden darf, jeder Wert mit seiner Bedeutung |
 | `help` | was der Schlüssel-Wert tut, seine Wirkung, Beispiele |
 | `applies` | sofort oder nach einem Neustart eines benannten Dienstes |
@@ -59,7 +59,7 @@ Die Anleitung ist [docs/md/configuration.md](docs/md/configuration.md).
 - die Bibliothek `cfgs-lib`: das Katalogformat, seine Prüfung, die Wertvalidierung, die Speicher, der Scope `estate`, der Speicher `env-file`, der Typ `url` und `applies`;
 - das Kommando `aoex cfgs`: help · list · get · set · reset · force;
 - die Kataloge jeder Familie, die `specs/configs/settings.yaml` ausliefert (§6 der Anleitung);
-- das Modul `settings` des fgui-Daemons läuft auf `cfgs-lib` (eine Git-Abhängigkeit auf ihren Kohorten-Tag).
+- das Modul `settings` des guip-Daemons läuft auf `cfgs-lib` (eine Git-Abhängigkeit auf ihren Kohorten-Tag).
 
 ## Diagramme
 
