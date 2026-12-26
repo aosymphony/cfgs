@@ -36,6 +36,9 @@ pub const MAX_DEPTH: u32 = 3;
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ExitsFile {
+    /// the global layer's switch of the expert option: `off` — no script exit runs in the estate
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scripts: Option<String>,
     pub attachments: Vec<Attachment>,
 }
 
@@ -59,6 +62,12 @@ pub struct When {
     /// context fields (`target: "/srv/*"`), exact or glob
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub fields: BTreeMap<String, String>,
+    /// the account that made the call (globs)
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub accounts: Vec<String>,
+    /// a role the calling account holds (globs)
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<String>,
     /// WHEN in time: `always` · `in-hours` · `out-of-hours` — inside or
     /// outside the hours of `calendar`
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -132,6 +141,140 @@ pub struct Attachment {
     /// global only: no lower layer replaces it or switches it off
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub forced: bool,
+    /// THE EXPERT OPTION: a shell or Python program instead of an activity
+    /// (always four eyes; it runs only under the limits and in the sandbox)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub script: Option<Script>,
+    /// a script exit's resource caps
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limits: Option<Limits>,
+    /// a script exit's sandbox
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sandbox: Option<Sandbox>,
+    /// how long one attempt may take (`90s`, `15m` the default, `1h` at most)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timeout: Option<String>,
+    /// further attempts after one that failed or could not run (default 0, at most 5)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retries: Option<u32>,
+    /// FOUR EYES: a second account must approve it before it fires (set
+    /// when it is attached: a veto or destructive point, a forced one)
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub four_eyes: bool,
+    /// the account that attached it
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maker: Option<String>,
+    /// the account that approved it (never the maker), when, and the
+    /// fingerprint of what was approved: a record changed since is pending again
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approved_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approved_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approved_of: Option<String>,
+}
+
+/// A SCRIPT EXIT'S PROGRAM: `file` (a path; `$AO_HOME` resolved) or an
+/// inline `body`, and the SHA-256 of the content that was approved — a
+/// content that differs does not run.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Script {
+    /// sh | python
+    pub lang: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body: Option<String>,
+    /// 64 hex digits
+    pub sha256: String,
+}
+
+/// The languages of a script exit.
+pub const SCRIPT_LANGS: &[&str] = &["sh", "python"];
+
+/// A SCRIPT EXIT'S CAPS (the defaults: 1 CPU, 256MiB, 32 tasks, 1MiB of
+/// output); `timeout` here is the attachment's `timeout` under its design name.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Limits {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timeout: Option<String>,
+    /// CPUs (0.1 to 16)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cpu: Option<f64>,
+    /// `256MiB`, `1GiB` (16MiB to 16GiB)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub memory: Option<String>,
+    /// processes and threads (1 to 4096)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tasks: Option<u32>,
+    /// the most output read from it (`1MiB`; at most 64MiB)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output: Option<String>,
+}
+
+/// A SCRIPT EXIT'S SANDBOX: `network: none` is the only one built (the
+/// script sees a loopback of its own and nothing else).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Sandbox {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub network: Option<String>,
+    /// what it may write: `scratch` (its scratch directory) and nothing else
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub write: Vec<String>,
+    /// what it is handed to read: `context` (the context file)
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub read: Vec<String>,
+}
+
+/// `256MiB` · `1GiB` · `512KiB` · `4096` (bytes) → bytes.
+pub fn size_bytes(s: &str) -> Option<u64> {
+    let s = s.trim();
+    let (n, mul) = [("KiB", 1u64 << 10), ("MiB", 1 << 20), ("GiB", 1 << 30)].iter().find_map(|(u, m)| s.strip_suffix(u).map(|n| (n, *m))).unwrap_or((s, 1));
+    n.trim().parse::<u64>().ok().and_then(|n| n.checked_mul(mul))
+}
+
+/// The caps a script exit runs under, resolved.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Caps {
+    pub timeout_secs: u64,
+    /// percent of one CPU
+    pub cpu_percent: u32,
+    pub memory_bytes: u64,
+    pub tasks: u32,
+    pub output_bytes: u64,
+}
+
+/// The longest one attempt of an exit may take.
+pub const MAX_TIMEOUT_SECS: u64 = 3600;
+/// The default of `timeout`.
+pub const DEFAULT_TIMEOUT_SECS: u64 = 15 * 60;
+/// The most `retries` an attachment may ask for.
+pub const MAX_RETRIES: u32 = 5;
+
+/// `90s` · `15m` · `1h` · `600` (seconds) → seconds.
+pub fn duration_secs(s: &str) -> Option<u64> {
+    let s = s.trim();
+    let (n, mul) = match s.chars().last()? {
+        's' => (&s[..s.len() - 1], 1),
+        'm' => (&s[..s.len() - 1], 60),
+        'h' => (&s[..s.len() - 1], 3600),
+        _ => (s, 1),
+    };
+    n.trim().parse::<u64>().ok().and_then(|n| n.checked_mul(mul))
+}
+
+/// Where an attachment stands with its second pair of eyes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Approval {
+    /// it needs none
+    NotNeeded,
+    /// approved by this account, unchanged since
+    Approved(String),
+    /// waiting for a second account — why (never approved; changed since)
+    Pending(String),
 }
 
 /// A lowercase kebab name.
@@ -161,11 +304,62 @@ impl Attachment {
     /// What is attached, for a person: `run aoex …` · `policy F N` · `card F C`.
     pub fn what(&self) -> String {
         match (&self.run, &self.policy, &self.card) {
+            _ if self.script.is_some() => {
+                let s = self.script.as_ref().unwrap();
+                format!("script {} {}", s.lang, s.file.as_deref().unwrap_or("(inline)"))
+            }
             (Some(r), _, _) => format!("run {r}"),
             (_, Some(p), _) => format!("policy {p}"),
             (_, _, Some(c)) => format!("card {c}"),
             _ if self.off => "off".into(),
             _ => "nothing".into(),
+        }
+    }
+
+    /// The fingerprint of WHAT IT DOES (FNV-1a over the record without its
+    /// maker and approval): an approval holds for exactly this content. It
+    /// notices a change, it is no signature — whoever may write the file
+    /// may write an approval; the file's rights and the access check of
+    /// `exits attach | approve` are what guard it.
+    pub fn fingerprint(&self) -> String {
+        let mut bare = self.clone();
+        (bare.maker, bare.approved_by, bare.approved_at, bare.approved_of) = (None, None, None, None);
+        let text = serde_json::to_string(&bare).unwrap_or_default();
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in text.bytes() {
+            h = (h ^ b as u64).wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        format!("{h:016x}")
+    }
+
+    /// Its second pair of eyes.
+    pub fn approval(&self) -> Approval {
+        if self.off || (!self.four_eyes && self.script.is_none()) {
+            return Approval::NotNeeded;
+        }
+        match (&self.approved_by, &self.approved_of) {
+            (Some(by), _) if Some(by) == self.maker.as_ref() => Approval::Pending(format!("approved by its maker {by} — a second account approves")),
+            (Some(by), Some(of)) if *of == self.fingerprint() => Approval::Approved(by.clone()),
+            (Some(_), _) => Approval::Pending("changed since it was approved".into()),
+            _ => Approval::Pending(format!("attached by {} — a second account approves it (exits approve)", self.maker.as_deref().unwrap_or("?"))),
+        }
+    }
+
+    /// The timeout of one attempt (`timeout`, else a script's `limits.timeout`).
+    pub fn timeout_secs(&self) -> u64 {
+        let own = self.timeout.as_deref().or(self.limits.as_ref().and_then(|l| l.timeout.as_deref()));
+        own.and_then(duration_secs).unwrap_or(DEFAULT_TIMEOUT_SECS).min(MAX_TIMEOUT_SECS)
+    }
+
+    /// The caps of a script exit.
+    pub fn caps(&self) -> Caps {
+        let l = self.limits.clone().unwrap_or_default();
+        Caps {
+            timeout_secs: self.timeout_secs(),
+            cpu_percent: (l.cpu.unwrap_or(1.0) * 100.0).round() as u32,
+            memory_bytes: l.memory.as_deref().and_then(size_bytes).unwrap_or(256 << 20),
+            tasks: l.tasks.unwrap_or(32),
+            output_bytes: l.output.as_deref().and_then(size_bytes).unwrap_or(1 << 20),
         }
     }
 
@@ -195,9 +389,67 @@ impl Attachment {
                 e.push(format!("attachment `{n}`: point `{}` is not <family>.<activity>.<moment>", self.point));
             }
         }
-        let count = [self.run.is_some(), self.policy.is_some(), self.card.is_some()].iter().filter(|x| **x).count();
+        let count = [self.run.is_some(), self.policy.is_some(), self.card.is_some(), self.script.is_some()].iter().filter(|x| **x).count();
         if count != 1 {
-            e.push(format!("attachment `{n}`: exactly one of run, policy, card ({count} given)"));
+            e.push(format!("attachment `{n}`: exactly one of run, policy, card, script ({count} given)"));
+        }
+        if let Some(sc) = &self.script {
+            if !SCRIPT_LANGS.contains(&sc.lang.as_str()) {
+                e.push(format!("attachment `{n}`: script.lang `{}` is sh | python", sc.lang));
+            }
+            if sc.file.is_some() == sc.body.is_some() {
+                e.push(format!("attachment `{n}`: a script is `file` or an inline `body`, one of them"));
+            }
+            if sc.sha256.len() != 64 || !sc.sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+                e.push(format!("attachment `{n}`: script.sha256 is the SHA-256 of the approved content (64 lowercase hex digits)"));
+            }
+            if !self.four_eyes {
+                e.push(format!("attachment `{n}`: a script exit needs four eyes (four_eyes: true — attach it with `exits attach`)"));
+            }
+            if self.timeout.is_none() && self.limits.as_ref().and_then(|l| l.timeout.as_ref()).is_none() {
+                e.push(format!("attachment `{n}`: a script exit names its timeout (at most 1h)"));
+            }
+            if self.timeout.is_some() && self.limits.as_ref().is_some_and(|l| l.timeout.is_some()) {
+                e.push(format!("attachment `{n}`: timeout and limits.timeout are one thing — give one"));
+            }
+            if let Some(net) = self.sandbox.as_ref().and_then(|x| x.network.as_deref()) {
+                if net != "none" {
+                    e.push(format!("attachment `{n}`: sandbox.network `{net}` — only none is built"));
+                }
+            }
+            if let Some(sb) = &self.sandbox {
+                if sb.write.iter().any(|w| w != "scratch") {
+                    e.push(format!("attachment `{n}`: sandbox.write is [scratch] — a script writes nowhere else"));
+                }
+                if sb.read.iter().any(|w| w != "context") {
+                    e.push(format!("attachment `{n}`: sandbox.read is [context]"));
+                }
+            }
+        } else if self.limits.is_some() || self.sandbox.is_some() {
+            e.push(format!("attachment `{n}`: limits and sandbox are a script exit's"));
+        }
+        if let Some(l) = &self.limits {
+            if let Some(t) = &l.timeout {
+                if !duration_secs(t).is_some_and(|x| (1..=MAX_TIMEOUT_SECS).contains(&x)) {
+                    e.push(format!("attachment `{n}`: limits.timeout `{t}` is a duration of at most 1h (90s, 15m, 1h)"));
+                }
+            }
+            if l.cpu.is_some_and(|c| !(0.1..=16.0).contains(&c)) {
+                e.push(format!("attachment `{n}`: limits.cpu is 0.1 to 16"));
+            }
+            if let Some(m) = &l.memory {
+                if !size_bytes(m).is_some_and(|b| ((16 << 20)..=(16u64 << 30)).contains(&b)) {
+                    e.push(format!("attachment `{n}`: limits.memory `{m}` is 16MiB to 16GiB (256MiB)"));
+                }
+            }
+            if l.tasks.is_some_and(|t| !(1..=4096).contains(&t)) {
+                e.push(format!("attachment `{n}`: limits.tasks is 1 to 4096"));
+            }
+            if let Some(o) = &l.output {
+                if !size_bytes(o).is_some_and(|b| (1..=(64u64 << 20)).contains(&b)) {
+                    e.push(format!("attachment `{n}`: limits.output `{o}` is at most 64MiB (1MiB)"));
+                }
+            }
         }
         if let Some(r) = &self.run {
             if let Some(c) = SHELL.iter().find(|c| r.contains(**c)) {
@@ -229,6 +481,15 @@ impl Attachment {
             if !matches!(o.as_str(), "ok" | "failed" | "vetoed") {
                 e.push(format!("attachment `{n}`: when.outcome `{o}` is ok | failed | vetoed"));
             }
+        }
+        if let Some(t) = &self.timeout {
+            match duration_secs(t) {
+                Some(n) if (1..=MAX_TIMEOUT_SECS).contains(&n) => {}
+                _ => e.push(format!("attachment `{n}`: timeout `{t}` is a duration of at most 1h (90s, 15m, 1h)")),
+            }
+        }
+        if self.retries.is_some_and(|r| r > MAX_RETRIES) {
+            e.push(format!("attachment `{n}`: retries is at most {MAX_RETRIES}"));
         }
         if !self.when.families.is_empty() && layer != GLOBAL {
             e.push(format!("attachment `{n}`: when.families is the global layer's"));
@@ -284,6 +545,16 @@ impl Attachment {
                 None => return Some("no outcome yet (when.outcome is for after / failed)".into()),
             }
         }
+        if !w.accounts.is_empty() {
+            match &c.account {
+                Some(a) if any(&w.accounts, a) => {}
+                Some(a) => return Some(format!("account {a} not in when.accounts")),
+                None => return Some("the call's account is not known (when.accounts)".into()),
+            }
+        }
+        if !w.roles.is_empty() && !c.roles.iter().any(|r| any(&w.roles, r)) {
+            return Some(if c.roles.is_empty() { "the calling account holds no role that is known (when.roles)".to_string() } else { format!("no role of the account ({}) in when.roles", c.roles.join(", ")) });
+        }
         if let Some((cal, inside)) = w.hours() {
             match (c.hours.get(cal), c.hours_unknown.get(cal)) {
                 (Some(now_inside), _) if *now_inside == inside => {}
@@ -317,6 +588,7 @@ impl Attachment {
                 }
                 w
             }
+            _ if self.script.is_some() => return Err(format!("attachment `{}` is a script exit — it is no aoex call", self.name)),
             _ => return Err(format!("attachment `{}` attaches nothing", self.name)),
         };
         words.iter().map(|w| substitute(w, env)).collect()
@@ -415,6 +687,12 @@ pub struct Context {
     /// per calendar whose hours could not be asked: why
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub hours_unknown: BTreeMap<String, String>,
+    /// the account that made the call
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
+    /// the roles that account holds (asked only when an attachment names one)
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<String>,
 }
 
 /// THE CALENDARS whose hours the conditions of `placed` need for a point —
@@ -471,6 +749,29 @@ pub fn attach(ao_home: &Path, layer: &str, a: Attachment) -> Result<PathBuf, Str
     f.attachments.retain(|x| x.name != a.name);
     f.attachments.push(a);
     f.attachments.sort_by(|x, y| x.name.cmp(&y.name));
+    save(ao_home, layer, &f)
+}
+
+/// APPROVE: the account `by` approves the attachment `name` of a layer as
+/// it stands (`at`: RFC 3339). Refused for its maker, for one that needs
+/// no approval and for one that is approved and unchanged.
+pub fn approve(ao_home: &Path, layer: &str, name: &str, by: &str, at: &str) -> Result<PathBuf, String> {
+    let mut f = load(ao_home, layer)?;
+    let a = f.attachments.iter_mut().find(|x| x.name == name).ok_or_else(|| format!("no attachment {name} in {}", exits_path(ao_home, layer).display()))?;
+    match a.approval() {
+        Approval::NotNeeded => return Err(format!("attachment {name} needs no approval")),
+        Approval::Approved(who) => return Err(format!("attachment {name} is approved by {who} and unchanged")),
+        Approval::Pending(_) => {}
+    }
+    if by.trim().is_empty() {
+        return Err("the approving account is not known".into());
+    }
+    if a.maker.as_deref() == Some(by) {
+        return Err(format!("attachment {name} was attached by {by} — four eyes: another account approves it"));
+    }
+    a.approved_by = Some(by.to_string());
+    a.approved_at = Some(at.to_string());
+    a.approved_of = Some(a.fingerprint());
     save(ao_home, layer, &f)
 }
 
@@ -537,6 +838,8 @@ pub fn effective(ao_home: &Path, deps: &Deps, family: &str, caller: Option<&str>
                 format!("invalid: {}", errs.join("; "))
             } else if a.off {
                 "off".into()
+            } else if let Approval::Pending(why) = a.approval() {
+                format!("pending: {why}")
             } else {
                 "active".into()
             };
@@ -661,6 +964,123 @@ mod tests {
         assert_eq!((a.when.hours(), a.refuses(&ctx("prot.backup.after"))), (None, None));
         a.when.outcome = vec!["ok".into()];
         assert!(a.refuses(&ctx("prot.backup.after")).unwrap().contains("no outcome yet"));
+    }
+
+    // tests: exits approve
+    #[test]
+    fn four_eyes_a_second_account_approves_what_stands() {
+        let d = tempfile::tempdir().unwrap();
+        let h = d.path();
+        let mut a = att("scan", "prot.restore.before", "aoex sens scan");
+        a.four_eyes = true;
+        a.maker = Some("ann".into());
+        assert_eq!(a.approval(), Approval::Pending("attached by ann — a second account approves it (exits approve)".into()));
+        attach(h, "prot", a.clone()).unwrap();
+        attach(h, "prot", att("plain", "prot.backup.after", "aoex a b")).unwrap();
+        let deps = Deps::default();
+        let status = |n: &str| effective(h, &deps, "prot", None).unwrap().into_iter().find(|p| p.attachment.name == n).unwrap().status;
+        assert!(status("scan").starts_with("pending: attached by ann"), "{}", status("scan"));
+        assert_eq!(status("plain"), "active");
+        // pending never fires
+        let c = ctx("prot.restore.before");
+        assert!(firing(&effective(h, &deps, "prot", None).unwrap(), &c).0.is_empty());
+        // the maker cannot approve; nobody approves what needs none
+        assert!(approve(h, "prot", "scan", "ann", "t").unwrap_err().contains("another account approves"));
+        assert!(approve(h, "prot", "plain", "bob", "t").unwrap_err().contains("needs no approval"));
+        assert!(approve(h, "prot", "nope", "bob", "t").unwrap_err().contains("no attachment nope"));
+        approve(h, "prot", "scan", "bob", "2026-12-25T10:00:00Z").unwrap();
+        assert_eq!(status("scan"), "active");
+        assert_eq!(firing(&effective(h, &deps, "prot", None).unwrap(), &c).0.len(), 1);
+        assert!(approve(h, "prot", "scan", "cid", "t").unwrap_err().contains("approved by bob and unchanged"));
+        // a changed record is pending again
+        let mut f = load(h, "prot").unwrap();
+        f.attachments.iter_mut().find(|x| x.name == "scan").unwrap().run = Some("aoex sens scan --deep true".into());
+        save(h, "prot", &f).unwrap();
+        assert_eq!(status("scan"), "pending: changed since it was approved");
+        // an approval by the maker's own name written into the file does not count
+        let mut f = load(h, "prot").unwrap();
+        let x = f.attachments.iter_mut().find(|x| x.name == "scan").unwrap();
+        x.approved_by = Some("ann".into());
+        x.approved_of = Some(x.fingerprint());
+        save(h, "prot", &f).unwrap();
+        assert!(status("scan").contains("approved by its maker ann"));
+        // a record written before four eyes (no maker, no four_eyes) stays in force
+        assert_eq!(att("old", "prot.restore.before", "aoex a b").approval(), Approval::NotNeeded);
+        // timeout and retries
+        let mut t = att("t", "prot.backup.after", "aoex a b");
+        assert_eq!(t.timeout_secs(), 900);
+        t.timeout = Some("90s".into());
+        t.retries = Some(2);
+        assert!(t.validate("prot").is_empty());
+        assert_eq!(t.timeout_secs(), 90);
+        t.timeout = Some("2h".into());
+        t.retries = Some(9);
+        let e = t.validate("prot").join(" | ");
+        assert!(e.contains("at most 1h") && e.contains("retries is at most 5"), "{e}");
+        assert_eq!((duration_secs("15m"), duration_secs("1h"), duration_secs("600"), duration_secs("x")), (Some(900), Some(3600), Some(600), None));
+    }
+
+    // tests: exits attach, exits test
+    #[test]
+    fn a_script_exit_is_checked_and_always_needs_a_second_account() {
+        let mut a = att("cmdb", "prot.backup.after", "aoex a b");
+        a.run = None;
+        a.script = Some(Script { lang: "sh".into(), file: Some("$AO_HOME/config/prot/exits/cmdb.sh".into()), body: None, sha256: "ab".repeat(32) });
+        let e = a.validate("prot").join(" | ");
+        assert!(e.contains("needs four eyes") && e.contains("names its timeout"), "{e}");
+        a.four_eyes = true;
+        a.maker = Some("ann".into());
+        a.timeout = Some("2m".into());
+        assert!(a.validate("prot").is_empty(), "{:?}", a.validate("prot"));
+        assert_eq!(a.what(), "script sh $AO_HOME/config/prot/exits/cmdb.sh");
+        assert!(matches!(a.approval(), Approval::Pending(_)));
+        assert!(a.argv(&BTreeMap::new()).unwrap_err().contains("script exit"));
+        assert_eq!(a.caps(), Caps { timeout_secs: 120, cpu_percent: 100, memory_bytes: 256 << 20, tasks: 32, output_bytes: 1 << 20 });
+        // a record that drops four_eyes by hand is still pending, never in force
+        let mut bare = a.clone();
+        bare.four_eyes = false;
+        assert!(matches!(bare.approval(), Approval::Pending(_)));
+        // the approval holds for exactly this content: another hash is pending again
+        a.approved_by = Some("bob".into());
+        a.approved_of = Some(a.fingerprint());
+        assert_eq!(a.approval(), Approval::Approved("bob".into()));
+        a.script.as_mut().unwrap().sha256 = "cd".repeat(32);
+        assert_eq!(a.approval(), Approval::Pending("changed since it was approved".into()));
+        // what a script record may not say
+        a.script = Some(Script { lang: "perl".into(), file: Some("x".into()), body: Some("y".into()), sha256: "XYZ".into() });
+        a.timeout = None;
+        a.limits = Some(Limits { timeout: Some("2h".into()), cpu: Some(64.0), memory: Some("1MiB".into()), tasks: Some(0), output: Some("1GiB".into()) });
+        a.sandbox = Some(Sandbox { network: Some("any".into()), write: vec!["/etc".into()], read: vec![] });
+        let e = a.validate("prot").join(" | ");
+        for part in ["sh | python", "one of them", "64 lowercase hex", "only none is built", "sandbox.write is [scratch]", "limits.timeout `2h`", "limits.cpu", "limits.memory", "limits.tasks", "limits.output"] {
+            assert!(e.contains(part), "{part}: {e}");
+        }
+        // limits without a script
+        let mut plain = att("p", "prot.backup.after", "aoex a b");
+        plain.limits = Some(Limits::default());
+        assert!(plain.validate("prot").join(" ").contains("a script exit's"));
+        assert_eq!((size_bytes("256MiB"), size_bytes("1GiB"), size_bytes("4096"), size_bytes("x")), (Some(256 << 20), Some(1 << 30), Some(4096), None));
+    }
+
+    // tests: exits attach, exits test
+    #[test]
+    fn the_calling_account_and_its_roles_are_conditions() {
+        let mut b = att("r", "prot.restore.before", "aoex a b");
+        b.when.accounts = vec!["svc-*".into(), "ann".into()];
+        b.when.roles = vec!["operator".into()];
+        assert!(b.validate("prot").is_empty());
+        let mut c = ctx("prot.restore.before");
+        assert!(b.refuses(&c).unwrap().contains("account is not known"));
+        c.account = Some("bob".into());
+        assert!(b.refuses(&c).unwrap().contains("account bob not in when.accounts"));
+        c.account = Some("svc-backup".into());
+        assert!(b.refuses(&c).unwrap().contains("holds no role"));
+        c.roles = vec!["viewer".into()];
+        assert!(b.refuses(&c).unwrap().contains("no role of the account (viewer)"));
+        c.roles.push("operator".into());
+        assert_eq!(b.refuses(&c), None);
+        let y = serde_yaml::to_string(&b).unwrap();
+        assert_eq!(serde_yaml::from_str::<Attachment>(&y).unwrap(), b);
     }
 
     // tests: exits attach
