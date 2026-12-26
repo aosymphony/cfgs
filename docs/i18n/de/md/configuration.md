@@ -1,6 +1,6 @@
 ---
 kind: operations
-translated_from: {source: md/configuration.md, sha256: 4677742019534e35f29520df98215758ff4af4c91b1909f04f90657a5133173b, lang: de}
+translated_from: {source: md/configuration.md, sha256: d79f44310ac3d2aa68f4b5fcc781044454f20f186e23b7a53343d524688c9d7a, lang: de}
 ---
 
 # Konfiguration
@@ -9,7 +9,7 @@ translated_from: {source: md/configuration.md, sha256: 4677742019534e35f29520df9
 
 *Leser: Betreiber, die einen Schlüsselwert ändern; Verantwortliche einer Familie, die ihre Schlüsselwerte hinzufügen*
 
-**aomation GmbH — Oktober 2026**
+**aomation GmbH**
 
 *Anleitung*
 
@@ -50,7 +50,7 @@ settings:
     store: ao-env                         # where the value lives (§3)
     env: AO_WFEN_ENGINE_SERVICE_ACCOUNT          # the variable, for ao-env / env-file
     label: service account                # as a window shows it
-    type: string                          # enum | int | bool | string | text | colour | path | count | map | url
+    type: string                          # enum | int | bool | string | text | colour | path | count | map | url | secret-ref
     default: wfen
     help: >-
       The account a run no person started acts as — …
@@ -84,7 +84,7 @@ settings:
 | `env_legacy` | der frühere Name einer umbenannten Variable und das Release, ab dem er abgelehnt wird (`{name: REN_LISTEN, until: v1.2.0}`): bis dahin nimmt jeder Leser zuerst die Variable, danach den früheren Namen; `set key` und `reset key` schreiben die Variable und nehmen eine frühere Zeile heraus; `aoex cfgs migrate envs` benennt um, was ein Knoten noch hält |
 | `env_retired` | der frühere Name, sobald sein Release gekommen ist (`{name: CTPL_LISTEN, until: v1.1.37}`, das hierher verschobene `env_legacy`): kein Leser nimmt ihn; `get key` lehnt einen Schlüsselwert ab, dessen Datei ihn noch enthält, und nennt die Variable; `set key` und `reset key` nehmen seine Zeile heraus; `aoex cfgs migrate envs` benennt ihn um, und die Installation führt das aus und stoppt eine Aktivierung, solange einer übrig ist |
 | `parameter` | die Register-Id des Parameters, dessen Standard dieser Schlüsselwert ist (`workload`, `bench-cephfs-size`): ein Kommando ohne `--<id>` (oder die Kartenvariable `<ID>`) nimmt den Schlüsselwert; `help` nennt den Parameter (check-params E15: der Parameter existiert und liest diese Variable) |
-| `type` | `enum` (mit `values`), `int` (mit `min`, `max`), `number` (jede endliche Zahl, mit `min`, `max`), `bool`, `string` (nicht leer), `text` (ein Text oder leer), `colour` (`#rrggbb`), `path`, `count` (eine Zahl oder `all`), `map` (Name → true/false), `url` (http(s) oder leer = aus) |
+| `type` | `enum` (mit `values`), `int` (mit `min`, `max`), `number` (jede endliche Zahl, mit `min`, `max`), `bool`, `string` (nicht leer), `text` (ein Text oder leer), `colour` (`#rrggbb`), `path`, `count` (eine Zahl oder `all`), `map` (Name → true/false), `url` (http(s) oder leer = aus), `secret-ref` (ein Secret per Verweis, nie das Secret: `env:NAME`, `file:/abs/path`, `vault:<connection>/<path>#<field>`, `credential:<name>`, `safe://<backend>/<path>#<field>` oder leer = keines; ein Klartextwert wird abgelehnt, ohne ihn zu wiederholen, und cfgs löst einen Verweis nie auf) |
 | `default` | der Wert, wenn nichts gespeichert ist — selbst gegen den Typ geprüft |
 | `help`, `examples` | der Hilfetext und Beispielwerte mit dem, was sie bewirken |
 | `gui` | für einen Benutzer-Schlüsselwert: wo die GUI ihre Browser-Kopie hält |
@@ -94,12 +94,21 @@ settings:
 | `accounts` | ein Umgebungs-Schlüsselwert, von dem ein Konto einen eigenen Wert über dem der Familie haben darf (§7.2.1) |
 | `aliases` | die früheren Schlüssel eines umbenannten Schlüsselwerts, ein Release lang von `get key`, `set key`, `reset key`, `force key` und `help` angenommen (ein Hinweis nennt den neuen Schlüssel); der gespeicherte Wert zieht nicht um |
 
+Der Katalog einer umbenannten Familie nennt ein Release lang nach der Umbenennung ihre früheren Namen neben `family:` (`formerly: [<old name>]`):
+
+- ein Schlüssel unter einem früheren Namen (`<old name>.<part>.<name>`) antwortet als der heutige Schlüssel (`<family>.<part>.<name>`) in `get key`, `set key`, `reset key`, `force key` und `help`;
+- der Katalog wird unter einem früheren Namen gefunden wie unter dem heutigen;
+- ein früherer Schlüssel (`aliases`) darf mit einem früheren Namen beginnen.
+
+Ist dieses Release vorbei, wandert der Name von `formerly` nach `retired` (`retired: [<old name>]`): Ein Schlüssel, ein Katalog oder ein `--family` mit diesem Namen wird abgelehnt, und die Ablehnung nennt den heutigen Namen.
+
 Die Prüfung (cfgs-lib `check`, ausgeführt für jeden Katalog, den `aoex cfgs` liest) lehnt ab:
 
 - einen Schlüssel außerhalb seiner Familie oder einen Schlüssel aus weniger als drei Teilen;
 - einen Schlüsselwert ohne Gruppe oder mit einer, die nicht im Vokabular steht;
 - einen Schlüssel doppelt;
-- einen früheren Schlüssel (`aliases`) außerhalb seiner Familie oder einen, der auch einen anderen Schlüsselwert benennt;
+- einen früheren Schlüssel (`aliases`) außerhalb seiner Familie und ihrer früheren Namen oder einen, der auch einen anderen Schlüsselwert benennt;
+- einen früheren Namen (`formerly`, `retired`), der kein Familienname ist (Kleinbuchstaben und Ziffern), oder einen ausgemusterten, der noch gelesen wird;
 - einen unbekannten Typ oder Geltungsbereich;
 - einen Benutzer-Schlüsselwert außerhalb von `user-prefs` oder ohne seine Browser-Kopie;
 - einen Bestands-Schlüsselwert außerhalb einer Umgebungsdatei oder der Datensätze des Bestands (und einen dort, der kein Bestands-Schlüsselwert ist);
@@ -177,6 +186,12 @@ aoex cfgs set key --key <key> --value <value> [--family F | --account A | --node
 aoex cfgs reset key --key <key> [--family F | --account A | --node N]
 aoex cfgs reset key --group G [--family F]
 aoex cfgs force key --key <key> | --group <group> [--clear true]
+aoex cfgs export keys --file F [--catalogue-family F] [--group G]
+aoex cfgs import keys --file F [--dry-run true]
+aoex cfgs list versions [--key K] [--output json]
+aoex cfgs rollback change --to N [--key K] [--dry-run true]
+aoex cfgs watch changes [--after G] [--timeout-secs S] [--output json]
+aoex cfgs rollout key --key K --value V --nodes A,B,… [--bake-secs S] [--health-command C] [--allow-warn true] [--dry-run true]
 ```
 
 - **`help`** — ohne Thema: das Kommando, die Ebenen, die Geltungsbereiche, wer was
@@ -231,6 +246,13 @@ aoex cfgs force key --key <key> | --group <group> [--clear true]
   jedes geschichteten Schlüsselwerts einer Gruppe über jeder Familie und jedem Konto;
   `--clear true` hebt das auf.
 
+- **`export keys`** — die Konfiguration als Datei, die man in einen anderen Bestand mitnimmt (`kind: cfgs-keys`, `version: 1`, geschrieben mit 0600): jeder Wert, der auf der globalen, der Familien-, der Host-, der Datensatz- und der Knotenebene gespeichert ist, und jedes Erzwingen, für eine Katalogfamilie (`--catalogue-family`), eine Gruppe oder alle. Werte von Konten und die Schalter eines GUI-Daemons werden nicht mitgenommen; ein Secret steht nie darin (ein Secret wird als Verweis gespeichert, `secret-ref`).
+- **`import keys`** — die Datei von `export keys`, in diesen Bestand übernommen. Jeder Eintrag wird zuerst gegen den Katalog dieses Bestands geprüft; einer, der nicht gültig ist, lässt die ganze Datei abweisen, mit Nennung jedes einzelnen (`entry N: …`), und nichts wird geschrieben. Ein bereits gleicher Wert wird übersprungen; der Rest wird Ebene für Ebene geschrieben, das Erzwingen zuletzt, jede Änderung im Audit mit `via import <file>`. `--dry-run true` listet, was sich ändern würde.
+- **`list versions`** — die Versionen der Konfiguration: die Änderungen des Audits, ab 1 nummeriert. Versionen werden nur aus einer ungebrochenen Kette gelesen: Eine gebrochene Kette führt zur Ablehnung.
+- **`rollback change --to N`** — die Werte so zurückgesetzt, wie sie bei Version N waren: für jeden nach N geänderten Schlüssel (mit `--key` nur einen) der Wert vor seiner ersten späteren Änderung, auf seiner Ebene. Das Erzwingen wird zuerst aufgehoben und zuletzt wieder gesetzt. Eine Änderung, die sich nicht zurücknehmen lässt — `migrate units`, `migrate envs`, der eigene Wert eines GUI-Daemons —, lässt den ganzen Rollback abweisen, nichts wird geschrieben. Jede Änderung steht im Audit mit `via rollback to N`; `--dry-run true` listet sie.
+- **`watch changes`** — wartet auf die nächste Änderung eines Schlüsselwerts und nennt sie: die Generation, den Schlüssel, die Ebene, die Familie, die Aktion — nie den Wert. Jede Änderung über cfgs erhöht die Generation in `$AO_DATA/state/cfgs/changed.json` (inotify, kein Polling); ein Leser übergibt mit `--after` die letzte Generation, die er gesehen hat, daher geht zwischen zwei Aufrufen keine Änderung verloren. Steht `cfgs.changes.ntfr-event` auf true, wird eine Änderung, die sofort gilt, auch als ntfr-Ereignis `cfgs.key.changed` gesendet (Felder key, action, layer, family, account).
+- **`rollout key`** — ein Schlüsselwert der Datensätze des Bestands, der je Knoten abweichen darf (`nodes: true`), Knoten für Knoten ausgerollt: Auf jedem Knoten von `--nodes` wird der Reihe nach seine Überschreibung gesetzt, die Wartezeit vergeht (`--bake-secs`, Standard 30), dann läuft die Gesundheitsprüfung — standardmäßig `aoex hlth status --scope ao --node true --url http://{node}:7899`, sonst `--health-command` oder `cfgs.rollout.health-command` (`{node}` wird ersetzt); Exit 0 besteht, Exit 1 (Warnung) besteht mit `--allow-warn true`. Eine nicht bestandene Prüfung setzt die erledigten Knoten in umgekehrter Reihenfolge zurück und hält an, mit Nennung des Knotens und der Ausgabe der Prüfung. Haben alle Knoten bestanden, wird der Wert des Bestands gesetzt, und die Überschreibungen werden entfernt. `--dry-run true` zeigt den Plan.
+
 **cfgs startet nie etwas neu.** Für einen laufenden Dienst nennt das Kommando die
 Unit (`restart ao-wfen.service`); der Betreiber startet sie neu.
 
@@ -284,8 +306,9 @@ Benutzer-Schlüsselwert gehört dem OS-Benutzer.
 
 ## 5.1 Das Audit jeder Änderung
 
-- Jede Änderung über cfgs — `set key`, `reset key`, `reset key --group`, `force key`, `force key --clear true` — ist eine Zeile in `$AO_DATA/state/cfgs/audit.jsonl` (0600).
+- Jede Änderung über cfgs — `set key`, `reset key`, `reset key --group`, `force key`, `force key --clear true` und die von `import keys`, `rollback change` und `rollout key` — ist eine Zeile in `$AO_DATA/state/cfgs/audit.jsonl` (0600).
 - Eine Zeile enthält die Zeit, das Konto (das der Sitzung, sonst den OS-Benutzer), die Aktion, den Schlüssel (oder die Gruppe), die Ebene (`global`, `family`, `account`, `host` für eine Umgebungsdatei, `daemon` für den Speicher eines GUI-Daemons, `estate` oder `node` für die Datensätze des Bestands — der Knoten im Feld der Familie), die Familie und die Werte vorher und nachher.
+- Eine Änderung durch `import keys` oder `rollback change` nennt dies in `via` (`import <file>`, `rollback to N`); `list changes` zeigt es.
 - Jede Zeile trägt den SHA-256 der Zeile davor: Eine entfernte oder bearbeitete Zeile bricht die Kette.
 - `aoex cfgs list changes [--key K | --group G] [--since DATE] [--output json]` zeigt die Änderungen und prüft die Kette; eine gebrochene Kette wird mit Exit 1 gemeldet.
 
@@ -302,20 +325,16 @@ Benutzer-Schlüsselwert gehört dem OS-Benutzer.
    `store` genannt werden; cfgs zeigt einen solchen Schlüsselwert und lehnt es ab, ihn zu
    ändern — der Speicher kommt in die Liste von cfgs-lib, wenn cfgs ihn schreiben kann.
 
-Die ausgelieferten Kataloge: 56 Kataloge, 1079 Schlüsselwerte, 16 Gruppen.
+Die ausgelieferten Kataloge: mehr als 60, mit mehr als 1600 Schlüsselwerten, in 16 Gruppen.
 
-- ao (205: die Installations-Schlüsselwerte des Bestands, der Sollzustand des Ceph-Clusters (Gruppe ceph) und die `ao.gate.*` der Gates);
-- bnch (51: die Parameter der Benchmarks, der Bench-Speicher und die benannten Varianten, Gruppe bench — `bnch.bench.*` in `config/bnch/bench.env`);
-- guip (41, die der GUI);
-- wfen (22);
-- moni (35: die Überwachung, das SLA, die Datensatz-Schlüssel des Regelsatzes `moni.rules.<rule>.<field>`, `moni.nodes.<node>.<field>`, `moni.ruleset.evaluator`);
-- wlen (14);
-- pkgm (6);
-- user (5);
-- prot (14: die Korrelation, der Speicher, der Scan und die Hinweise, die Schwellwerte und Varianten des Benchmarks prot);
-- migr, obsv (ein Korrelations-Schlüsselwert neben den beiden unten);
-- prvd (1);
-- acse (78: der Preiskatalog der Vertriebsunterstützung, Gruppe sales — `acse.*` in `config/acse/acse.env`; intern);
+- ao (die meisten: die Installations-Schlüsselwerte des Bestands, der Sollzustand des Ceph-Clusters (Gruppe ceph) und die `ao.gate.*` der Gates);
+- bnch (die Parameter der Benchmarks, der Bench-Speicher und die benannten Varianten, Gruppe bench — `bnch.bench.*` in `config/bnch/bench.env`);
+- guip (die der GUI), wfen und wlen (die der Engines);
+- moni (die Überwachung, das SLA, die Datensatz-Schlüssel des Regelsatzes `moni.rules.<rule>.<field>`, `moni.nodes.<node>.<field>`, `moni.ruleset.evaluator`);
+- pkgm, usrm (die Konten; ihre Schlüssel beginnen mit `user.`);
+- prot (die Korrelation, der Speicher, der Scan und die Hinweise, die Schwellwerte und Varianten des Benchmarks prot);
+- migr, obsv, prvd;
+- acse (der Preiskatalog der Vertriebsunterstützung, Gruppe sales — `acse.*` in `config/acse/acse.env`; intern);
 - jede andere Familie ihre `<family>.runs.wl-launch` und `wl-fast`;
 - jeder Schlüsselwert nennt seine Gruppe; das Gate der Familie ao `gate/check-config-groups.py` prüft die der Flotte.
 
@@ -447,4 +466,4 @@ hier entschieden, durch `view_item` (cfgs-lib `layers`):
 
 - Eine Änderung unter *common* in Familie F ist der eigene Wert von F, wie `aoex cfgs set key --key <key> --value <value> --family F`; ihr Zurücksetzen ist `aoex cfgs reset key --key <key> --family F`.
 - `keep_own` nennt für einen globalen Wert die Familien mit eigenem Wert: Eine Änderung des globalen Werts erreicht sie nicht; keine wird genannt, solange der Wert erzwungen ist.
-- Ein Umgebungs-Schlüsselwert (Speicher `ao-env`, `env-file`) hat einen Wert für den Host: Er steht unter *family*.
+- Ein Umgebungs-Schlüsselwert (Speicher `ao-env`, `env-file`) steht unter *family*; seine Ebenen sind die aus §7.2.1.

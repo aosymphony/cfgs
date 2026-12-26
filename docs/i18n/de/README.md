@@ -1,5 +1,5 @@
 ---
-translated_from: {source: ../README.md, sha256: 11ab4fc4bc7957ce013053a5de1385a62241b2fa49a72bb75c54d178301ee8ed, lang: de}
+translated_from: {source: ../README.md, sha256: 28ee0998502cb940cba68a16c792655c249ca2fbd8e8dd3c642b4e2a3daec1b0, lang: de}
 ---
 
 # cfgs — Konfiguration
@@ -56,8 +56,8 @@ Die Anleitung ist [docs/md/configuration.md](docs/md/configuration.md).
 
 **Gebaut:**
 
-- die Bibliothek `cfgs-lib`: das Katalogformat, seine Prüfung, die Wertvalidierung, die Speicher, der Scope `estate`, der Speicher `env-file`, der Typ `url` und `applies`;
-- das Kommando `aoex cfgs`: help · list · get · set · reset · force;
+- die Bibliothek `cfgs-lib`: das Katalogformat, seine Prüfung, die Wertvalidierung, die Speicher, der Scope `estate`, der Speicher `env-file` und die Datensätze des Bestands, die Typen und `applies`;
+- das Kommando `aoex cfgs`: help, list, get, set, reset und force; Export und Import, die Versionen und ihr Rollback, die Beobachtung und der Rollout Knoten für Knoten;
 - die Kataloge jeder Familie, die `specs/configs/settings.yaml` ausliefert (§6 der Anleitung);
 - das Modul `settings` des guip-Daemons läuft auf `cfgs-lib` (eine Git-Abhängigkeit auf ihren Kohorten-Tag).
 

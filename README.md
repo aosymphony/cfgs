@@ -54,8 +54,8 @@ The guide is [docs/md/configuration.md](docs/md/configuration.md).
 
 **Built:**
 
-- the library `cfgs-lib`: the catalogue format, its check, value validation, the stores, the `estate` scope, the `env-file` store, the `url` type and `applies`;
-- the command `aoex cfgs`: help · list · get · set · reset · force;
+- the library `cfgs-lib`: the catalogue format, its check, value validation, the stores, the `estate` scope, the `env-file` store and the estate's records, the types and `applies`;
+- the command `aoex cfgs`: help, list, get, set, reset and force; export and import, the versions and their rollback, the watch, and the rollout node by node;
 - the catalogues of every family that ships `specs/configs/settings.yaml` (the guide's §6);
 - the guip daemon's `settings` module runs on `cfgs-lib` (a git dependency on its cohort tag).
 

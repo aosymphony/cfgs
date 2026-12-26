@@ -2,7 +2,7 @@
 kind: analysis
 topic: promises
 area: common
-translated_from: {source: md/promises.md, sha256: 4a8c5d16001ee7fca8c2d1f675e3f281129b2c17af70ac85c9f506a499319483, lang: de}
+translated_from: {source: md/promises.md, sha256: 738a50444d5145b9952d07c37afd5eaf9f1b97548f8afae5a66855629b2bbb64, lang: de}
 ---
 
 # Configuration — das Register der Versprechen
@@ -11,7 +11,7 @@ Jedes Wertepaar, jede These und jede Maxime [des cfgs-Manifests](manifesto.md) i
 
 | Nr. | Versprechen | Stand | Nachweis | die Arbeit, die es hält |
 |---|---|---|---|---|
-| V1 | **Ein deklarierter Schlüsselwert** mehr als ein entdeckter | teilweise gehalten | `lib/src/catalogue.rs`: `Setting`, `check` (ein Katalog, dem ein Feld fehlt, wird benannt); `lib/src/discover.rs`: `installed`, `fleet`; Test `installed_and_fleet_catalogues_are_found_and_a_bad_one_is_named`; 45 der 72 `ao-*`-Repos liefern `specs/configs/settings.yaml` mit, und nichts weist einen Schlüsselwert ab, den eine Familie liest, ohne ihn zu deklarieren | ein Katalog der Schlüsselwerte in jeder Familie und eine Gate-Prüfung der Flotte, die eine Umgebungsvariable oder ein Konfigurationsfeld abweist, das im Code gelesen wird, aber im Katalog der Familie fehlt |
+| V1 | **Ein deklarierter Schlüsselwert** mehr als ein entdeckter | teilweise gehalten | `lib/src/catalogue.rs`: `Setting`, `check` (ein Katalog, dem ein Feld fehlt, wird benannt); `lib/src/discover.rs`: `installed`, `fleet`; Test `installed_and_fleet_catalogues_are_found_and_a_bad_one_is_named`; mehr als 60 Familien liefern `specs/configs/settings.yaml` mit, und nichts weist einen Schlüsselwert ab, den eine Familie liest, ohne ihn zu deklarieren | ein Katalog der Schlüsselwerte in jeder Familie und eine Gate-Prüfung der Flotte, die eine Umgebungsvariable oder ein Konfigurationsfeld abweist, das im Code gelesen wird, aber im Katalog der Familie fehlt |
 | V2 | **Ein Satz Regeln** mehr als eine Regel je Bildschirm | gehalten | der GUI-Daemon nutzt dieselbe Bibliothek: `guip/daemon/src/settings.rs` exportiert `cfgs_lib::catalogue::{check, validate, permission_for}` neu; die CLI `cli/src/main.rs` importiert dieselben Funktionen | — |
 | V3 | **Der wirksame Wert, erklärt,** mehr als der Wert allein | gehalten | `lib/src/layers.rs`: `Resolved` (Wert, Quelle, jede Ebene, Kandidaten, geerbt); `cli/src/main.rs` gibt die Quelle und die Kandidaten aus; Tests `the_precedence_chain_global_caller_own`, `the_account_sits_on_top_of_the_family_layers` | — |
 | V4 | **Geprüft, bevor er geschrieben wird,** mehr als korrigiert, nachdem er etwas zerbrochen hat | gehalten | `lib/src/catalogue.rs`: `validate` vor jedem Schreiben (`Layers::write`, das CLI-Kommando `set key`); Tests `a_bad_value_is_refused_with_what_it_may_be`, `cli/tests/cfgs.rs`: `a_bad_value_or_key_is_refused_by_name` | — |
