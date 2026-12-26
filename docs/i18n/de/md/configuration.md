@@ -196,7 +196,7 @@ aoex cfgs force key --key <key> | --group <group> [--clear true]
   of prot=zip`); `--for P` (Standard `AO_RUN_FAMILY`) löst auf wie
   in einem Lauf von P.
 - **`get key`** — ein Schlüsselwert für eine Familie (`get key --key <key> --family <family>`,
-  ohne Familie der globale): `ctnr: <key> = <value>   [<source>]`, dann jede
+  ohne Familie der globale): `pkct: <key> = <value>   [<source>]`, dann jede
   Ebene — `global` (FORCED, wenn erzwungen), die laufende Familie, `own`, `account`,
   die Kandidaten — und was **reset to inherited** ergibt. Ein Schlüsselwert, der
   nicht geschichtet ist, meldet `one value, not inherited` und seine Quelle (`host`,
@@ -373,12 +373,12 @@ global value counts; lifting it needs configure on ao`). Ein Zurücksetzen unter
 Erzwingen ist erlaubt: Es entfernt einen Wert, der nicht zählt, solange das Erzwingen gilt.
 
 **Ein Substrat, das zwei Produkte ausführen**, nimmt den Wert desjenigen, dessen Kommando
-läuft: ctnr in einem Lauf von pkgm nimmt den Wert von pkgm, in einem Lauf von prot den
+läuft: pkct in einem Lauf von pkgm nimmt den Wert von pkgm, in einem Lauf von prot den
 von prot. **Außerhalb eines Laufs** werden die Familien, die der Aufrufer sein könnten und
-einen Wert halten, als **Kandidaten** gezeigt, und keiner wird genutzt — `get key --key <key> --family ctnr` gibt `candidates  prot =
+einen Wert halten, als **Kandidaten** gezeigt, und keiner wird genutzt — `get key --key <key> --family pkct` gibt `candidates  prot =
 zip (in a run of that family; outside a run none is used)` aus. Die Aufruferebene ist
 jede Familie, deren Hülle das Ziel enthält, gleich welcher Klasse (pkgm ist
-`CLASS=substrate` in seiner repo.conf und gibt ctnr trotzdem in einem Lauf von pkgm
+`CLASS=substrate` in seiner repo.conf und gibt pkct trotzdem in einem Lauf von pkgm
 seinen Wert); die globale Familie ao ist nie ein Aufrufer.
 
 **Jeder Wert nennt seine Quelle**: `default` · `global` · `<family>` (die laufende)
