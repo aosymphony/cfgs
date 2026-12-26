@@ -229,11 +229,9 @@ pub struct Sandbox {
     pub read: Vec<String>,
 }
 
-/// `256MiB` · `1GiB` · `512KiB` · `4096` (bytes) → bytes.
-pub fn size_bytes(s: &str) -> Option<u64> {
-    let s = s.trim();
-    let (n, mul) = [("KiB", 1u64 << 10), ("MiB", 1 << 20), ("GiB", 1 << 30)].iter().find_map(|(u, m)| s.strip_suffix(u).map(|n| (n, *m))).unwrap_or((s, 1));
-    n.trim().parse::<u64>().ok().and_then(|n| n.checked_mul(mul))
+/// `256MiB` · `1GiB` · `4096B` → bytes: the fleet's one size form, always with a unit.
+fn limit_bytes(s: &str) -> Option<u64> {
+    fndn_prim::value::Bytes::parse(s).ok().map(|b| b.get())
 }
 
 /// The caps a script exit runs under, resolved.
@@ -357,9 +355,9 @@ impl Attachment {
         Caps {
             timeout_secs: self.timeout_secs(),
             cpu_percent: (l.cpu.unwrap_or(1.0) * 100.0).round() as u32,
-            memory_bytes: l.memory.as_deref().and_then(size_bytes).unwrap_or(256 << 20),
+            memory_bytes: l.memory.as_deref().and_then(limit_bytes).unwrap_or(256 << 20),
             tasks: l.tasks.unwrap_or(32),
-            output_bytes: l.output.as_deref().and_then(size_bytes).unwrap_or(1 << 20),
+            output_bytes: l.output.as_deref().and_then(limit_bytes).unwrap_or(1 << 20),
         }
     }
 
@@ -438,7 +436,7 @@ impl Attachment {
                 e.push(format!("attachment `{n}`: limits.cpu is 0.1 to 16"));
             }
             if let Some(m) = &l.memory {
-                if !size_bytes(m).is_some_and(|b| ((16 << 20)..=(16u64 << 30)).contains(&b)) {
+                if !limit_bytes(m).is_some_and(|b| ((16 << 20)..=(16u64 << 30)).contains(&b)) {
                     e.push(format!("attachment `{n}`: limits.memory `{m}` is 16MiB to 16GiB (256MiB)"));
                 }
             }
@@ -446,7 +444,7 @@ impl Attachment {
                 e.push(format!("attachment `{n}`: limits.tasks is 1 to 4096"));
             }
             if let Some(o) = &l.output {
-                if !size_bytes(o).is_some_and(|b| (1..=(64u64 << 20)).contains(&b)) {
+                if !limit_bytes(o).is_some_and(|b| (1..=(64u64 << 20)).contains(&b)) {
                     e.push(format!("attachment `{n}`: limits.output `{o}` is at most 64MiB (1MiB)"));
                 }
             }
@@ -1059,7 +1057,8 @@ mod tests {
         let mut plain = att("p", "prot.backup.after", "aoex a b");
         plain.limits = Some(Limits::default());
         assert!(plain.validate("prot").join(" ").contains("a script exit's"));
-        assert_eq!((size_bytes("256MiB"), size_bytes("1GiB"), size_bytes("4096"), size_bytes("x")), (Some(256 << 20), Some(1 << 30), Some(4096), None));
+        assert_eq!((limit_bytes("256MiB"), limit_bytes("1GiB"), limit_bytes("4096B"), limit_bytes("x")), (Some(256 << 20), Some(1 << 30), Some(4096), None));
+        assert_eq!((limit_bytes("4096"), limit_bytes("4G")), (None, None), "a size says its unit");
     }
 
     // tests: exits attach, exits test
