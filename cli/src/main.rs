@@ -973,6 +973,9 @@ fn find<'a>(cats: &'a Catalogues, key: &str) -> Result<&'a Setting, String> {
         }
         return Ok(s);
     }
+    if let Some(why) = cats.old_name(key) {
+        return Err(why);
+    }
     cats.setting(key).ok_or_else(|| {
         let near: Vec<&str> = cats.all().map(|(_, s)| s.key.as_str()).filter(|k| k.starts_with(key.split('.').next().unwrap_or("")) && !key.is_empty()).take(8).collect();
         if near.is_empty() {
@@ -1311,6 +1314,9 @@ fn selected<'a>(cats: &'a Catalogues, catalogue: Option<&str>, scope: Option<&st
     check_group(group)?;
     if let Some(f) = catalogue {
         if cats.family(f).is_none() {
+            if let Some(why) = cats.old_name(f) {
+                return Err(why);
+            }
             return Err(format!("no key-value catalogue of family `{f}` — those there: {}", cats.families.iter().map(|(c, _)| c.family.as_str()).collect::<Vec<_>>().join(", ")));
         }
     }
@@ -1506,6 +1512,9 @@ fn require_on(env: &Env, perm: &str, object: Option<&str>) -> Result<(), String>
 /// A family named for a layer: ao, or one the closure (or a catalogue)
 /// knows.
 fn known_family(ctx: &Ctx, f: &str) -> Result<(), String> {
+    if let Some(why) = ctx.cats.old_name(f) {
+        return Err(format!("--family {f}: {why}"));
+    }
     if f == GLOBAL || ctx.deps.families().any(|x| x == f) || ctx.cats.family(f).is_some() || (ctx.deps.is_empty() && !f.is_empty()) {
         return Ok(());
     }

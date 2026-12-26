@@ -23,6 +23,11 @@ pub struct Catalogue {
     /// nothing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub formerly: Vec<String>,
+    /// THE FORMER NAMES WHOSE ONE RELEASE IS OVER (moved here from
+    /// `formerly`): a key or a catalogue named by one is refused, and the
+    /// refusal says the name of today ([`Catalogue::refused`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub retired: Vec<String>,
     #[serde(default)]
     pub sections: Vec<Section>,
     #[serde(default)]
@@ -322,6 +327,16 @@ impl Catalogue {
     pub fn key_of_today(&self, key: &str) -> Option<String> {
         self.formerly.iter().filter(|f| **f != self.family).find_map(|f| key.strip_prefix(&format!("{f}.")).map(|rest| format!("{}.{rest}", self.family)))
     }
+    /// The family's name or a key of it under a retired name
+    /// ([`Catalogue::retired`]), written under the name of today; `None` for
+    /// any other word.
+    pub fn refused(&self, word: &str) -> Option<String> {
+        let (f, rest) = word.split_once('.').map_or((word, None), |(f, r)| (f, Some(r)));
+        self.retired.iter().any(|x| x == f).then(|| match rest {
+            Some(r) => format!("{}.{r}", self.family),
+            None => self.family.clone(),
+        })
+    }
     /// The family's name of today or one of its former names.
     pub fn answers_to_family(&self, f: &str) -> bool {
         self.family == f || self.formerly.iter().any(|x| x == f)
@@ -338,6 +353,13 @@ pub fn check(c: &Catalogue) -> Vec<String> {
     for f in &c.formerly {
         if f.is_empty() || !f.chars().all(|x| x.is_ascii_lowercase() || x.is_ascii_digit()) {
             bad.push(format!("formerly: `{f}` is no family name"));
+        }
+    }
+    for f in &c.retired {
+        if f.is_empty() || !f.chars().all(|x| x.is_ascii_lowercase() || x.is_ascii_digit()) {
+            bad.push(format!("retired: `{f}` is no family name"));
+        } else if *f == c.family || c.formerly.contains(f) {
+            bad.push(format!("retired: `{f}` is refused and read (it is the family or one of formerly)"));
         }
     }
     let mut seen = std::collections::BTreeSet::new();
