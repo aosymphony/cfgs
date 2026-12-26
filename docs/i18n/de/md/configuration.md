@@ -13,7 +13,7 @@ translated_from: {source: md/configuration.md, sha256: 4677742019534e35f29520df9
 
 *Anleitung*
 
-*Begleitdokumente: [README](../../README.md) · Familie ao [configuration](../../../ao/docs/md/configuration.md) (die Rangfolge, für die Flotte) · guip [configs](../../../guip/docs/md/configs.md) §6 (das Fenster Configuration und `/api/v1/settings`) · wfen [configs](../../../wfen/docs/md/configs.md) · pkmg [configs](../../../pkmg/docs/md/configs.md)*
+*Begleitdokumente: [README](../../README.md) · Familie ao [configuration](../../../ao/docs/md/configuration.md) (die Rangfolge, für die Flotte) · guip [configs](../../../guip/docs/md/configs.md) §6 (das Fenster Configuration und `/api/v1/settings`) · wfen [configs](../../../wfen/docs/md/configs.md) · pkgm [configs](../../../pkgm/docs/md/configs.md)*
 
 ## 1. Was cfgs ist
 
@@ -159,8 +159,8 @@ Eine Familie hält Datensätze, die jeder Knoten aus EINER Datei liest — die R
 - ein Wert wird ohne Anführungszeichen geschrieben, in doppelten Anführungszeichen, wenn eine Shell ihn teilen würde;
 - ein Wert mit einem doppelten Anführungszeichen, einem Backslash, einem `$`, einem Backtick oder einem Steuerzeichen wird abgelehnt — der Dispatcher `aoex` (der die `AO_*`-Zeilen von ao.env an jedes Kommando weitergibt), `EnvironmentFile` von systemd und eine Shell, die die Datei einliest, würden ihn jeweils anders auffassen.
 
-**Ein eigenes Verzeichnis einer Familie** unter `config/` (`config/pkmg/` für
-`pkmg.runs.wl-launch` in `config/pkmg/runs.env`) wird angelegt, wenn `$AO_HOME/config`
+**Ein eigenes Verzeichnis einer Familie** unter `config/` (`config/pkgm/` für
+`pkgm.runs.wl-launch` in `config/pkgm/runs.env`) wird angelegt, wenn `$AO_HOME/config`
 vorhanden ist; ohne es — keine Installation — wird das Schreiben abgelehnt.
 
 **Ein Wert in der Prozessumgebung gewinnt** gegenüber `config/<family>.env`;
@@ -254,7 +254,7 @@ aoex cfgs reset key --key guip.tables.max-length
 
 # instance — one family's GUI for every user; without --family every family's
 aoex cfgs set key --key guip.general.colour-mode --value slate
-aoex cfgs set key --key guip.general.colour-mode --value forest --family pkmg
+aoex cfgs set key --key guip.general.colour-mode --value forest --family pkgm
 aoex cfgs get key --key guip.general.colour-mode
 
 # estate — a line of an environment file; the service is named, not restarted
@@ -310,7 +310,7 @@ Die ausgelieferten Kataloge: 56 Kataloge, 1079 Schlüsselwerte, 16 Gruppen.
 - wfen (22);
 - moni (35: die Überwachung, das SLA, die Datensatz-Schlüssel des Regelsatzes `moni.rules.<rule>.<field>`, `moni.nodes.<node>.<field>`, `moni.ruleset.evaluator`);
 - wlen (14);
-- pkmg (6);
+- pkgm (6);
 - user (5);
 - prot (14: die Korrelation, der Speicher, der Scan und die Hinweise, die Schwellwerte und Varianten des Benchmarks prot);
 - migr, obsv (ein Korrelations-Schlüsselwert neben den beiden unten);
@@ -373,12 +373,12 @@ global value counts; lifting it needs configure on ao`). Ein Zurücksetzen unter
 Erzwingen ist erlaubt: Es entfernt einen Wert, der nicht zählt, solange das Erzwingen gilt.
 
 **Ein Substrat, das zwei Produkte ausführen**, nimmt den Wert desjenigen, dessen Kommando
-läuft: ctnr in einem Lauf von pkmg nimmt den Wert von pkmg, in einem Lauf von prot den
+läuft: ctnr in einem Lauf von pkgm nimmt den Wert von pkgm, in einem Lauf von prot den
 von prot. **Außerhalb eines Laufs** werden die Familien, die der Aufrufer sein könnten und
 einen Wert halten, als **Kandidaten** gezeigt, und keiner wird genutzt — `get key --key <key> --family ctnr` gibt `candidates  prot =
 zip (in a run of that family; outside a run none is used)` aus. Die Aufruferebene ist
-jede Familie, deren Hülle das Ziel enthält, gleich welcher Klasse (pkmg ist
-`CLASS=substrate` in seiner repo.conf und gibt ctnr trotzdem in einem Lauf von pkmg
+jede Familie, deren Hülle das Ziel enthält, gleich welcher Klasse (pkgm ist
+`CLASS=substrate` in seiner repo.conf und gibt ctnr trotzdem in einem Lauf von pkgm
 seinen Wert); die globale Familie ao ist nie ein Aufrufer.
 
 **Jeder Wert nennt seine Quelle**: `default` · `global` · `<family>` (die laufende)

@@ -93,7 +93,7 @@ settings:
 | `accounts` | an environment key-value an account may have its own value of, over the family's (§7.2.1) |
 | `aliases` | the former keys of a renamed key-value, accepted by `get key`, `set key`, `reset key`, `force key` and `help` for one release (a note names the new key); the stored value does not move |
 
-A renamed family's catalogue names its former names beside `family:`, for one release after the rename (`formerly: [guip]` in guip's catalogue, `formerly: [pkmg]` in pkgm's):
+A renamed family's catalogue names its former names beside `family:`, for one release after the rename (`formerly: [guip]` in guip's catalogue, `formerly: [pkgm]` in pkgm's):
 
 - a key under a former name (`guip.<part>.<name>`) answers as the key of today (`guip.<part>.<name>`) in `get key`, `set key`, `reset key`, `force key` and `help`;
 - the catalogue is found by a former name as by the name of today;
