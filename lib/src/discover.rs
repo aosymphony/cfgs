@@ -34,6 +34,14 @@ impl Catalogues {
         let fam = key.split('.').next().unwrap_or("");
         self.family(fam).and_then(|c| c.get(key))
     }
+    /// WHY A FAMILY'S OLD NAME IS REFUSED — `word` is a family or a key under
+    /// a name whose one release is over ([`Catalogue::retired`]): the line
+    /// that names the word of today; `None` for every other word.
+    pub fn old_name(&self, word: &str) -> Option<String> {
+        let (c, now) = self.families.iter().find_map(|(c, _)| c.refused(word).map(|n| (c, n)))?;
+        let was = word.split('.').next().unwrap_or(word);
+        Some(format!("`{word}` is an old name: the family {was} was renamed to {} — use `{now}`", c.family))
+    }
     pub fn all(&self) -> impl Iterator<Item = (&Catalogue, &Setting)> {
         self.families.iter().flat_map(|(c, _)| c.settings.iter().map(move |s| (c, s)))
     }

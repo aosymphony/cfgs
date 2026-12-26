@@ -101,6 +101,20 @@ fn a_key_under_the_familys_former_name_finds_the_setting_of_today() {
 }
 
 #[test]
+fn a_retired_family_name_is_refused_and_names_the_one_of_today() {
+    let c = parse("family: x\nretired: [w]\nsettings:\n  - {key: x.tables.rows, group: security, scope: estate, store: ao-env, env: AO_X_ROWS, label: l, type: int, default: 1, help: h}\n").unwrap();
+    assert!(check(&c).is_empty(), "{:?}", check(&c));
+    let cats = Catalogues { families: vec![(c, "x.yaml".into())], problems: vec![] };
+    assert!(cats.setting("w.tables.rows").is_none() && cats.family("w").is_none(), "a retired name answers to nothing");
+    assert_eq!(cats.old_name("w.tables.rows").as_deref(), Some("`w.tables.rows` is an old name: the family w was renamed to x — use `x.tables.rows`"));
+    assert_eq!(cats.old_name("w").as_deref(), Some("`w` is an old name: the family w was renamed to x — use `x`"));
+    assert!(cats.old_name("x.tables.rows").is_none() && cats.old_name("wx.tables.rows").is_none());
+    let bad = parse("family: x\nformerly: [w]\nretired: [w, x, W-1]\nsettings: []\n").unwrap();
+    let bad = check(&bad).join("\n");
+    assert!(bad.contains("`w` is refused and read") && bad.contains("`x` is refused and read") && bad.contains("`W-1` is no family name"), "{bad}");
+}
+
+#[test]
 fn a_broken_catalogue_is_named() {
     let c = parse(
         "family: x\nsections: [{id: a, title: a}]\nsettings:\n  - {key: y.a.b, section: b, scope: user, store: user-prefs, label: l, type: int, min: 5, default: 1, help: h}\n  - {key: x.a.e, section: a, scope: estate, store: env-file, label: l, type: string, default: d, help: h, applies: [later]}\n  - {key: x.a.f, section: a, scope: instance, store: ao-env, env: AO_F, label: l, type: string, default: d, help: h}\n",
