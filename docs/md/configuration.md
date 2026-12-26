@@ -12,7 +12,7 @@ kind: operations
 
 *Guide*
 
-*Companion documents: [README](../../README.md) · ao-ao [configuration](../../../ao/docs/md/configuration.md) (the precedence, for the fleet) · ao-guip [configs](../../../guip/docs/md/configs.md) §6 (the Configuration window and `/api/v1/settings`) · ao-wfen [configs](../../../wfen/docs/md/configs.md) · ao-pkgm [configs](../../../pkgm/docs/md/configs.md)*
+*Companion documents: [README](../../README.md) · family ao [configuration](../../../ao/docs/md/configuration.md) (the precedence, for the fleet) · guip [configs](../../../guip/docs/md/configs.md) §6 (the Configuration window and `/api/v1/settings`) · wfen [configs](../../../wfen/docs/md/configs.md) · pkgm [configs](../../../pkgm/docs/md/configs.md)*
 
 ## 1. What cfgs is
 
@@ -93,12 +93,19 @@ settings:
 | `accounts` | an environment key-value an account may have its own value of, over the family's (§7.2.1) |
 | `aliases` | the former keys of a renamed key-value, accepted by `get key`, `set key`, `reset key`, `force key` and `help` for one release (a note names the new key); the stored value does not move |
 
+A renamed family's catalogue names its former names beside `family:`, for one release after the rename (`formerly: [fgui]` in guip's catalogue, `formerly: [pkmg]` in pkgm's):
+
+- a key under a former name (`fgui.<part>.<name>`) answers as the key of today (`guip.<part>.<name>`) in `get key`, `set key`, `reset key`, `force key` and `help`;
+- the catalogue is found by a former name as by the name of today;
+- a former key (`aliases`) may start with a former name.
+
 The check (cfgs-lib `check`, run on every catalogue `aoex cfgs` reads) refuses:
 
 - a key outside its family, or a key of fewer than three parts;
 - a key-value without a group or with one not in the vocabulary;
 - a key twice;
-- a former key (`aliases`) outside its family, or one that names another key-value too;
+- a former key (`aliases`) outside its family and its former names, or one that names another key-value too;
+- a former name (`formerly`) that is no family name (lower-case letters and digits);
 - an unknown type or scope;
 - a user key-value outside `user-prefs` or without its browser copy;
 - an estate key-value outside an environment file or the estate's records (and one there that is not an estate key-value);
@@ -130,7 +137,7 @@ A catalogue that fails is named and left out; the others stand.
 
 ### 3.1 The estate's records
 
-A family keeps records every node reads from ONE file — the moni rule set's rules (`moni.rules.<rule>.<field>`, ao-moni docs/md/monitoring-rules.md):
+A family keeps records every node reads from ONE file — the moni rule set's rules (`moni.rules.<rule>.<field>`, moni docs/md/monitoring-rules.md):
 
 - the estate store: `AO_ESTATE_STORE` (`none` = none), else the store the node was written into (`$AO_DATA/estm/estate-store`), else `$AO_DATA/cephfs/estate` where it is there — the estate inventory's rule; without one `$AO_HOME/config/<file>`;
 - a RECORD KEY has one placeholder: `moni.rules.<rule>.interval-secs` is the key-value `interval-secs` of every rule — `aoex cfgs set key --key moni.rules.host.interval-secs --value 30` writes `rules: {host: {interval-secs: 30}}`;
@@ -139,7 +146,7 @@ A family keeps records every node reads from ONE file — the moni rule set's ru
 - a reset removes the field, and the record and map it leaves empty — the family's own value holds again;
 - the file is written whole (a temporary file renamed over it, 0644), every other record kept, under a head that says cfgs writes it;
 - one value for the estate: no family layer (`--family` is refused), never forced;
-- the GUI writes the same (PUT `/api/v1/settings?node=N`, ao-guip configs.md §6).
+- the GUI writes the same (PUT `/api/v1/settings?node=N`, guip configs.md §6).
 
 **The layers of a layered key-value** (§7):
 
@@ -327,7 +334,7 @@ The catalogues shipped: 56 catalogues, 1079 key-values, 16 groups.
 - prvd (1);
 - acse (78: the price catalogue of the sales enablement, group sales — `acse.*` in `config/acse/acse.env`; internal);
 - every other family its `<family>.runs.wl-launch` and `wl-fast`;
-- every key-value names its group; the gate ao-ao `gate/check-config-groups.py` checks the fleet's.
+- every key-value names its group; the gate family ao `gate/check-config-groups.py` checks the fleet's.
 
 ## 7. Global and family configuration
 
@@ -371,7 +378,7 @@ whose code reads it) the value in force is, from the weakest to the strongest:
 |---|---|---|
 | 1 | the catalogue's default | the catalogue |
 | 2 | **global** — family ao's value | ao's layer |
-| 3 | **the running product or suite** — the family whose command is running (`AO_RUN_FAMILY`, which wfen sets for every run), when its install closure (ao-ao `specs/deploy/family-deps.yaml`, `require-all`) holds the target: the default it gives the substrates it runs | that family's layer |
+| 3 | **the running product or suite** — the family whose command is running (`AO_RUN_FAMILY`, which wfen sets for every run), when its install closure (family ao `specs/deploy/family-deps.yaml`, `require-all`) holds the target: the default it gives the substrates it runs | that family's layer |
 | 4 | **own** — the target's own value: a substrate's own value beats the product's | the target's layer |
 | 5 | **account** — an account's own value, for a per-account key-value (appearance, tables, messages) | the account's preferences |
 
@@ -427,7 +434,7 @@ How a command takes it:
 - `AO_CFGS_LAYERED` names them, so a nested `aoex` resolves them again for its own family.
 - A variable given to the call wins over every layer, as it wins over the file.
 - A variable that repeats the host's line counts as the host's line.
-- A running service keeps the host's value from its start; the workflow engine asks per family for what it decides per family (the processing period, ao-wfen [schedule-algebra](../../../wfen/docs/md/schedule-algebra.md) §5).
+- A running service keeps the host's value from its start; the workflow engine asks per family for what it decides per family (the processing period, wfen [schedule-algebra](../../../wfen/docs/md/schedule-algebra.md) §5).
 
 One value for the host, never layered and never forced:
 

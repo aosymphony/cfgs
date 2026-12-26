@@ -1,4 +1,4 @@
-# ao-cfgs — configuration
+# cfgs — configuration
 
 **Every family's key-values, changed in the GUI or on the command line, by
 the same rules.**
