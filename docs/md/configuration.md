@@ -8,7 +8,7 @@ kind: operations
 
 *Consumers: operators changing a key-value, family maintainers adding their key-values*
 
-**aomation GmbH — October 2026**
+**aomation GmbH**
 
 *Guide*
 
@@ -321,20 +321,16 @@ key-value belongs to the OS user.
    `store`; cfgs shows such a key-value and refuses to change it — the store
    joins cfgs-lib's list when cfgs can write it.
 
-The catalogues shipped: 56 catalogues, 1079 key-values, 16 groups.
+The catalogues shipped: more than 60, with more than 1600 key-values, in 16 groups.
 
-- ao (205: the estate's install key-values, the Ceph cluster's desired state (group ceph) and the gates' `ao.gate.*`);
-- bnch (51: the benchmarks' parameters, the bench store and the named variants, group bench — `bnch.bench.*` in `config/bnch/bench.env`);
-- guip (41, the GUI's);
-- wfen (22);
-- moni (35: the watch, the SLA, the rule set's record keys `moni.rules.<rule>.<field>`, `moni.nodes.<node>.<field>`, `moni.ruleset.evaluator`);
-- wlen (14);
-- pkgm (6);
-- user (5);
-- prot (14: the correlation, the storage, the scan and the notices, the benchmark prot's thresholds and variants);
-- migr, obsv (a correlation key-value beside the two below);
-- prvd (1);
-- acse (78: the price catalogue of the sales enablement, group sales — `acse.*` in `config/acse/acse.env`; internal);
+- ao (the most: the estate's install key-values, the Ceph cluster's desired state (group ceph) and the gates' `ao.gate.*`);
+- bnch (the benchmarks' parameters, the bench store and the named variants, group bench — `bnch.bench.*` in `config/bnch/bench.env`);
+- guip (the GUI's), wfen and wlen (the engines');
+- moni (the watch, the SLA, the rule set's record keys `moni.rules.<rule>.<field>`, `moni.nodes.<node>.<field>`, `moni.ruleset.evaluator`);
+- pkgm, usrm (the accounts; its keys start with `user.`);
+- prot (the correlation, the storage, the scan and the notices, the benchmark prot's thresholds and variants);
+- migr, obsv, prvd;
+- acse (the price catalogue of the sales enablement, group sales — `acse.*` in `config/acse/acse.env`; internal);
 - every other family its `<family>.runs.wl-launch` and `wl-fast`;
 - every key-value names its group; the gate family ao `gate/check-config-groups.py` checks the fleet's.
 
@@ -466,5 +462,5 @@ here, by `view_item` (cfgs-lib `layers`):
 
 - A change under *common* in family F is F's own value, as `aoex cfgs set key --key <key> --value <value> --family F`; its reset is `aoex cfgs reset key --key <key> --family F`.
 - `keep_own` names, for a global value, the families with a value of their own: a change of the global value does not reach them; none is named while the value is forced.
-- An environment key-value (stores `ao-env`, `env-file`) has one value for the host: it stands under *family*.
+- An environment key-value (stores `ao-env`, `env-file`) stands under *family*; its layers are those of §7.2.1.
 
