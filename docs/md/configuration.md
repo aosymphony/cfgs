@@ -350,7 +350,7 @@ of the Configuration window's windows, of `list keys` and of `help`:
 | group | holds |
 |---|---|
 | engines | which workflow, workload, document and GUI engine runs a command; the engines' modes |
-| runs | runs and scheduling — wl-launch (daemon · spawn), wl-fast, queues and worklists, polls, auto-spawn |
+| runs | runs and scheduling — wl-launch (daemon · spawn), wl-fast, queues and worklists, polls |
 | resources | workers, pools, threads, parallel steps, caps, the overload thresholds, timeouts |
 | storage | chain roots, stores and state directories, archivers, compression, container size, copies, record retention |
 | ceph | the estate's Ceph cluster as desired state: the pools' placement groups, bulk and autoscaler, the OSD memory target and scheduler profile, the MDS cache (`ao.ceph.*`; compared and applied by `ceph-desired.py` of the family bnch's `scripts/nodes`) |
@@ -407,7 +407,7 @@ else the default), the global one (back to the default).
 
 - an environment key-value with one value for the host (§7.2.1);
 - the estate's authorization policy (`guip-auth`);
-- a GUI daemon's running switches (`guip-settings`: auto-spawn, the document engine).
+- a GUI daemon's running switches (`guip-settings`: the document engine).
 
 #### 7.2.1 The layers of an environment key-value
 

@@ -354,7 +354,7 @@ der Fenster des Fensters Configuration, von `list keys` und von `help`:
 | Gruppe | enthält |
 |---|---|
 | engines | welche Workflow-, Workload-, Dokument- und GUI-Engine ein Kommando ausführt; die Modi der Engines |
-| runs | Läufe und Planung — wl-launch (daemon · spawn), wl-fast, Queues und Arbeitslisten, Abfragen, auto-spawn |
+| runs | Läufe und Planung — wl-launch (daemon · spawn), wl-fast, Queues und Arbeitslisten, Abfragen |
 | resources | Worker, Pools, Threads, parallele Schritte, Obergrenzen, die Überlast-Schwellwerte, Timeouts |
 | storage | Ketten-Wurzeln, Speicher und Zustandsverzeichnisse, Archivierer, Kompression, Containergröße, Kopien, Aufbewahrung von Datensätzen |
 | ceph | der Ceph-Cluster des Bestands als Sollzustand: die Placement Groups der Pools, bulk und Autoscaler, das OSD-Speicherziel und Scheduler-Profil, der MDS-Cache (`ao.ceph.*`; verglichen und angewendet von `ceph-desired.py` in `scripts/nodes` der Familie bnch) |
@@ -411,7 +411,7 @@ globalen, sonst dem Standard), den globalen (zurück zum Standard).
 
 - ein Umgebungs-Schlüsselwert mit einem Wert für den Host (§7.2.1);
 - die Autorisierungsrichtlinie des Bestands (`guip-auth`);
-- die laufenden Schalter eines GUI-Daemons (`guip-settings`: auto-spawn, die Dokument-Engine).
+- die laufenden Schalter eines GUI-Daemons (`guip-settings`: die Dokument-Engine).
 
 #### 7.2.1 Die Ebenen eines Umgebungs-Schlüsselwerts
 

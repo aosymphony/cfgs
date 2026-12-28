@@ -15,7 +15,7 @@ groups:
     help: Which workflow, workload, document and GUI engine runs a command when its command line names none, and the engines' modes.
   - id: runs
     title: runs and scheduling
-    help: How runs reach the workload engine (wl-launch daemon | spawn, wl-fast), queues and worklists, schedules, retries and polls, auto-spawn.
+    help: How runs reach the workload engine (wl-launch daemon | spawn, wl-fast), queues and worklists, schedules, retries and polls.
   - id: resources
     title: resources
     help: Workers, pools, threads, parallel steps, caps and limits, the overload thresholds and timeouts.
