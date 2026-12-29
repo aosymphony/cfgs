@@ -37,7 +37,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use crate::catalogue::{env_store, shown, validate, Catalogue, Setting};
-use crate::layers::{force_names, resolve, Candidate, Deps, Inputs, Resolved, Source, GLOBAL};
+use crate::layers::{force_names, resolve, Candidate, Deps, Inputs, Resolved, Run, Source, GLOBAL};
 use crate::stores;
 
 /// The variable naming what a dispatcher set from the layers: a JSON map,
@@ -178,37 +178,39 @@ impl EnvLayers<'_> {
         env_layered(s) && force_names(self.ao_data, s)
     }
 
-    /// Every layer's value of `s` for `target`, `caller` the family whose
-    /// command is running, `user` the account.
-    pub fn inputs(&self, s: &Setting, target: &str, caller: Option<&str>, user: Option<&str>) -> Inputs {
+    /// Every layer's value of `s` for `target`, `run` who runs it
+    /// ([`Run`]), `user` the account.
+    pub fn inputs<'r>(&self, s: &Setting, target: &str, run: impl Into<Run<'r>>, user: Option<&str>) -> Inputs {
         let global = self.host(s);
         if !env_layered(s) {
             return Inputs { global, ..Default::default() };
         }
         let family = |f: &str| self.held(&EnvAt::Family(f.to_string()), s);
         let own = if target == GLOBAL { None } else { family(target) };
-        let caller = caller.filter(|c| self.deps.runs(c, target)).and_then(|c| family(c).map(|v| (c.to_string(), v)));
+        let run = run.into().of(self.deps, s, target);
+        let held = |f: &str| family(f).map(|v| (f.to_string(), v));
+        let (suite, caller) = (run.suite.and_then(held), run.caller.and_then(held));
         let candidates = if caller.is_none() && target != GLOBAL {
-            self.deps.callers_of(target).into_iter().filter_map(|f| family(&f).map(|value| Candidate { family: f, value })).collect()
+            self.deps.callers_of(target).into_iter().filter(|f| suite.as_ref().is_none_or(|(x, _)| x != f)).filter_map(|f| family(&f).map(|value| Candidate { family: f, value })).collect()
         } else {
             Vec::new()
         };
         let account = user.filter(|_| s.accounts).and_then(|u| self.held(&EnvAt::Account(u.to_string()), s));
-        Inputs { global, caller, own, account, forced: self.forced(s), candidates }
+        Inputs { global, suite, caller, own, account, forced: self.forced(s), candidates }
     }
 
-    pub fn resolve(&self, s: &Setting, target: &str, caller: Option<&str>, user: Option<&str>) -> Resolved {
-        resolve(s, self.inputs(s, target, caller, user))
+    pub fn resolve<'r>(&self, s: &Setting, target: &str, run: impl Into<Run<'r>>, user: Option<&str>) -> Resolved {
+        resolve(s, self.inputs(s, target, run, user))
     }
 
     /// THE VALUE IN FORCE FOR A FAMILY in a process that decides for several
     /// of them (a daemon): the variable when it was given to this call, else
     /// the resolution.
-    pub fn value(&self, s: &Setting, target: &str, caller: Option<&str>, user: Option<&str>, env: &dyn Fn(&str) -> Option<String>) -> Value {
+    pub fn value<'r>(&self, s: &Setting, target: &str, run: impl Into<Run<'r>>, user: Option<&str>, env: &dyn Fn(&str) -> Option<String>) -> Value {
         if let Some(v) = self.given(s, env).and_then(|t| validate(s, &Value::String(t)).ok()) {
             return v;
         }
-        self.resolve(s, target, caller, user).value
+        self.resolve(s, target, run, user).value
     }
 
     /// The variable as this call was given it: set, not by a dispatcher from
@@ -274,13 +276,14 @@ pub fn inherited(env: &dyn Fn(&str) -> Option<String>) -> Vec<String> {
 /// the host's line holds a value of, and that value is the one in force.
 /// Empty — with no catalogue read — when no such layer holds anything.
 /// `user` is asked only when an account holds a value.
-pub fn project(ao_home: &Path, ao_data: &Path, target: &str, caller: Option<&str>, user: &dyn Fn() -> Option<String>, env: &dyn Fn(&str) -> Option<String>) -> BTreeMap<String, String> {
+pub fn project<'r>(ao_home: &Path, ao_data: &Path, target: &str, run: impl Into<Run<'r>>, user: &dyn Fn() -> Option<String>, env: &dyn Fn(&str) -> Option<String>) -> BTreeMap<String, String> {
+    let run = run.into();
     let mut out = BTreeMap::new();
     if target == GLOBAL {
         return out;
     }
     let account = any_account(ao_data).then(user).flatten();
-    let files = [Some(env_layer_path(ao_data, target)), caller.map(|c| env_layer_path(ao_data, c)), account.as_ref().and_then(|u| EnvAt::Account(u.clone()).path(ao_data).ok())];
+    let files = [Some(env_layer_path(ao_data, target)), run.suite.map(|c| env_layer_path(ao_data, c)), run.caller.map(|c| env_layer_path(ao_data, c)), account.as_ref().and_then(|u| EnvAt::Account(u.clone()).path(ao_data).ok())];
     let keys: BTreeSet<String> = files.into_iter().flatten().flat_map(|p| load(&p).into_iter().map(|(k, _)| k)).collect();
     if keys.is_empty() {
         return out;
@@ -300,7 +303,7 @@ pub fn project(ao_home: &Path, ao_data: &Path, target: &str, caller: Option<&str
         if l.given(s, env).is_some() {
             continue;
         }
-        let r = l.resolve(s, target, caller, account.as_deref());
+        let r = l.resolve(s, target, run, account.as_deref());
         if ![Source::Default.word(), Source::Global.word(), Source::Forced.word()].contains(&r.source) {
             out.insert(name, shown(&r.value));
         }

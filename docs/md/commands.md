@@ -89,7 +89,7 @@ The rule and the table: ao `docs/md/commands.md`, "The command groups".
 
 - A key-value is named `<family>.<section>.<name>` (`guip.tables.max-length`, `wfen.engine.service-account`).
 - `--catalogue-root <dir>` (every command; `AO_CFGS_CATALOGUE_ROOT`) reads the catalogues of a fleet of checkouts instead of the installed families; empty = the installed families' catalogues.
-- `--for P` (`AO_RUN_FAMILY`) resolves a value as it holds in a run of family P.
+- `--for P` (`AO_RUN_FAMILY`) resolves a value as it holds in a run of family P; `--suite S` (`AO_RUN_SUITE`) as it holds in a call through the suite S.
 - `help`, `list keys` and `get key` only read; `set key`, `reset key`, `force key`, `migrate units` and `migrate envs` write.
 - Each command names its object, the key: `key` for one, `keys` for the list; the key, its value, a family, a catalogue and a group are named flags (`--key`, `--value`, `--family`, `--catalogue`, `--group`).
 - The former forms (`set kv <key> <value>`, `list kvs`, a key as a bare word, a boolean without its value) run for one more release with a warning that names the new form (`specs/run/cli/former.yaml`); `--json` stays as a spelling of `--output json`.

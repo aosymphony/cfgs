@@ -466,6 +466,71 @@ fn the_precedence_chain_global_caller_own() {
     assert!(r.candidates.is_empty());
 }
 
+const SUITES: &str = "[repo.ictm]\noffering = \"suite\"\n[repo.prot]\noffering = \"product\"\nsuite = \"ictm\"\n";
+
+/// THE SUITE, between global and the product: its defaults for everything that runs under it, the
+/// install closure not asked; nothing without a suite.
+#[test]
+fn the_suite_is_a_layer_between_global_and_the_product() {
+    let x = scratch();
+    let l = x.layers();
+    let c = mini();
+    let s = c.get("demo.storage.archiver").unwrap();
+    let run = |suite: Option<&'static str>, caller: Option<&'static str>| layers::Run { suite, caller };
+    let is = |t: &str, r: layers::Run, v: &str, from: &str| {
+        let r = l.resolve(s, t, r, None);
+        assert_eq!((r.value, r.source.as_str()), (json!(v), from), "{t}");
+    };
+    l.write(s, &at("ao"), Some(&json!("tar"))).unwrap();
+    l.write(s, &at("ictm"), Some(&json!("zip"))).unwrap();
+    is("pkct", run(Some("ictm"), None), "zip", "suite ictm");
+    is("prot", run(Some("ictm"), None), "zip", "suite ictm");
+    is("pkct", run(Some("ictm"), Some("prot")), "zip", "suite ictm");
+    is("pkct", run(Some("ictm"), Some("ictm")), "zip", "suite ictm");
+    for r in [run(None, None), run(None, Some("prot"))] {
+        is("pkct", r, "tar", "global");
+    }
+    is("ictm", run(Some("ictm"), None), "zip", "own");
+    is("ao", run(Some("ictm"), None), "tar", "global");
+    l.write(s, &at("prot"), Some(&json!("tar-zstd"))).unwrap();
+    is("pkct", run(Some("ictm"), Some("prot")), "tar-zstd", "prot");
+    l.write(s, &at("pkct"), Some(&json!("tar"))).unwrap();
+    is("pkct", run(Some("ictm"), Some("prot")), "tar", "own");
+    layers::set_forced(&x.data, &layers::Item::Key(s.key.clone()), true).unwrap();
+    is("pkct", run(Some("ictm"), None), "tar", "forced");
+}
+
+/// THE MARK IS A CHOICE OF DEFAULTS, NOT A RIGHT: a setting that guards something takes no suite's value;
+/// a name that is no suite, or none installed here, is left out and said.
+#[test]
+fn a_suite_mark_changes_nothing_that_guards() {
+    let h = Host::new();
+    let run = layers::Run { suite: Some("ictm"), caller: Some("ictm") };
+    let mut s = h.cat.get("demo.period.start").unwrap().clone();
+    h.set("ictm", "demo.period.start", json!("05:00"));
+    assert_eq!(h.l().resolve(&s, "pkct", run, None).source, "suite ictm");
+    for g in ["security", "gates"] {
+        let was = std::mem::replace(&mut s.group, g.into());
+        assert!(layers::guards(&s).is_some(), "{g}");
+        s.group = was;
+    }
+    let mut layered = mini().get("demo.storage.archiver").unwrap().clone();
+    for (k, guarded) in [("demo.api.token", true), ("demo.api.max-tokens", false), ("demo.sign.key-ref", true), ("demo.quarantine.four-eyes", true), ("demo.release.approvals.steps", true), ("demo.audit.enabled", true), ("demo.pack.encryption", true), ("demo.runs.keep-days", false), ("login.runs.keep-days", false)] {
+        layered.key = k.into();
+        assert_eq!(layers::guards(&layered).is_some(), guarded, "{k}");
+        layers::set_layer_value(&h.s.data, "ictm", &layered, Some(json!("zip"))).unwrap();
+        assert_eq!(h.s.layers().resolve(&layered, "pkct", run, None).source == "suite ictm", !guarded, "{k}");
+    }
+    std::fs::write(h.home.join("ao/REPOS.toml"), SUITES).unwrap();
+    let deps = Deps::installed(&h.home);
+    let named = |n: &str| layers::suite_named(Some(n.into()), &h.home, &deps);
+    assert!(named("ictm").unwrap_err().contains("not installed here"));
+    std::fs::create_dir(h.home.join("ictm")).unwrap();
+    assert_eq!(named("ictm"), Ok(Some("ictm".into())));
+    assert!(named("prot").unwrap_err().contains("not a suite") && named("../x").unwrap_err().contains("not a suite"));
+    assert_eq!(layers::suite_named(None, &h.home, &deps), Ok(None));
+}
+
 /// A SUBSTRATE RUN BY TWO PRODUCTS takes the value of the one whose
 /// command is running.
 #[test]

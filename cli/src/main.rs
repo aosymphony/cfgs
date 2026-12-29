@@ -26,7 +26,7 @@ use std::time::Duration;
 
 use cfgs_lib::catalogue::{daemon_store, env_store, records_store, shared_store};
 use cfgs_lib::envlayers::{env_layered, host_bound, EnvAt, EnvLayers};
-use cfgs_lib::layers::{self, in_view, scope_tag, At, Item, Layers, Resolved, GLOBAL};
+use cfgs_lib::layers::{self, in_view, scope_tag, At, Item, Layers, Resolved, Run, GLOBAL};
 use cfgs_lib::{allowed, groups, layered, permission_for, shown, stores, validate, Catalogue, Catalogues, Deps, Setting};
 use clap::{Parser, Subcommand};
 use serde_json::{json, Value};
@@ -199,6 +199,11 @@ enum ListCmd {
         /// defaults it gives the families it runs (default: AO_RUN_FAMILY).
         #[arg(long = "for", value_name = "RUN_FAMILY", env = "AO_RUN_FAMILY")]
         caller: Option<String>,
+        /// The suite the command is started through — its values are the
+        /// defaults it gives everything that runs under it (default:
+        /// AO_RUN_SUITE).
+        #[arg(long, value_name = "RUN_SUITE", env = "AO_RUN_SUITE")]
+        suite: Option<String>,
         /// The form of the answer: text or json.
         #[arg(long, value_name = "OUTPUT", value_parser = ["text", "json"], default_value = "text")]
         output: String,
@@ -235,6 +240,11 @@ enum GetCmd {
         /// The family whose command is running (default: AO_RUN_FAMILY).
         #[arg(long = "for", value_name = "RUN_FAMILY", env = "AO_RUN_FAMILY")]
         caller: Option<String>,
+        /// The suite the command is started through — its values are the
+        /// defaults it gives everything that runs under it (default:
+        /// AO_RUN_SUITE).
+        #[arg(long, value_name = "RUN_SUITE", env = "AO_RUN_SUITE")]
+        suite: Option<String>,
         /// The form of the answer: text or json.
         #[arg(long, value_name = "OUTPUT", value_parser = ["text", "json"], default_value = "text")]
         output: String,
@@ -726,8 +736,11 @@ fn run_in(env: &Env, cli: Cli) -> Result<(), String> {
     let ctx = Ctx { env, cats: &cats, deps: &deps, dry: false, account: None };
     match cli.command {
         Top::Help { topic } => help(&ctx, topic.as_deref()),
-        Top::List { cmd: ListCmd::Keys { catalogue, family, group, scope, caller, output } } => list(&ctx, catalogue.as_deref(), family.as_deref(), group.as_deref(), scope.as_deref(), caller.as_deref(), output == "json"),
-        Top::Get { cmd: GetCmd::Key { key, family, account, node, caller, output } } => {
+        Top::List { cmd: ListCmd::Keys { catalogue, family, group, scope, caller, suite, output } } => {
+            let suite = suite_of(&ctx, suite);
+            list(&ctx, catalogue.as_deref(), family.as_deref(), group.as_deref(), scope.as_deref(), Run { suite: suite.as_deref(), caller: caller.as_deref() }, output == "json")
+        }
+        Top::Get { cmd: GetCmd::Key { key, family, account, node, caller, suite, output } } => {
             let json = output == "json";
             if let Some(n) = node.as_deref() {
                 return get_record(&ctx, &key, Some(n), json);
@@ -736,7 +749,8 @@ fn run_in(env: &Env, cli: Cli) -> Result<(), String> {
             if let Some(a) = &account {
                 of_account(&ctx, find(ctx.cats, &key)?, a, None, None)?;
             }
-            get(&Ctx { account: account.as_deref(), ..ctx }, &key, family.as_deref(), caller.as_deref(), json)
+            let suite = suite_of(&ctx, suite);
+            get(&Ctx { account: account.as_deref(), ..ctx }, &key, family.as_deref(), Run { suite: suite.as_deref(), caller: caller.as_deref() }, json)
         }
         Top::Set { cmd: SetCmd::Key { key, value, family, account, node, dry_run } } => match named(account) {
             Some(a) => change_account(&Ctx { dry: dry_run, ..ctx }, &key, Some(Value::String(value)), &a, family.as_deref(), node.as_deref()),
@@ -1240,7 +1254,7 @@ enum Shown {
     Plain(Vec<(Option<String>, Current)>),
 }
 
-fn shown_value(ctx: &Ctx, d: &Daemons, s: &Setting, target: &str, run: Option<&str>) -> Result<Shown, String> {
+fn shown_value(ctx: &Ctx, d: &Daemons, s: &Setting, target: &str, run: Run) -> Result<Shown, String> {
     if layered(s) {
         let data = ctx.env.data()?;
         let user = if s.is_user() { whose(ctx)? } else { None };
@@ -1253,7 +1267,7 @@ fn shown_value(ctx: &Ctx, d: &Daemons, s: &Setting, target: &str, run: Option<&s
         if let Some(data) = ctx.env.ao_data.as_deref() {
             let user = if s.accounts { whose(ctx)? } else { None };
             let r = EnvLayers { ao_home: &ctx.env.ao_home, ao_data: data, deps: ctx.deps }.resolve(s, target, run, user.as_deref());
-            if r.forced || r.own.is_some() || r.caller.is_some() || r.account.is_some() || !r.candidates.is_empty() {
+            if r.forced || r.own.is_some() || r.suite.is_some() || r.caller.is_some() || r.account.is_some() || !r.candidates.is_empty() {
                 return Ok(Shown::Layered(r));
             }
         }
@@ -1361,7 +1375,7 @@ fn view_title(target: &str) -> String {
     }
 }
 
-fn list(ctx: &Ctx, catalogue: Option<&str>, family: Option<&str>, group: Option<&str>, scope: Option<&str>, run: Option<&str>, as_json: bool) -> Result<(), String> {
+fn list(ctx: &Ctx, catalogue: Option<&str>, family: Option<&str>, group: Option<&str>, scope: Option<&str>, run: Run, as_json: bool) -> Result<(), String> {
     let target = family.unwrap_or(GLOBAL);
     let mut rows = selected(ctx.cats, catalogue, scope, group, target)?;
     // another family's environment setting this family holds a value of
@@ -1383,7 +1397,7 @@ fn list(ctx: &Ctx, catalogue: Option<&str>, family: Option<&str>, group: Option<
     }
     if as_json {
         let v: Vec<Value> = out.iter().map(|(s, sh)| shown_json(s, sh)).collect();
-        println!("{}", serde_json::to_string_pretty(&json!({ "family": target, "for": run, "settings": v })).map_err(|e| e.to_string())?);
+        println!("{}", serde_json::to_string_pretty(&json!({ "family": target, "for": run.caller, "suite": run.suite, "settings": v })).map_err(|e| e.to_string())?);
         return Ok(());
     }
     println!("{}", view_title(target));
@@ -1409,7 +1423,22 @@ fn opt(v: &Option<Value>) -> String {
     }
 }
 
-fn get(ctx: &Ctx, key: &str, family: Option<&str>, run: Option<&str>, as_json: bool) -> Result<(), String> {
+/// The suite of `--suite` / AO_RUN_SUITE when it is one and installed; else said and left out.
+fn suite_of(ctx: &Ctx, name: Option<String>) -> Option<String> {
+    layers::suite_named(name.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()), &ctx.env.ao_home, ctx.deps).unwrap_or_else(|why| {
+        eprintln!("aoex cfgs: warning: {why}");
+        None
+    })
+}
+
+/// The value the suite holds and gives to nobody, and why ([`layers::guards`]).
+fn suite_unused(ctx: &Ctx, s: &Setting, suite: Option<&str>, target: &str) -> Option<(String, Value, &'static str)> {
+    let (x, data) = (suite.filter(|x| *x != target)?, ctx.env.ao_data.as_deref()?);
+    let held = if env_layered(s) { EnvLayers { ao_home: &ctx.env.ao_home, ao_data: data, deps: ctx.deps }.held(&EnvAt::Family(x.into()), s) } else { layers::layer_value(data, x, s) };
+    Some((x.to_string(), held?, layers::guards(s)?))
+}
+
+fn get(ctx: &Ctx, key: &str, family: Option<&str>, run: Run, as_json: bool) -> Result<(), String> {
     let s = find(ctx.cats, key)?;
     if records_store(&s.store) {
         if family.is_some() {
@@ -1430,6 +1459,9 @@ fn get(ctx: &Ctx, key: &str, family: Option<&str>, run: Option<&str>, as_json: b
     if as_json {
         let mut v = shown_json(s, &sh);
         v["family"] = json!(target);
+        if let Some((x, held, why)) = suite_unused(ctx, s, run.suite, target) {
+            v["suite_unused"] = json!({ "family": x, "value": held, "why": why });
+        }
         // FOR WHOM A VALUE OF ITS OWN HOLDS: the families, and (to who may
         // write them: `configure` on ao) the accounts
         if let (true, Some(data)) = (layered(s), ctx.env.ao_data.as_deref()) {
@@ -1448,6 +1480,9 @@ fn get(ctx: &Ctx, key: &str, family: Option<&str>, run: Option<&str>, as_json: b
             println!("{target}: {} = {}   [{}]", s.key, if shown(&r.value).is_empty() { "(empty)".into() } else { shown(&r.value) }, r.source);
             println!("  scope       {} · group {}", scope_tag(s), s.group);
             println!("  global      {}{}", opt(&r.global), if r.forced { "   FORCED — holds for every family and account" } else { "" });
+            if let Some(c) = &r.suite {
+                println!("  {:<11} {}   (the suite the command is started through)", format!("suite {}", c.family), shown(&c.value));
+            }
             if let Some(c) = &r.caller {
                 println!("  {:<11} {}   (the family whose command is running)", c.family, shown(&c.value));
             }
@@ -1480,6 +1515,9 @@ fn get(ctx: &Ctx, key: &str, family: Option<&str>, run: Option<&str>, as_json: b
             let how = if env_layered(s) { "the host's value, inherited by every family" } else { "one value, not inherited" };
             println!("  scope       {} · group {} · {how}", scope_tag(s), s.group);
         }
+    }
+    if let Some((x, held, why)) = suite_unused(ctx, s, run.suite, target) {
+        println!("  {:<11} {}   (not used: {why}, and a suite only chooses defaults)", format!("suite {x}"), shown(&held));
     }
     Ok(())
 }
@@ -2171,8 +2209,8 @@ aoex cfgs — every family's key-values, explained and changed on the command li
 by the same rules as in the GUI's Configuration window.
 
   aoex cfgs help [<family>|<group>|<family>.<group>|<key>]   this text, or one part
-  aoex cfgs list keys [--catalogue-family F] [--family F] [--group G] [--scope S] [--for P] [--output json]
-  aoex cfgs get key --key K [--family F] [--account A] [--for P] [--output json]
+  aoex cfgs list keys [--catalogue-family F] [--family F] [--group G] [--scope S] [--for P] [--suite S] [--output json]
+  aoex cfgs get key --key K [--family F] [--account A] [--for P] [--suite S] [--output json]
   aoex cfgs set key --key K --value V [--family F | --account A]
   aoex cfgs reset key --key K [--family F | --account A]  |  aoex cfgs reset key --group G [--family F]
   aoex cfgs force key --key K | --group G [--clear true]
@@ -2194,6 +2232,11 @@ GLOBAL AND FAMILY CONFIGURATION (a layered key-value — scope family or account
   From the weakest to the strongest:
     default   the catalogue's
     global    family ao's value — every family inherits it
+    suite <S> the suite the call was started through (aoex <suite> …, its GUI;
+              AO_RUN_SUITE, --suite S): the defaults it gives everything that
+              runs under it, in a workflow, a schedule and on another node too.
+              Never for a key-value that guards something (rights, secrets,
+              gates, the audit trail)
     <P>       the family whose command is running (AO_RUN_FAMILY, --for P),
               when it runs the family: the default it gives its substrates
     own       the family's own value (set key --family F)
@@ -2277,7 +2320,7 @@ fn help(ctx: &Ctx, topic: Option<&str>) -> Result<(), String> {
     let cur = if records_store(&s.store) && s.record_of(t).is_some() {
         Some(record_value(env, s, t, None).map(|c| (shown(&c.value), c.source)).unwrap_or_else(|| ("(not set)".into(), format!("the {} family's own value holds", s.family()))))
     } else {
-        shown_value(ctx, &d, s, GLOBAL, None).ok().map(|sh| cell(&sh))
+        shown_value(ctx, &d, s, GLOBAL, Run::default()).ok().map(|sh| cell(&sh))
     };
     print!("{}", setting_text(s, cur));
     Ok(())
