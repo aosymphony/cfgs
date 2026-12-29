@@ -753,8 +753,14 @@ fn run_in(env: &Env, cli: Cli) -> Result<(), String> {
             get(&Ctx { account: account.as_deref(), ..ctx }, &key, family.as_deref(), Run { suite: suite.as_deref(), caller: caller.as_deref() }, json)
         }
         Top::Set { cmd: SetCmd::Key { key, value, family, account, node, dry_run } } => match named(account) {
-            Some(a) => change_account(&Ctx { dry: dry_run, ..ctx }, &key, Some(Value::String(value)), &a, family.as_deref(), node.as_deref()),
-            None => change_at(&Ctx { dry: dry_run, ..ctx }, &key, Some(Value::String(value)), family.as_deref(), node.as_deref()),
+            Some(a) => {
+                let ctx = Ctx { dry: dry_run, ..ctx };
+                exchange::set_once(&ctx, &format!("{key} of {a}"), &value, None, || change_account(&ctx, &key, Some(Value::String(value.clone())), &a, family.as_deref(), node.as_deref()))
+            }
+            None => {
+                let ctx = Ctx { dry: dry_run, ..ctx };
+                exchange::set_once(&ctx, &key, &value, family.as_deref(), || change_at(&ctx, &key, Some(Value::String(value.clone())), family.as_deref(), node.as_deref()))
+            }
         },
         Top::Reset { cmd: ResetCmd::Key { key: Some(key), family, account, node, dry_run, .. } } => match named(account) {
             Some(a) => change_account(&Ctx { dry: dry_run, ..ctx }, &key, None, &a, family.as_deref(), node.as_deref()),
@@ -2472,6 +2478,8 @@ fn gen_specs_cli(out: &std::path::Path) -> Result<(), String> {
 ";
     let yaml = spec.to_spec_yaml().map_err(|e| e.to_string())?;
     let yaml = command_spec::stamp_kind_markers(&yaml, &[], &[]);
+    // the commands whose effect is wrapped (`fndn_prim::once`)
+    let yaml = command_spec::stamp_after_loss(&yaml, &[("export keys", "recognises-itself"), ("set key", "recognises-itself")]);
     if let Some(parent) = out.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }

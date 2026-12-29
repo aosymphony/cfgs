@@ -993,3 +993,46 @@ fn a_rollout_goes_node_by_node_and_rolls_back_on_a_failed_gate() {
     assert!(e.fails(&["rollout", "key", "--key", key, "--value", "0", "--nodes", "ao01"]).contains("out of range"));
     assert!(e.fails(&["rollout", "key", "--key", key, "--value", "30", "--nodes", "ao01,ao01"]).contains("named twice"));
 }
+
+/// A STEP OF A WORKFLOW THAT IS STARTED AGAIN sets nothing back and writes over
+/// nothing: what somebody changed since the first start stays. Counted by what
+/// is there afterwards; a call by hand does its work every time.
+#[test]
+fn a_repeated_start_of_a_step_changes_nothing_again() {
+    let e = estate();
+    let run = |step: Option<(&str, &str)>, args: &[&str]| {
+        let mut c = e.command(args);
+        for k in ["AO_RUN_ID", "AO_STEP_PATH", "AO_STEP_ATTEMPT", "AO_STEP_OWN_MARK"] {
+            c.env_remove(k);
+        }
+        if let Some((path, n)) = step {
+            c.env("AO_RUN_ID", "r1").env("AO_STEP_PATH", path).env("AO_STEP_ATTEMPT", n).env("AO_STEP_OWN_MARK", "1");
+        }
+        let o = c.output().unwrap();
+        assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
+    };
+    let set = |step, v| run(step, &["set", "key", "--key", "demo.storage.archiver", "--value", v]);
+    let is = |v: &str| {
+        let said = run(None, &["get", "key", "--key", "demo.storage.archiver"]);
+        assert!(said.contains(v), "not {v}: {said}");
+    };
+    set(Some(("set", "1")), "tar");
+    is("tar");
+    set(None, "zip");
+    let said = set(Some(("set", "2")), "tar");
+    assert!(said.contains("already done"), "{said}");
+    is("zip");
+    set(Some(("another", "1")), "tar");
+    is("tar");
+    // the file
+    let f = e.data.join("keys.yaml");
+    let export = |step| run(step, &["export", "keys", "--file", f.to_str().unwrap()]);
+    let first = export(Some(("export", "1")));
+    std::fs::write(&f, "changed by hand").unwrap();
+    let said = export(Some(("export", "2")));
+    assert!(said.contains("already done") && said.contains(first.lines().find(|l| l.starts_with("exported")).unwrap()), "the answer is the first one's: {said}");
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), "changed by hand");
+    export(None);
+    assert!(std::fs::read_to_string(&f).unwrap().contains("cfgs-keys"));
+}
