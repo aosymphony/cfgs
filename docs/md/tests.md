@@ -15,7 +15,7 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 |---|---|---|
 | CLI scenarios | `specs/test/cli/scenarios.tab` | 10 cases in 10 scenario files |
 | CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 10 |
-| unit tests | `#[test]` in the crates' `src/` | 83 |
+| unit tests | `#[test]` in the crates' `src/` | 85 |
 | integration tests | `#[test]` in the crates' `tests/` | 22 |
 
 ### Rust tests per crate
@@ -23,7 +23,7 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | crate | unit | integration | ignored |
 |---|---|---|---|
 | `aoex-cfgs` | 14 | 22 | 0 |
-| `cfgs-lib` | 69 | 0 | 0 |
+| `cfgs-lib` | 71 | 0 | 0 |
 
 ## 2. The commands and their tests
 
@@ -90,6 +90,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list keys` | cli | `help-list-get` | asserted | a scratch estate with one catalogue — help by group and by key, list with layers, get one value, an unknown key refused, nothing written. |
 | `list keys` | unit | `aoex-cfgs` `list_shows_the_catalogue_by_family_group_and_scope` | test | list shows the catalogue by family group and scope |
 | `list keys` | integration | `aoex-cfgs` `an_estate_setting_is_set_read_and_reset_in_its_file` | test | an estate setting is set read and reset in its file |
+| `list keys` | integration | `aoex-cfgs` `global_and_family_configuration_on_the_command_line` | test | global and family configuration on the command line |
 | `list keys` | integration | `aoex-cfgs` `the_listing_follows_the_groups` | test | the listing follows the groups |
 | `list keys` | integration | `aoex-cfgs` `the_released_forms_are_refused_and_the_other_order_is_the_command` | test | the released forms are refused and the other order is the command |
 | `list keys` | integration | `aoex-cfgs` `the_former_forms_run_with_a_warning_until_their_release` | test | the former forms run with a warning until their release |

@@ -4,8 +4,8 @@
 # 1 step(s).
 # Required (export as environment variables): KEY
 # Optional (--flag, or environment variable): --workflow, --workload,
-# --family, --account, --node, --run-family, --output, --time-limit,
-# --memory-limit
+# --family, --account, --node, --run-family, --run-suite, --output,
+# --time-limit, --memory-limit
 # Generated from the wfen workflow by ao/gen-wf-scripts.py — edit the yaml.
 
 set -euo pipefail
@@ -18,6 +18,7 @@ FAMILY="${FAMILY:-}"
 ACCOUNT="${ACCOUNT:-}"
 NODE="${NODE:-}"
 RUN_FAMILY="${RUN_FAMILY:-}"
+RUN_SUITE="${RUN_SUITE:-}"
 OUTPUT="${OUTPUT:-text}"
 TIME_LIMIT="${TIME_LIMIT:-}"
 MEMORY_LIMIT="${MEMORY_LIMIT:-}"
@@ -30,6 +31,7 @@ while [ $# -gt 0 ]; do
     --account) ACCOUNT="$2"; shift 2 ;;
     --node) NODE="$2"; shift 2 ;;
     --run-family) RUN_FAMILY="$2"; shift 2 ;;
+    --run-suite) RUN_SUITE="$2"; shift 2 ;;
     --output) OUTPUT="$2"; shift 2 ;;
     --time-limit) TIME_LIMIT="$2"; shift 2 ;;
     --memory-limit) MEMORY_LIMIT="$2"; shift 2 ;;
@@ -41,6 +43,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: key"
-${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs get key --key "${KEY}" --family "${FAMILY}" --account "${ACCOUNT}" --node "${NODE}" --for "${RUN_FAMILY}" --output "${OUTPUT}"
+${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex cfgs get key --key "${KEY}" --family "${FAMILY}" --account "${ACCOUNT}" --node "${NODE}" --for "${RUN_FAMILY}" --suite "${RUN_SUITE}" --output "${OUTPUT}"
 
 log "get key complete."
