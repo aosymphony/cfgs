@@ -16,11 +16,12 @@ variables:
   SETTINGS_GROUP: ''  # Only one group (`aoex cfgs help` lists them)
   SCOPE: ''  # Only one scope: user | instance | estate
   RUN_FAMILY: ''  # The family whose command is running — its values are the defaults it gives the families it runs (default: AO_RUN_FAMILY)
+  RUN_SUITE: ''  # The suite the command is started through — its values are the defaults it gives everything that runs under it (default: AO_RUN_SUITE)
   OUTPUT: 'text'  # The form of the answer: text or json — text | json
   TIME_LIMIT: ''  # the step's time limit (90s, 30m, 2h); empty = none — wlen ends the step at it
   MEMORY_LIMIT: ''  # the step's memory limit (512MiB, 8GiB); empty = none
 tasks:
 - name: keys
   command: >-
-    aoex cfgs list keys --catalogue-family "${CATALOGUE_FAMILY}" --family "${FAMILY}" --group "${SETTINGS_GROUP}" --scope "${SCOPE}" --for "${RUN_FAMILY}" --output "${OUTPUT}"
+    aoex cfgs list keys --catalogue-family "${CATALOGUE_FAMILY}" --family "${FAMILY}" --group "${SETTINGS_GROUP}" --scope "${SCOPE}" --for "${RUN_FAMILY}" --suite "${RUN_SUITE}" --output "${OUTPUT}"
   constraints: {time: '${TIME_LIMIT}', memory: '${MEMORY_LIMIT}'}

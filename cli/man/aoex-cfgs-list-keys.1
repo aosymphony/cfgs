@@ -4,7 +4,7 @@
 .SH NAME
 aoex\-cfgs\-list\-keys \- List the keys by group with their values in force and where each comes from
 .SH SYNOPSIS
-\fBaoex\-cfgs\-list\-keys\fR [\fB\-\-catalogue\-family\fR] [\fB\-\-family\fR] [\fB\-\-group\fR] [\fB\-\-scope\fR] [\fB\-\-for\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+\fBaoex\-cfgs\-list\-keys\fR [\fB\-\-catalogue\-family\fR] [\fB\-\-family\fR] [\fB\-\-group\fR] [\fB\-\-scope\fR] [\fB\-\-for\fR] [\fB\-\-suite\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
 .SH DESCRIPTION
 List the keys by group with their values in force and where each comes from.
 .PP
@@ -27,6 +27,12 @@ Only one scope: user | instance | estate
 The family whose command is running — its values are the defaults it gives the families it runs (default: AO_RUN_FAMILY)
 .RS
 May also be specified with the \fBAO_RUN_FAMILY\fR environment variable. 
+.RE
+.TP
+\fB\-\-suite\fR \fI<RUN_SUITE>\fR
+The suite the command is started through — its values are the defaults it gives everything that runs under it (default: AO_RUN_SUITE)
+.RS
+May also be specified with the \fBAO_RUN_SUITE\fR environment variable. 
 .RE
 .TP
 \fB\-\-output\fR \fI<OUTPUT>\fR [default: text]

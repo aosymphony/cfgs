@@ -11,14 +11,18 @@
 //!
 //! 1. the catalogue's default;
 //! 2. GLOBAL — the family ao's value;
-//! 3. the CALLER — the family whose command is running (`AO_RUN_FAMILY`,
+//! 3. the SUITE — the suite the whole call was started through (`AO_RUN_SUITE`, `aoex eams …` or the
+//!    suite's GUI; the outermost one): the defaults it gives every product and substrate that runs
+//!    under it. Never for a setting that guards something ([`guards`]) — the mark is a choice of
+//!    defaults, not a right;
+//! 4. the CALLER — the family whose command is running (`AO_RUN_FAMILY`,
 //!    a product or suite running the target as part of its work: pkct in a
 //!    pkgm run takes pkgm's value, in a prot run prot's), when that family's
 //!    install closure (ao-ao specs/deploy/family-deps.yaml) holds the
 //!    target. Outside a run the families that could be the caller and hold
 //!    a value are shown as CANDIDATES and none is used;
-//! 4. OWN — the target family's own value;
-//! 5. ACCOUNT — an account's own value, for a per-account setting;
+//! 5. OWN — the target family's own value;
+//! 6. ACCOUNT — an account's own value, for a per-account setting;
 //!
 //! and above all of them a FORCED global value: the family ao may force a
 //! setting (or a whole group), and then its value holds for every family
@@ -51,9 +55,9 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::catalogue::{validate, Setting};
 use crate::stores;
@@ -89,6 +93,73 @@ pub fn run_caller() -> Option<String> {
     std::env::var("AO_RUN_FAMILY").ok().map(|f| f.trim().to_string()).filter(|f| !f.is_empty())
 }
 
+/// WHO RUNS THE TARGET: the suite the call was started through and the family whose command is running.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Run<'a> {
+    pub suite: Option<&'a str>,
+    pub caller: Option<&'a str>,
+}
+
+impl<'a> From<Option<&'a str>> for Run<'a> {
+    fn from(caller: Option<&'a str>) -> Self {
+        Run { suite: None, caller }
+    }
+}
+
+impl<'a> Run<'a> {
+    /// The suite and the caller that are a layer of `s` for `target` (a caller that is the suite itself
+    /// is the suite's layer).
+    pub(crate) fn of(self, deps: &Deps, s: &Setting, target: &str) -> Run<'a> {
+        let suite = self.suite.filter(|x| *x != GLOBAL);
+        Run {
+            suite: suite.filter(|x| *x != target && target != GLOBAL && guards(s).is_none()),
+            caller: self.caller.filter(|c| Some(*c) != suite && deps.runs(c, target)),
+        }
+    }
+}
+
+/// THE SUITE OF THIS PROCESS (`AO_RUN_SUITE`) when it is a suite and installed in `ao_home`; else the
+/// reason it is ignored.
+pub fn run_suite(ao_home: &Path, deps: &Deps) -> Result<Option<String>, String> {
+    suite_named(fndn_prim::suite::mark(), ao_home, deps)
+}
+
+/// [`run_suite`] for a name.
+pub fn suite_named(name: Option<String>, ao_home: &Path, deps: &Deps) -> Result<Option<String>, String> {
+    let Some(s) = name else { return Ok(None) };
+    let ignored = |why: &str| Err(format!("{}={s:?} is ignored: {why}", fndn_prim::suite::RUN_ENV));
+    if !deps.is_suite(&s) {
+        return ignored("not a suite");
+    }
+    if !ao_home.join(&s).is_dir() {
+        return ignored("this suite is not installed here");
+    }
+    Ok(Some(s))
+}
+
+/// WHAT A SUITE'S VALUE NEVER CHANGES, and why — a setting that guards something: anyone can set the mark
+/// in the environment, so it must not choose who may do what, how a secret or a connection is protected, or
+/// what is recorded. By the group, else by a word of the key.
+pub fn guards(s: &Setting) -> Option<&'static str> {
+    const WORDS: [(&str, &[&str]); 5] = [
+        ("it decides who may do something", &["account", "accounts", "roles", "role", "right", "rights", "permission", "permissions", "grants", "quotas", "login", "session", "approval", "approvals", "eyes"]),
+        ("it is about a secret", &["password", "secret", "secrets", "token", "credential", "credentials"]),
+        ("it protects a connection or data", &["tls", "encryption", "verify", "protect", "guard", "quarantine", "allow"]),
+        ("it decides what is recorded", &["audit"]),
+        ("it is about the licence", &["licence", "license"]),
+    ];
+    match s.group.as_str() {
+        "security" => return Some("a security setting"),
+        "gates" => return Some("a gate's setting"),
+        _ => {}
+    }
+    if s.key.ends_with("-ref") {
+        return Some("it is about a secret");
+    }
+    let mut parts = s.key.split(['.', '-']).skip(1);
+    parts.find_map(|p| WORDS.iter().find(|(_, w)| w.contains(&p)).map(|(why, _)| *why))
+}
+
 // ── the install closure ─────────────────────────────────────────────
 
 /// THE INSTALL CLOSURE AND THE CLASS of every family (ao-ao
@@ -98,6 +169,9 @@ pub fn run_caller() -> Option<String> {
 #[derive(Debug, Default, Clone)]
 pub struct Deps {
     rows: BTreeMap<String, (String, Vec<String>)>,
+    /// the ao plane whose registry names the suites
+    ao: PathBuf,
+    suites: Arc<OnceLock<BTreeSet<String>>>,
 }
 
 /// The file's place in the ao plane — the schema's own constant.
@@ -114,20 +188,29 @@ impl Deps {
             let closure = r.require_all.iter().flat_map(|c| c.options().iter().cloned()).collect();
             rows.insert(r.family, (r.class, closure));
         }
-        Ok(Deps { rows })
+        Ok(Deps { rows, ..Default::default() })
     }
-    fn read(p: &Path) -> Deps {
-        std::fs::read_to_string(p).ok().and_then(|t| Deps::parse(&t).ok()).unwrap_or_default()
+    fn read(ao: &Path) -> Deps {
+        let d = std::fs::read_to_string(ao.join(DEPS_REL)).ok().and_then(|t| Deps::parse(&t).ok()).unwrap_or_default();
+        Deps { ao: ao.to_path_buf(), ..d }
+    }
+    /// Is the family a suite (the registry's `offering = "suite"`, read at the first question).
+    pub fn is_suite(&self, family: &str) -> bool {
+        let read = || {
+            let t = std::fs::read_to_string(self.ao.join(fndn_prim::fleet::Registry::FILE)).ok();
+            t.and_then(|t| fndn_prim::fleet::Registry::parse(&t).ok()).map(|r| r.suites().into_keys().collect()).unwrap_or_default()
+        };
+        self.suites.get_or_init(read).contains(family)
     }
     /// The installed family ao's file (`$AO_HOME/ao/specs/deploy/…`).
     pub fn installed(ao_home: &Path) -> Deps {
-        Deps::read(&ao_home.join(GLOBAL).join(DEPS_REL))
+        Deps::read(&ao_home.join(GLOBAL))
     }
     /// A fleet of checkouts' (the ao checkout's `specs/deploy/…`,
     /// `<root>/op/ao`).
     pub fn fleet(root: &Path) -> Deps {
         let root = crate::discover::fleet_root(root);
-        Deps::read(&crate::discover::checkout_dir(&root, "ao").join(DEPS_REL))
+        Deps::read(&crate::discover::checkout_dir(&root, "ao"))
     }
     pub fn is_empty(&self) -> bool {
         self.rows.is_empty()
@@ -278,6 +361,8 @@ pub fn set_forced(ao_data: &Path, item: &Item, on: bool) -> Result<(), String> {
 pub enum Source {
     Default,
     Global,
+    /// the suite the call was started through
+    Suite(String),
     /// the family whose command is running
     Caller(String),
     Own,
@@ -286,12 +371,13 @@ pub enum Source {
 }
 
 impl Source {
-    /// As the GUI and the command line say it: default · global · <family>
+    /// As the GUI and the command line say it: default · global · suite <suite> · <family>
     /// · own · account · forced.
     pub fn word(&self) -> String {
         match self {
             Source::Default => "default".into(),
             Source::Global => "global".into(),
+            Source::Suite(f) => format!("suite {f}"),
             Source::Caller(f) => f.clone(),
             Source::Own => "own".into(),
             Source::Account => "account".into(),
@@ -310,6 +396,7 @@ pub struct Candidate {
 #[derive(Debug, Clone, Default)]
 pub struct Inputs {
     pub global: Option<Value>,
+    pub suite: Option<(String, Value)>,
     pub caller: Option<(String, Value)>,
     pub own: Option<Value>,
     pub account: Option<Value>,
@@ -324,6 +411,7 @@ pub struct Resolved {
     pub source: String,
     pub forced: bool,
     pub global: Option<Value>,
+    pub suite: Option<Candidate>,
     pub caller: Option<Candidate>,
     pub own: Option<Value>,
     pub account: Option<Value>,
@@ -340,13 +428,14 @@ pub struct Resolved {
     pub family_from: String,
 }
 
-/// THE PRECEDENCE, pure: forced global > account > own > caller > global >
-/// default.
+/// THE PRECEDENCE, pure: forced global > account > own > caller > suite >
+/// global > default.
 pub fn resolve(s: &Setting, inp: Inputs) -> Resolved {
-    let (inherited, inherited_src) = match (&inp.caller, &inp.global) {
-        (Some((f, v)), _) => (v.clone(), Source::Caller(f.clone())),
-        (None, Some(v)) => (v.clone(), Source::Global),
-        (None, None) => (s.default.clone(), Source::Default),
+    let (inherited, inherited_src) = match (&inp.caller, &inp.suite, &inp.global) {
+        (Some((f, v)), _, _) => (v.clone(), Source::Caller(f.clone())),
+        (None, Some((f, v)), _) => (v.clone(), Source::Suite(f.clone())),
+        (None, None, Some(v)) => (v.clone(), Source::Global),
+        (None, None, None) => (s.default.clone(), Source::Default),
     };
     let (family_value, family_src) = match &inp.own {
         Some(v) => (v.clone(), Source::Own),
@@ -365,6 +454,7 @@ pub fn resolve(s: &Setting, inp: Inputs) -> Resolved {
         source: source.word(),
         forced: inp.forced,
         global: inp.global,
+        suite: inp.suite.map(|(family, value)| Candidate { family, value }),
         caller: inp.caller.map(|(family, value)| Candidate { family, value }),
         own: inp.own,
         account: inp.account,
@@ -504,9 +594,9 @@ impl<'a> Layers<'a> {
         self.reads.prefs(self.ao_data, user)
     }
 
-    /// Every layer's value of `s` for `target`, with `caller` the family
-    /// whose command is running (if any) and `user` the account.
-    pub fn inputs(&self, s: &Setting, target: &str, caller: Option<&str>, user: Option<&str>) -> Inputs {
+    /// Every layer's value of `s` for `target`, with `run` who runs it
+    /// ([`Run`]; a caller alone is `Some(family)`) and `user` the account.
+    pub fn inputs<'r>(&self, s: &Setting, target: &str, run: impl Into<Run<'r>>, user: Option<&str>) -> Inputs {
         let account = match (s.is_user(), user) {
             (true, Some(u)) => self.prefs(u).get(&s.key).and_then(|v| validate(s, v).ok()),
             _ => None,
@@ -516,17 +606,19 @@ impl<'a> Layers<'a> {
         }
         let global = self.layer_value(GLOBAL, s);
         let own = if target == GLOBAL { None } else { self.layer_value(target, s) };
-        let caller = caller.filter(|c| self.deps.runs(c, target)).and_then(|c| self.layer_value(c, s).map(|v| (c.to_string(), v)));
+        let run = run.into().of(self.deps, s, target);
+        let held = |f: &str| self.layer_value(f, s).map(|v| (f.to_string(), v));
+        let (suite, caller) = (run.suite.and_then(held), run.caller.and_then(held));
         let candidates = if caller.is_none() && target != GLOBAL {
-            self.deps.callers_of(target).into_iter().filter_map(|f| self.layer_value(&f, s).map(|value| Candidate { family: f, value })).collect()
+            self.deps.callers_of(target).into_iter().filter(|f| suite.as_ref().is_none_or(|(x, _)| x != f)).filter_map(|f| self.layer_value(&f, s).map(|value| Candidate { family: f, value })).collect()
         } else {
             Vec::new()
         };
-        Inputs { global, caller, own, account, forced: self.forced(s), candidates }
+        Inputs { global, suite, caller, own, account, forced: self.forced(s), candidates }
     }
 
-    pub fn resolve(&self, s: &Setting, target: &str, caller: Option<&str>, user: Option<&str>) -> Resolved {
-        resolve(s, self.inputs(s, target, caller, user))
+    pub fn resolve<'r>(&self, s: &Setting, target: &str, run: impl Into<Run<'r>>, user: Option<&str>) -> Resolved {
+        resolve(s, self.inputs(s, target, run, user))
     }
 
     /// A WRITE IS REFUSED BELOW A FORCED GLOBAL, naming the forcing layer.

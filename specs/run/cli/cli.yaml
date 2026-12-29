@@ -204,6 +204,14 @@ commands:
             type: string
             value: RUN_FAMILY
             env: AO_RUN_FAMILY
+          suite:
+            help: |-
+              The suite the command is started through — its values
+              are the defaults it gives everything that runs under it
+              (default: AO_RUN_SUITE)
+            type: string
+            value: RUN_SUITE
+            env: AO_RUN_SUITE
           output:
             help: |-
               The form of the answer: text or json
@@ -395,6 +403,14 @@ commands:
             type: string
             value: RUN_FAMILY
             env: AO_RUN_FAMILY
+          suite:
+            help: |-
+              The suite the command is started through — its values
+              are the defaults it gives everything that runs under it
+              (default: AO_RUN_SUITE)
+            type: string
+            value: RUN_SUITE
+            env: AO_RUN_SUITE
           output:
             help: |-
               The form of the answer: text or json
@@ -915,6 +931,7 @@ commands:
             - account
             - node
             - for
+            - suite
             - output
           get policy:
             about: Show the stored policies, or one of them by name
@@ -944,6 +961,7 @@ commands:
             - family
             - group
             - for
+            - suite
             - output
           list versions:
             about: |-

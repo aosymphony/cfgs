@@ -26,6 +26,7 @@ topic: configs
 | `AO_CFGS_CATALOGUE_ROOT` | `--catalogue-root`: read the catalogues of a fleet of checkouts (`<dir>/ao-*/specs/configs/settings.yaml`) instead of the installed ones |
 | `AO_FLEET_ROOT` | with no catalogue installed, the fleet of checkouts the installation records |
 | `AO_RUN_FAMILY` | `--for`: the family whose command is running; wfen sets it for every run |
+| `AO_RUN_SUITE` | `--suite`: the suite the command was started through; `aoex <suite> …` and the suite's GUI set it |
 | `AO_ROLES_FILE` | the roles file for the permission check (default `$AO_HOME/config/roles.yaml`) |
 
 - The `aoex` dispatcher sets `AO_HOME` and `AO_DATA` from `$AO_HOME/config/ao.env`.

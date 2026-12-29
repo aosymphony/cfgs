@@ -179,8 +179,8 @@ shell already carries the variable.
 
 ```
 aoex cfgs help [<family>|<group>|<family>.<group>|<key>]
-aoex cfgs list keys [--catalogue-family F] [--family F] [--group G] [--scope user|instance|estate] [--for P] [--output json]
-aoex cfgs get key --key <key> [--family F] [--account A] [--node N] [--for P] [--output json]
+aoex cfgs list keys [--catalogue-family F] [--family F] [--group G] [--scope user|instance|estate] [--for P] [--suite S] [--output json]
+aoex cfgs get key --key <key> [--family F] [--account A] [--node N] [--for P] [--suite S] [--output json]
 aoex cfgs set key --key <key> --value <value> [--family F | --account A | --node N]
 aoex cfgs reset key --key <key> [--family F | --account A | --node N]
 aoex cfgs reset key --group G [--family F]
@@ -206,10 +206,11 @@ aoex cfgs rollout key --key K --value V --nodes A,B,… [--bake-secs S] [--healt
   configuration (family ao: every key-value), with `--family F` F's (its own
   catalogue's key-values, every layered one, its GUI daemon's switches). A
   family that runs F and holds a value is named as a candidate (`; in a run
-  of prot=zip`); `--for P` (default `AO_RUN_FAMILY`) resolves as in P's run.
+  of prot=zip`); `--for P` (default `AO_RUN_FAMILY`) resolves as in P's run,
+  `--suite S` (default `AO_RUN_SUITE`) as in a call through the suite S.
 - **`get key`** — one key-value for one family (`get key --key <key> --family <family>`, without a
   family the global one): `pkct: <key> = <value>   [<source>]`, then every
-  layer — `global` (FORCED when it is), the running family, `own`, `account`,
+  layer — `global` (FORCED when it is), `suite <family>`, the running family, `own`, `account`,
   the candidates — and what **reset to inherited** gives. A key-value that is
   not layered says `one value, not inherited` and its source (`host`, the
   daemon's, `default`).
@@ -376,9 +377,10 @@ whose code reads it) the value in force is, from the weakest to the strongest:
 |---|---|---|
 | 1 | the catalogue's default | the catalogue |
 | 2 | **global** — family ao's value | ao's layer |
-| 3 | **the running product or suite** — the family whose command is running (`AO_RUN_FAMILY`, which wfen sets for every run), when its install closure (family ao `specs/deploy/family-deps.yaml`, `require-all`) holds the target: the default it gives the substrates it runs | that family's layer |
-| 4 | **own** — the target's own value: a substrate's own value beats the product's | the target's layer |
-| 5 | **account** — an account's own value, for a per-account key-value (appearance, tables, messages) | the account's preferences |
+| 3 | **the suite** the command was started through (`aoex <suite> …`, the suite's GUI; `AO_RUN_SUITE`): the defaults it gives everything that runs under it | the suite's layer |
+| 4 | **the running product** — the family whose command is running (`AO_RUN_FAMILY`, which wfen sets for every run), when its install closure (family ao `specs/deploy/family-deps.yaml`, `require-all`) holds the target: the default it gives the substrates it runs | that family's layer |
+| 5 | **own** — the target's own value: a substrate's own value beats the product's and the suite's | the target's layer |
+| 6 | **account** — an account's own value, for a per-account key-value (appearance, tables, messages) | the account's preferences |
 
 and over all of them a **forced global**: family ao forces a key-value, or a
 whole group, and its value holds for every family and every account; below it
@@ -386,6 +388,16 @@ the item is read-only ("forced by global") and a set is refused, naming the
 forcing layer (`… forced by global (family ao, its group tables) — only the
 global value counts; lifting it needs configure on ao`). A reset below a force
 is allowed: it removes a value that does not count while the force holds.
+
+**The suite of a call** (`AO_RUN_SUITE`):
+
+- It is set when a command is started through a suite, on the command line or in the suite's GUI. Without a suite nothing changes.
+- The outermost suite counts: a suite that calls another suite keeps its own settings in force for everything below.
+- It holds for the products and the substrates of the call, in nested workflows, for a queued run, on another node and after a resume. The run's record names it (`suite`).
+- A command, a schedule or a trigger stored through a suite keeps it in its record and runs with the same settings later. A change made without a suite leaves it as it is.
+- It only chooses defaults and is never a right: anybody can set a variable. A key-value that guards something (rights, sign-in, secrets, gates, the audit trail) never takes a suite's value, and a forced global value stays in force.
+- A name that is no suite, or a suite that is not installed, is ignored with a warning.
+- User exits take no suite: a suite cannot switch off an exit of the estate.
 
 **A substrate run by two products** takes the value of the one whose command is
 running: pkct in a pkgm run takes pkgm's value, in a prot run prot's. **Outside
@@ -396,7 +408,7 @@ any family whose closure holds the target, whatever its class (pkgm is
 `CLASS=substrate` in its repo.conf and still gives pkct its value in a pkgm
 run); the global family ao is never a caller.
 
-**Every value says its source**: `default` · `global` · `<family>` (the running
+**Every value says its source**: `default` · `global` · `suite <family>` · `<family>` (the running
 one) · `own` · `account` · `forced` — and, for a key-value that is not layered,
 `host` (an environment file), `estate`, the daemon's `own` or `start flag`.
 **Reset to inherited** removes one layer's value: the account's (back to the
@@ -417,9 +429,10 @@ An environment key-value (store `ao-env`, `env-file`) has the same layers, in th
 |---|---|---|
 | 1 | the catalogue's default | the catalogue |
 | 2 | **global** — the host's line | its environment file, as always |
-| 3 | **the running product or suite** | that family's `$AO_DATA/<family>/cfgs/env.json` |
-| 4 | **own** | the target family's `$AO_DATA/<family>/cfgs/env.json` |
-| 5 | **account** — only for a key-value with `accounts: true` | `$AO_DATA/ao/cfgs/env-accounts/<account>.json` (0600) |
+| 3 | **the suite** the command was started through | that suite's `$AO_DATA/<suite>/cfgs/env.json` |
+| 4 | **the running product** | that family's `$AO_DATA/<family>/cfgs/env.json` |
+| 5 | **own** | the target family's `$AO_DATA/<family>/cfgs/env.json` |
+| 6 | **account** — only for a key-value with `accounts: true` | `$AO_DATA/ao/cfgs/env-accounts/<account>.json` (0600) |
 
 - `aoex cfgs set key --key <key> --value <value> --family F` writes F's own value; without `--family`, or with `--family ao`, the host's line is written.
 - `aoex cfgs force key --key <key> | --group <group>` makes the host's value hold over every family and account.

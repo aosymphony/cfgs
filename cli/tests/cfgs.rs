@@ -84,6 +84,7 @@ impl Estate {
             .env_remove("AO_ROLES_FILE")
             .env_remove("AO_USERS_FILE")
             .env_remove("AO_RUN_FAMILY")
+            .env_remove("AO_RUN_SUITE")
             .env("AO_FORMER_AS_OF", "1.1.70") // the release before the refusal: an old form still runs, with its warning
             .env_remove("AO_FORMER_QUIET")
             .env("USER", "anna");
@@ -222,6 +223,18 @@ fn global_and_family_configuration_on_the_command_line() {
     assert!(g.starts_with("pkct: demo.storage.archiver = tar   [global]") && g.contains("candidates  prot = zip"), "{g}");
     let g = ok(&["get", "key", "--family", "pkct", "--key", "demo.storage.archiver", "--for", "prot"]);
     assert!(g.starts_with("pkct: demo.storage.archiver = zip   [prot]"), "{g}");
+    // THE SUITE the call was started through: named as the layer that won, with a value it may not give said
+    std::fs::write(e.home.join("ao/REPOS.toml"), "[repo.ictm]\noffering = \"suite\"\n").unwrap();
+    std::fs::create_dir_all(e.home.join("ictm")).unwrap();
+    std::fs::create_dir_all(e.data.join("ictm/cfgs")).unwrap();
+    std::fs::write(e.data.join("ictm/cfgs/layer.json"), r#"{"values": {"demo.storage.archiver": "zip"}}"#).unwrap();
+    let g = ok(&["get", "key", "--family", "wfen", "--key", "demo.storage.archiver", "--suite", "ictm"]);
+    assert!(g.starts_with("wfen: demo.storage.archiver = zip   [suite ictm]") && g.contains("  suite ictm  zip   (the suite the command is started through)"), "{g}");
+    let l = out(&e.command(&["list", "keys", "--family", "wfen"]).env("AO_RUN_SUITE", "ictm").output().unwrap());
+    assert!(l.contains("[suite ictm"), "{l}");
+    let o = e.command(&["get", "key", "--family", "wfen", "--key", "demo.storage.archiver"]).env("AO_RUN_SUITE", "nope").output().unwrap();
+    assert!(o.status.success() && out(&o).contains("[global]") && err(&o).contains("warning: AO_RUN_SUITE=\"nope\" is ignored: not a suite"), "{}{}", out(&o), err(&o));
+    std::fs::remove_file(e.data.join("ictm/cfgs/layer.json")).unwrap();
     // the running family from the engine's AO_RUN_FAMILY
     let o = Command::new(env!("CARGO_BIN_EXE_aoex-cfgs")).args(["get", "key", "--family", "pkct", "--key", "demo.storage.archiver"]).env("AO_HOME", &e.home).env("AO_DATA", &e.data).env("HOME", &e.user_home).env("AO_RUN_FAMILY", "prot").output().unwrap();
     assert!(out(&o).contains("= zip   [prot]"), "{}", out(&o));

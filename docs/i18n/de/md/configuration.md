@@ -180,8 +180,8 @@ die Shell die Variable schon trägt.
 
 ```
 aoex cfgs help [<family>|<group>|<family>.<group>|<key>]
-aoex cfgs list keys [--catalogue-family F] [--family F] [--group G] [--scope user|instance|estate] [--for P] [--output json]
-aoex cfgs get key --key <key> [--family F] [--account A] [--node N] [--for P] [--output json]
+aoex cfgs list keys [--catalogue-family F] [--family F] [--group G] [--scope user|instance|estate] [--for P] [--suite S] [--output json]
+aoex cfgs get key --key <key> [--family F] [--account A] [--node N] [--for P] [--suite S] [--output json]
 aoex cfgs set key --key <key> --value <value> [--family F | --account A | --node N]
 aoex cfgs reset key --key <key> [--family F | --account A | --node N]
 aoex cfgs reset key --group G [--family F]
@@ -209,7 +209,7 @@ aoex cfgs rollout key --key K --value V --nodes A,B,… [--bake-secs S] [--healt
   GUI-Daemons). Eine Familie, die F ausführt und einen Wert hält, wird als Kandidat
   genannt (`; in a run
   of prot=zip`); `--for P` (Standard `AO_RUN_FAMILY`) löst auf wie
-  in einem Lauf von P.
+  in einem Lauf von P, `--suite S` (Standard `AO_RUN_SUITE`) wie in einem Aufruf über die Suite S.
 - **`get key`** — ein Schlüsselwert für eine Familie (`get key --key <key> --family <family>`,
   ohne Familie der globale): `pkct: <key> = <value>   [<source>]`, dann jede
   Ebene — `global` (FORCED, wenn erzwungen), die laufende Familie, `own`, `account`,
@@ -380,9 +380,10 @@ deren Code ihn liest) ist der geltende Wert, vom schwächsten zum stärksten:
 |---|---|---|
 | 1 | der Standard des Katalogs | der Katalog |
 | 2 | **global** — der Wert der Familie ao | die Ebene von ao |
-| 3 | **das laufende Produkt oder die laufende Suite** — die Familie, deren Kommando läuft (`AO_RUN_FAMILY`, das wfen für jeden Lauf setzt), wenn ihre Installationshülle (Familie ao `specs/deploy/family-deps.yaml`, `require-all`) das Ziel enthält: der Standard, den sie den Substraten gibt, die sie ausführt | die Ebene dieser Familie |
-| 4 | **own** — der eigene Wert des Ziels: der eigene Wert eines Substrats schlägt den des Produkts | die Ebene des Ziels |
-| 5 | **account** — der eigene Wert eines Kontos, für einen Schlüsselwert je Konto (appearance, tables, messages) | die Präferenzen des Kontos |
+| 3 | **die Suite**, über die das Kommando gestartet wurde (`aoex <suite> …`, die GUI der Suite; `AO_RUN_SUITE`): die Standards, die sie allem gibt, was unter ihr läuft | die Ebene der Suite |
+| 4 | **das laufende Produkt** — die Familie, deren Kommando läuft (`AO_RUN_FAMILY`, das wfen für jeden Lauf setzt), wenn ihre Installationshülle (Familie ao `specs/deploy/family-deps.yaml`, `require-all`) das Ziel enthält: der Standard, den sie den Substraten gibt, die sie ausführt | die Ebene dieser Familie |
+| 5 | **own** — der eigene Wert des Ziels: der eigene Wert eines Substrats schlägt den des Produkts und den der Suite | die Ebene des Ziels |
+| 6 | **account** — der eigene Wert eines Kontos, für einen Schlüsselwert je Konto (appearance, tables, messages) | die Präferenzen des Kontos |
 
 und über allen ein **erzwungener globaler Wert**: Die Familie ao erzwingt einen
 Schlüsselwert oder eine ganze Gruppe, und ihr Wert gilt für jede Familie und jedes
@@ -390,6 +391,16 @@ Konto; darunter ist der Eintrag schreibgeschützt („forced by global“), und 
 wird abgelehnt, mit Nennung der erzwingenden Ebene (`… forced by global (family ao, its group tables) — only the
 global value counts; lifting it needs configure on ao`). Ein Zurücksetzen unter einem
 Erzwingen ist erlaubt: Es entfernt einen Wert, der nicht zählt, solange das Erzwingen gilt.
+
+**Die Suite eines Aufrufs** (`AO_RUN_SUITE`):
+
+- Sie wird gesetzt, wenn ein Kommando über eine Suite gestartet wird, auf der Kommandozeile oder in der GUI der Suite. Ohne Suite ändert sich nichts.
+- Die äußerste Suite zählt: Ruft eine Suite eine andere auf, gelten darunter weiter ihre eigenen Einstellungen.
+- Sie gilt für die Produkte und Substrate des Aufrufs, in geschachtelten Workflows, für einen Lauf aus der Warteschlange, auf einem anderen Knoten und nach einem Fortsetzen. Der Datensatz des Laufs nennt sie (`suite`).
+- Ein Kommando, ein Zeitplan oder ein Auslöser, der über eine Suite gespeichert wurde, behält sie in seinem Datensatz und läuft später mit denselben Einstellungen. Eine Änderung ohne Suite lässt sie, wie sie ist.
+- Sie wählt nur Standards und ist nie ein Recht: Jeder kann eine Variable setzen. Ein Schlüsselwert, der etwas schützt (Rechte, Anmeldung, Geheimnisse, Gates, die Prüfspur), nimmt nie den Wert einer Suite, und ein erzwungener globaler Wert bleibt in Kraft.
+- Ein Name, der keine Suite ist, oder eine nicht installierte Suite wird mit einer Warnung übergangen.
+- User-Exits nehmen keine Suite: Eine Suite kann keinen Exit der Installation abschalten.
 
 **Ein Substrat, das zwei Produkte ausführen**, nimmt den Wert desjenigen, dessen Kommando
 läuft: pkct in einem Lauf von pkgm nimmt den Wert von pkgm, in einem Lauf von prot den
@@ -400,7 +411,7 @@ jede Familie, deren Hülle das Ziel enthält, gleich welcher Klasse (pkgm ist
 `CLASS=substrate` in seiner repo.conf und gibt pkct trotzdem in einem Lauf von pkgm
 seinen Wert); die globale Familie ao ist nie ein Aufrufer.
 
-**Jeder Wert nennt seine Quelle**: `default` · `global` · `<family>` (die laufende)
+**Jeder Wert nennt seine Quelle**: `default` · `global` · `suite <family>` · `<family>` (die laufende)
 · `own` · `account` · `forced` — und für einen nicht geschichteten Schlüsselwert
 `host` (eine Umgebungsdatei), `estate`, das `own` des Daemons oder `start flag`.
 **Reset to inherited** entfernt den Wert einer Ebene: den des Kontos (zurück zum Wert der
@@ -421,9 +432,10 @@ Ein Umgebungs-Schlüsselwert (Speicher `ao-env`, `env-file`) hat dieselben Ebene
 |---|---|---|
 | 1 | der Standard des Katalogs | der Katalog |
 | 2 | **global** — die Zeile des Hosts | seine Umgebungsdatei, wie immer |
-| 3 | **das laufende Produkt oder die laufende Suite** | `$AO_DATA/<family>/cfgs/env.json` dieser Familie |
-| 4 | **own** | `$AO_DATA/<family>/cfgs/env.json` der Zielfamilie |
-| 5 | **account** — nur für einen Schlüsselwert mit `accounts: true` | `$AO_DATA/ao/cfgs/env-accounts/<account>.json` (0600) |
+| 3 | **die Suite**, über die das Kommando gestartet wurde | `$AO_DATA/<suite>/cfgs/env.json` dieser Suite |
+| 4 | **das laufende Produkt** | `$AO_DATA/<family>/cfgs/env.json` dieser Familie |
+| 5 | **own** | `$AO_DATA/<family>/cfgs/env.json` der Zielfamilie |
+| 6 | **account** — nur für einen Schlüsselwert mit `accounts: true` | `$AO_DATA/ao/cfgs/env-accounts/<account>.json` (0600) |
 
 - `aoex cfgs set key --key <key> --value <value> --family F` schreibt den eigenen Wert von F; ohne `--family` oder mit `--family ao` wird die Zeile des Hosts geschrieben.
 - `aoex cfgs force key --key <key> | --group <group>` lässt den Wert des Hosts über jeder Familie und jedem Konto gelten.
