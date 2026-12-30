@@ -5,6 +5,7 @@
 name: list versions
 kind: atomic
 group: execute
+after_loss: repeatable
 description: |-
   The versions: every change of the audit numbered, the value before and after, and whether a rollback can put it back
 runner: shell

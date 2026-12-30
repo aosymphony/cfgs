@@ -5,6 +5,7 @@
 name: export keys
 kind: atomic
 group: execute
+after_loss: recognises-itself
 description: |-
   Write the configuration as one YAML file: every value stored at a layer and every forced key
 runner: shell

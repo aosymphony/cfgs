@@ -95,6 +95,18 @@ fn records(ctx: &Ctx, s: &Setting, doc: &mut exchange::Document) {
     }
 }
 
+/// The answer of the start that did the work.
+pub(crate) fn say_once(done: fndn_prim::once::Once<String>) {
+    use fndn_prim::once::{Once, ALREADY};
+    match done {
+        Once::Done(said) => println!("{said}"),
+        Once::Already(said) => {
+            eprintln!("{ALREADY}");
+            println!("{said}");
+        }
+    }
+}
+
 /// `export keys`: the document on stdout or into `--file`.
 pub(crate) fn export(ctx: &Ctx, catalogue: Option<&str>, group: Option<&str>, file: Option<&Path>) -> Result<(), String> {
     let doc = collect(ctx, catalogue, group)?;
@@ -102,9 +114,41 @@ pub(crate) fn export(ctx: &Ctx, catalogue: Option<&str>, group: Option<&str>, fi
     match file.filter(|f| f.as_os_str() != "-") {
         None => print!("{text}"),
         Some(f) => {
-            exchange::write_file(f, &text)?;
-            println!("exported {} value(s) and {} forced key(s) to {}", doc.values.len(), doc.forced.len(), f.display());
+            let said = format!("exported {} value(s) and {} forced key(s) to {}", doc.values.len(), doc.forced.len(), f.display());
+            // a repeated start of a workflow step does not write over what became of the file since
+            match fndn_prim::once::Work::here("cfgs export keys") {
+                None => {
+                    exchange::write_file(f, &text)?;
+                    println!("{said}");
+                }
+                Some(w) => {
+                    if let Some(d) = f.parent() {
+                        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+                    }
+                    let done = w.file(f, |new| exchange::write_file(new, &text).map(|()| said).map_err(std::io::Error::other));
+                    say_once(done.map_err(|e| format!("{}: {e}", f.display()))?);
+                }
+            }
         }
+    }
+    Ok(())
+}
+
+/// `set key` ONCE for a step of a workflow run: a repeated start of the step
+/// does not set back what somebody has set since. The mark is beside the
+/// settings, in $AO_DATA/cfgs/once.
+pub(crate) fn set_once(ctx: &Ctx, key: &str, value: &str, family: Option<&str>, set: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    let Some(w) = fndn_prim::once::Work::here(&format!("cfgs set key {key}")).filter(|_| !ctx.dry) else { return set() };
+    let marks = ctx.env.data()?.join("cfgs").join("once");
+    let is = || {
+        let s = find(ctx.cats, key)?;
+        let e = exchange::Entry::at(key, if family.is_some_and(|f| f != GLOBAL) { "family" } else { "global" }, family, None, Value::String(value.into()));
+        let so = layered(s) && held(ctx, s, &e)? == Some(validate(s, &e.value)?);
+        Ok::<_, String>(so.then(|| format!("{key} is {value} already")))
+    };
+    let done = w.state(&marks, || is().map_err(std::io::Error::other), || set().map(|()| format!("{key} = {value}")).map_err(std::io::Error::other)).map_err(|e| e.to_string())?;
+    if matches!(done, fndn_prim::once::Once::Already(_)) {
+        say_once(done);
     }
     Ok(())
 }

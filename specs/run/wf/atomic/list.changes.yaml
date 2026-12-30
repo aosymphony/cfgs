@@ -5,6 +5,7 @@
 name: list changes
 kind: atomic
 group: execute
+after_loss: repeatable
 description: |-
   The changes of the key-values: who set, reset or forced which, where, when, and from what to what
 runner: shell

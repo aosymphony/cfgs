@@ -94,6 +94,7 @@ commands:
           running switches are no part of it. `import keys` reads the file
           back. The file is written whole, mode 0600; without --file the
           document goes to stdout. It changes nothing.
+        after_loss: recognises-itself
         parameters:
           catalogue-family:
             help: |-
@@ -790,6 +791,7 @@ commands:
           the global value — and the command names the service that must
           restart; with --family F it is F's own value, handed to F's
           commands. A GUI daemon's switch goes to its daemon.
+        after_loss: recognises-itself
         parameters:
           key:
             help: |-
