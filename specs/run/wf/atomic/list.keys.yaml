@@ -5,6 +5,7 @@
 name: list keys
 kind: atomic
 group: execute
+after_loss: repeatable
 description: |-
   List the keys by group with their values in force and where each comes from
 runner: shell
