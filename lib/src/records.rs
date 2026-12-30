@@ -154,21 +154,16 @@ fn set_in(m: &mut Mapping, path: &[String], v: Option<&Value>) -> Option<Value> 
 }
 
 /// SET (Some) or RESET (None) the value at `path`; the value before is
-/// returned. The file is written whole, mode 0644, its directory made.
+/// returned. The file is written whole under its lock (a new one 0644), its directory made.
 pub fn set(file: &Path, path: &[String], v: Option<&Value>, head: &str) -> Result<Option<Value>, String> {
-    use std::os::unix::fs::PermissionsExt;
-    let mut m = load(file)?;
-    let old = set_in(&mut m, path, v);
-    let body = serde_yaml::to_string(&Y::Mapping(m)).map_err(|e| e.to_string())?;
-    if let Some(d) = file.parent() {
-        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
-    }
-    let tmp = file.with_extension(format!("yaml.{}.tmp", std::process::id()));
-    let text = if body.trim() == "{}" { head.to_string() } else { format!("{head}{body}") };
-    std::fs::write(&tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644));
-    std::fs::rename(&tmp, file).map_err(|e| format!("{}: {e}", file.display()))?;
-    Ok(old)
+    crate::doc::locked(file, || {
+        let mut m = load(file)?;
+        let old = set_in(&mut m, path, v);
+        let body = serde_yaml::to_string(&Y::Mapping(m)).map_err(|e| e.to_string())?;
+        let text = if body.trim() == "{}" { head.to_string() } else { format!("{head}{body}") };
+        crate::doc::replace(file, text.as_bytes(), 0o644, false)?;
+        Ok(old)
+    })
 }
 
 /// The head a records file is written with.

@@ -725,15 +725,29 @@ pub fn load(ao_home: &Path, layer: &str) -> Result<ExitsFile, String> {
     }
 }
 
+/// CHANGE A LAYER'S FILE under its lock, from what is there; `change` answers
+/// whether anything is to be written.
+fn change(ao_home: &Path, layer: &str, change: impl FnOnce(&mut ExitsFile) -> Result<bool, String>) -> Result<Option<PathBuf>, String> {
+    let p = exits_path(ao_home, layer);
+    crate::doc::locked(&p, || {
+        let mut f = load(ao_home, layer)?;
+        if !change(&mut f)? {
+            return Ok(None);
+        }
+        write(ao_home, layer, &f).map(Some)
+    })
+}
+
 /// Write a layer's file (atomically).
 pub fn save(ao_home: &Path, layer: &str, f: &ExitsFile) -> Result<PathBuf, String> {
+    crate::doc::locked(&exits_path(ao_home, layer), || write(ao_home, layer, f))
+}
+
+fn write(ao_home: &Path, layer: &str, f: &ExitsFile) -> Result<PathBuf, String> {
     let p = exits_path(ao_home, layer);
-    let d = p.parent().expect("a layer file has a directory");
-    std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     let head = "# USER EXITS of this layer — attachments (ao-ao/docs/md/user-exits.md §4.2).\n# Written by `aoex <family> exits attach | detach`; may be edited by hand.\n";
-    let tmp = p.with_extension(format!("yaml.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, format!("{head}{}", serde_yaml::to_string(f).map_err(|e| e.to_string())?)).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &p).map_err(|e| format!("{}: {e}", p.display()))?;
+    let body = format!("{head}{}", serde_yaml::to_string(f).map_err(|e| e.to_string())?);
+    crate::doc::replace(&p, body.as_bytes(), 0o644, false)?;
     Ok(p)
 }
 
@@ -743,46 +757,51 @@ pub fn attach(ao_home: &Path, layer: &str, a: Attachment) -> Result<PathBuf, Str
     if !errs.is_empty() {
         return Err(errs.join("\n"));
     }
-    let mut f = load(ao_home, layer)?;
-    f.attachments.retain(|x| x.name != a.name);
-    f.attachments.push(a);
-    f.attachments.sort_by(|x, y| x.name.cmp(&y.name));
-    save(ao_home, layer, &f)
+    change(ao_home, layer, |f| {
+        f.attachments.retain(|x| x.name != a.name);
+        f.attachments.push(a);
+        f.attachments.sort_by(|x, y| x.name.cmp(&y.name));
+        Ok(true)
+    })?;
+    Ok(exits_path(ao_home, layer))
 }
 
 /// APPROVE: the account `by` approves the attachment `name` of a layer as
 /// it stands (`at`: RFC 3339). Refused for its maker, for one that needs
 /// no approval and for one that is approved and unchanged.
 pub fn approve(ao_home: &Path, layer: &str, name: &str, by: &str, at: &str) -> Result<PathBuf, String> {
-    let mut f = load(ao_home, layer)?;
-    let a = f.attachments.iter_mut().find(|x| x.name == name).ok_or_else(|| format!("no attachment {name} in {}", exits_path(ao_home, layer).display()))?;
-    match a.approval() {
-        Approval::NotNeeded => return Err(format!("attachment {name} needs no approval")),
-        Approval::Approved(who) => return Err(format!("attachment {name} is approved by {who} and unchanged")),
-        Approval::Pending(_) => {}
-    }
-    if by.trim().is_empty() {
-        return Err("the approving account is not known".into());
-    }
-    if a.maker.as_deref() == Some(by) {
-        return Err(format!("attachment {name} was attached by {by} — four eyes: another account approves it"));
-    }
-    a.approved_by = Some(by.to_string());
-    a.approved_at = Some(at.to_string());
-    a.approved_of = Some(a.fingerprint());
-    save(ao_home, layer, &f)
+    change(ao_home, layer, |f| {
+        let a = f.attachments.iter_mut().find(|x| x.name == name).ok_or_else(|| format!("no attachment {name} in {}", exits_path(ao_home, layer).display()))?;
+        match a.approval() {
+            Approval::NotNeeded => return Err(format!("attachment {name} needs no approval")),
+            Approval::Approved(who) => return Err(format!("attachment {name} is approved by {who} and unchanged")),
+            Approval::Pending(_) => {}
+        }
+        if by.trim().is_empty() {
+            return Err("the approving account is not known".into());
+        }
+        if a.maker.as_deref() == Some(by) {
+            return Err(format!("attachment {name} was attached by {by} — four eyes: another account approves it"));
+        }
+        a.approved_by = Some(by.to_string());
+        a.approved_at = Some(at.to_string());
+        a.approved_of = Some(a.fingerprint());
+        Ok(true)
+    })?;
+    Ok(exits_path(ao_home, layer))
 }
 
 /// DETACH: remove the attachment `name` from a layer; false when it has none.
 pub fn detach(ao_home: &Path, layer: &str, name: &str) -> Result<bool, String> {
-    let mut f = load(ao_home, layer)?;
-    let before = f.attachments.len();
-    f.attachments.retain(|x| x.name != name);
-    if f.attachments.len() == before {
+    if load(ao_home, layer)?.attachments.iter().all(|x| x.name != name) {
         return Ok(false);
     }
-    save(ao_home, layer, &f)?;
-    Ok(true)
+    let done = change(ao_home, layer, |f| {
+        let before = f.attachments.len();
+        f.attachments.retain(|x| x.name != name);
+        Ok(f.attachments.len() != before)
+    })?;
+    Ok(done.is_some())
 }
 
 /// Where an attachment in force comes from.

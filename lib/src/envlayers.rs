@@ -101,25 +101,28 @@ fn load(p: &Path) -> Map<String, Value> {
 /// [`load`] for a writer: a file that is there and cannot be read is an
 /// error, never an empty layer written over it.
 fn load_strict(p: &Path) -> Result<Map<String, Value>, String> {
-    match std::fs::read(p) {
-        Ok(b) => serde_json::from_slice::<EnvFile>(&b).map(|f| f.values).map_err(|e| format!("{}: {e}", p.display())),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Map::new()),
-        Err(e) => Err(format!("{}: {e}", p.display())),
+    match crate::doc::bytes(p)? {
+        Some(b) => serde_json::from_slice::<EnvFile>(&b).map(|f| f.values).map_err(|e| crate::doc::unreadable(p, e)),
+        None => Ok(Map::new()),
     }
 }
 
 fn save(p: &Path, values: Map<String, Value>, private: bool) -> Result<(), String> {
-    use std::os::unix::fs::PermissionsExt;
-    let said = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
-    let d = p.parent().expect("a layer file has a directory");
-    std::fs::create_dir_all(d).map_err(|e| said(d, e))?;
-    let tmp = p.with_extension(format!("json.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, serde_json::to_vec_pretty(&EnvFile { values }).map_err(|e| e.to_string())?).map_err(|e| said(&tmp, e))?;
+    let body = serde_json::to_vec_pretty(&EnvFile { values }).map_err(|e| e.to_string())?;
     if private {
-        std::fs::set_permissions(d, std::fs::Permissions::from_mode(0o700)).map_err(|e| said(d, e))?;
-        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600)).map_err(|e| said(&tmp, e))?;
+        private_dir(p)?;
+        return crate::doc::replace(p, &body, 0o600, true);
     }
-    std::fs::rename(&tmp, p).map_err(|e| said(p, e))
+    crate::doc::replace(p, &body, 0o644, false)
+}
+
+/// The directory of a private document, 0700.
+fn private_dir(p: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    let d = p.parent().expect("a layer file has a directory");
+    let said = |e: std::io::Error| format!("{}: {e}", d.display());
+    std::fs::create_dir_all(d).map_err(said)?;
+    std::fs::set_permissions(d, std::fs::Permissions::from_mode(0o700)).map_err(said)
 }
 
 /// WHERE A VALUE OVER THE HOST'S LINE IS WRITTEN.
@@ -245,15 +248,25 @@ impl EnvLayers<'_> {
             }
         }
         let p = at.path(self.ao_data)?;
-        let mut m = load_strict(&p)?;
-        match &typed {
-            Some(v) => {
-                m.insert(s.key.clone(), v.clone());
-            }
-            None if m.remove(&s.key).is_none() => return Ok(None),
-            None => {}
+        if typed.is_none() && !load_strict(&p)?.contains_key(&s.key) {
+            return Ok(None);
         }
-        save(&p, m, matches!(at, EnvAt::Account(_)))?;
+        let private = matches!(at, EnvAt::Account(_));
+        if private {
+            private_dir(&p)?;
+        }
+        crate::doc::locked(&p, || {
+            let mut m = load_strict(&p)?;
+            match &typed {
+                Some(v) => {
+                    m.insert(s.key.clone(), v.clone());
+                }
+                None => {
+                    m.remove(&s.key);
+                }
+            }
+            save(&p, m, private)
+        })?;
         Ok(typed)
     }
 }

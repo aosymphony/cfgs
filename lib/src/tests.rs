@@ -240,7 +240,103 @@ fn preferences_are_one_private_file_per_account_and_stay_in_ao_data() {
     assert_eq!(std::fs::metadata(stores::prefs_dir(&data)).unwrap().permissions().mode() & 0o777, 0o700);
     let files = walk(t.path());
     assert!(files.iter().all(|f| f.starts_with(&data)), "{files:?}");
-    assert_eq!(files.len(), 2, "{files:?}");
+    let documents: Vec<_> = files.iter().filter(|f| f.extension().is_some_and(|e| e == "json")).collect();
+    assert_eq!(documents.len(), 2, "each beside its lock and nothing else: {files:?}");
+    assert_eq!(files.len(), 4, "{files:?}");
+}
+
+/// A DOCUMENT THAT CANNOT BE UNDERSTOOD IS LEFT AS IT IS: read as empty, the
+/// next change wrote its own value over everything that stood there.
+#[test]
+fn a_change_never_replaces_a_file_it_cannot_read() {
+    let x = scratch();
+    let c = mini();
+    let archiver = c.get("demo.storage.archiver").unwrap();
+    let firm = c.get("demo.look.firm").unwrap();
+    let prefs = stores::prefs_path(&x.data, "anna").unwrap();
+    let layer = layers::layer_path(&x.data, "prot");
+    let global = layers::layer_path(&x.data, "ao");
+    let gui = stores::guip_state_dir(&x.data, "prot").join("config.json");
+    let change = |p: &Path| -> Result<(), String> {
+        if p == prefs {
+            stores::set_pref(&x.data, "anna", "k", Some(json!(1)))
+        } else if p == global {
+            layers::set_forced(&x.data, &layers::Item::Key(archiver.key.clone()), true)
+        } else if p == layer {
+            layers::set_layer_value(&x.data, "prot", archiver, Some(json!("zip")))
+        } else {
+            layers::set_layer_value(&x.data, "prot", firm, Some(json!("AKA")))
+        }
+    };
+    for p in [&prefs, &layer, &global, &gui] {
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        for torn in ["{\"values\":{\"a.b\":1", "[1,2]"] {
+            std::fs::write(p, torn).unwrap();
+            let e = change(p).unwrap_err();
+            assert!(e.contains("nothing was changed"), "{}: {e}", p.display());
+            assert_eq!(std::fs::read_to_string(p).unwrap(), torn);
+        }
+        // nothing in it: nothing to lose
+        std::fs::write(p, "").unwrap();
+        change(p).unwrap();
+        assert!(std::fs::metadata(p).unwrap().len() > 2);
+    }
+}
+
+/// CHANGES AT THE SAME MOMENT: every one of them is there afterwards.
+#[test]
+fn changes_at_the_same_moment_are_all_kept() {
+    const N: usize = 8;
+    let x = scratch();
+    let c = mini();
+    let home = x.data.join("home");
+    std::fs::create_dir_all(home.join("config")).unwrap();
+    let env = home.join("config/demo.env");
+    let rec = home.join("config/moni/ruleset.yaml");
+    let gui = stores::guip_state_dir(&x.data, "prot").join("config.json");
+    let s = c.get("demo.storage.archiver").unwrap();
+    let start = std::sync::Barrier::new(N);
+    std::thread::scope(|t| {
+        for i in 0..N {
+            let (x, start, env, rec, gui) = (&x, &start, &env, &rec, &gui);
+            t.spawn(move || {
+                let mut own = s.clone();
+                own.key = format!("demo.storage.archiver-{i}");
+                start.wait();
+                for n in 0..5 {
+                    let k = format!("k{i}-{n}");
+                    stores::set_pref(&x.data, "anna", &k, Some(json!(n))).unwrap();
+                    stores::set_json_field(gui, &k, Some(json!(n)), json!({})).unwrap();
+                    stores::set_env_value(env, &format!("K{i}_{n}"), Some("1")).unwrap();
+                    records::set(rec, &["rules".into(), k.clone()], Some(&json!(n)), "# head\n").unwrap();
+                }
+                layers::set_layer_value(&x.data, "ao", &own, Some(json!("zip"))).unwrap();
+                layers::set_forced(&x.data, &layers::Item::Key(own.key.clone()), true).unwrap();
+            });
+        }
+    });
+    assert_eq!(stores::load_prefs(&x.data, "anna").len(), N * 5);
+    assert_eq!(serde_json::from_slice::<serde_json::Map<String, Value>>(&std::fs::read(&gui).unwrap()).unwrap().len(), N * 5);
+    assert_eq!(std::fs::read_to_string(&env).unwrap().lines().count(), N * 5);
+    let rules = records::get(&rec, &["rules".into()]).unwrap().unwrap();
+    assert_eq!(rules.as_object().unwrap().len(), N * 5);
+    let g = layers::load_layer(&x.data, "ao");
+    assert_eq!((g.values.len(), g.forced.len()), (N, N));
+}
+
+/// A file an administrator closed stays closed.
+#[test]
+fn an_environment_file_keeps_its_mode() {
+    use std::os::unix::fs::PermissionsExt;
+    let t = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(t.path().join("config")).unwrap();
+    let f = t.path().join("config/demo.env");
+    std::fs::write(&f, "A=1\n").unwrap();
+    for mode in [0o640, 0o600, 0o664] {
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(mode)).unwrap();
+        stores::set_env_value(&f, "B", Some("2")).unwrap();
+        assert_eq!(std::fs::metadata(&f).unwrap().permissions().mode() & 0o777, mode);
+    }
 }
 
 #[test]
