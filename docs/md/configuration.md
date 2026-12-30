@@ -355,7 +355,7 @@ of the Configuration window's windows, of `list keys` and of `help`:
 | resources | workers, pools, threads, parallel steps, caps, the overload thresholds, timeouts |
 | storage | chain roots, stores and state directories, archivers, compression, container size, copies, record retention |
 | ceph | the estate's Ceph cluster as desired state: the pools' placement groups, bulk and autoscaler, the OSD memory target and scheduler profile, the MDS cache (`ao.ceph.*`; compared and applied by `ceph-desired.py` of the family bnch's `scripts/nodes`) |
-| connections | endpoints, URLs, ports, TLS, the firewall, the Collabora and dmsp addresses, connection directories |
+| connections | endpoints, URLs, ports, TLS, the firewall, the Collabora and docp addresses, connection directories |
 | security | access, the login options, authorization errors, roles, service accounts, key references |
 | ai | the AI providers, their keys (by reference), the provider manifests |
 | documents | the document engine, the document types, the translation engine, the message catalogue |

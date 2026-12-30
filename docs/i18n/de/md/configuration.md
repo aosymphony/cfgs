@@ -358,7 +358,7 @@ der Fenster des Fensters Configuration, von `list keys` und von `help`:
 | resources | Worker, Pools, Threads, parallele Schritte, Obergrenzen, die Überlast-Schwellwerte, Timeouts |
 | storage | Ketten-Wurzeln, Speicher und Zustandsverzeichnisse, Archivierer, Kompression, Containergröße, Kopien, Aufbewahrung von Datensätzen |
 | ceph | der Ceph-Cluster des Bestands als Sollzustand: die Placement Groups der Pools, bulk und Autoscaler, das OSD-Speicherziel und Scheduler-Profil, der MDS-Cache (`ao.ceph.*`; verglichen und angewendet von `ceph-desired.py` in `scripts/nodes` der Familie bnch) |
-| connections | Endpunkte, URLs, Ports, TLS, die Firewall, die Adressen von Collabora und dmsp, Verbindungsverzeichnisse |
+| connections | Endpunkte, URLs, Ports, TLS, die Firewall, die Adressen von Collabora und docp, Verbindungsverzeichnisse |
 | security | Zugriff, die Anmeldeoptionen, Autorisierungsfehler, Rollen, Dienstkonten, Schlüsselreferenzen |
 | ai | die KI-Provider, ihre Schlüssel (per Referenz), die Provider-Manifeste |
 | documents | die Dokument-Engine, die Dokumenttypen, die Übersetzungs-Engine, der Meldungskatalog |

@@ -27,7 +27,7 @@ groups:
     help: The estate's Ceph cluster as desired state — the pools' placement groups, bulk and autoscaler, the OSDs' memory target and scheduler profile, the MDS cache; compared with the cluster and applied (four eyes, health-gated, one change at a time) by the node kit's ceph-desired step.
   - id: connections
     title: connections
-    help: Endpoints, addresses and URLs, ports, TLS, the firewall, the Collabora and dmsp addresses, shared connection directories.
+    help: Endpoints, addresses and URLs, ports, TLS, the firewall, the Collabora and docp addresses, shared connection directories.
   - id: security
     title: security
     help: Access, the login options, how authorization errors are reported, roles, service accounts and references to keys.
