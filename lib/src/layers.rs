@@ -256,12 +256,22 @@ pub fn load_layer(ao_data: &Path, family: &str) -> LayerFile {
 }
 
 fn save_layer(ao_data: &Path, family: &str, l: &LayerFile) -> Result<(), String> {
+    crate::doc::replace(&layer_path(ao_data, family), &serde_json::to_vec_pretty(l).map_err(|e| e.to_string())?, 0o644, false)
+}
+
+/// CHANGE A LAYER FILE: under its lock, from what is there. A file that cannot
+/// be read stays as it is (read as empty, the next change wrote only its own
+/// value: every other one and the forced marks were gone).
+fn change_layer(ao_data: &Path, family: &str, change: impl FnOnce(&mut LayerFile)) -> Result<(), String> {
     let p = layer_path(ao_data, family);
-    let d = p.parent().expect("a layer file has a directory");
-    std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
-    let tmp = p.with_extension(format!("json.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, serde_json::to_vec_pretty(l).map_err(|e| e.to_string())?).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &p).map_err(|e| format!("{}: {e}", p.display()))
+    crate::doc::locked(&p, || {
+        let mut l = match crate::doc::bytes(&p)? {
+            Some(b) => serde_json::from_slice(&b).map_err(|e| crate::doc::unreadable(&p, e))?,
+            None => LayerFile::default(),
+        };
+        change(&mut l);
+        save_layer(ao_data, family, &l)
+    })
 }
 
 fn gui_config(ao_data: &Path, family: &str) -> PathBuf {
@@ -287,18 +297,14 @@ pub fn set_layer_value(ao_data: &Path, family: &str, s: &Setting, v: Option<Valu
     match s.store.as_str() {
         // absent = inherited: a missing file starts EMPTY, not with defaults
         "guip-config" => stores::set_json_field(&gui_config(ao_data, family), &s.store_field(), v, Value::Object(Map::new())).map(|_| ()),
-        _ => {
-            let mut l = load_layer(ao_data, family);
-            match v {
-                Some(v) => {
-                    l.values.insert(s.key.clone(), v);
-                }
-                None => {
-                    l.values.remove(&s.key);
-                }
+        _ => change_layer(ao_data, family, |l| match v {
+            Some(v) => {
+                l.values.insert(s.key.clone(), v);
             }
-            save_layer(ao_data, family, &l)
-        }
+            None => {
+                l.values.remove(&s.key);
+            }
+        }),
     }
 }
 
@@ -335,22 +341,22 @@ pub(crate) fn force_names(ao_data: &Path, s: &Setting) -> bool {
 
 /// Force (true) or free (false) a setting or a group.
 pub fn set_forced(ao_data: &Path, item: &Item, on: bool) -> Result<(), String> {
-    let mut g = load_layer(ao_data, GLOBAL);
-    let (list, name) = match item {
-        Item::Key(k) => (&mut g.forced, k),
-        Item::Group(x) => {
-            if crate::groups::get(x).is_none() {
-                return Err(format!("`{x}` is no group — {}", crate::groups::ids().join(" | ")));
-            }
-            (&mut g.forced_groups, x)
+    if let Item::Group(x) = item {
+        if crate::groups::get(x).is_none() {
+            return Err(format!("`{x}` is no group — {}", crate::groups::ids().join(" | ")));
         }
-    };
-    list.retain(|k| k != name);
-    if on {
-        list.push(name.clone());
-        list.sort();
     }
-    save_layer(ao_data, GLOBAL, &g)
+    change_layer(ao_data, GLOBAL, |g| {
+        let (list, name) = match item {
+            Item::Key(k) => (&mut g.forced, k),
+            Item::Group(x) => (&mut g.forced_groups, x),
+        };
+        list.retain(|k| k != name);
+        if on {
+            list.push(name.clone());
+            list.sort();
+        }
+    })
 }
 
 // ── the resolution ──────────────────────────────────────────────────

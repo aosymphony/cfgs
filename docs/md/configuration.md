@@ -146,7 +146,7 @@ A family keeps records every node reads from ONE file — the moni rule set's ru
 - `--node N` (a key-value with `nodes: true`) writes that node's override beside it: `rules: {host: {nodes: {N: {interval-secs: 30}}}}`;
 - a plain key of the store is a top-level field (`moni.ruleset.evaluator` → `evaluator:`);
 - a reset removes the field, and the record and map it leaves empty — the family's own value holds again;
-- the file is written whole (a temporary file renamed over it, 0644), every other record kept, under a head that says cfgs writes it;
+- the file is written whole (a temporary file renamed over it; a new one 0644), every other record kept, under a head that says cfgs writes it;
 - one value for the estate: no family layer (`--family` is refused), never forced;
 - the GUI writes the same (PUT `/api/v1/settings?node=N`, guip configs.md §6).
 
@@ -158,12 +158,18 @@ A family keeps records every node reads from ONE file — the moni rule set's ru
 - An account's own value stays in its preferences file.
 - Layered values are written by cfgs-lib directly — `aoex cfgs` needs no running daemon for them, and an open GUI takes the change at its next read.
 
+**A change of any of these files** (an account's values, a layer, an environment file, the records, the user exits):
+
+- is made under the file's lock (`<file>.lock` beside it), on what the change before wrote: two at the same moment are both kept, from two windows, the GUI and the command line, or two nodes on a shared directory;
+- is synced to the disk before it takes the file's place;
+- is refused when the file is there and cannot be read or understood — the message names the file, and nothing is changed; an empty file counts as one that holds nothing.
+
 **An environment file** keeps every other line and every comment:
 
 - the first active line of the variable is replaced, a later duplicate removed, a missing one appended;
 - a reset removes the line, so the default holds again;
 - a renamed key-value's former line (`env_legacy`, `env_retired`) is taken out by a set and a reset — the value stands under the derived name;
-- the file is written whole (a temporary file renamed over it), mode 0644;
+- the file is written whole (a temporary file renamed over it); it keeps its mode, a new one is 0644;
 - a value is written bare, in double quotes when a shell would split it;
 - a value with a double quote, a backslash, a `$`, a backtick or a control character is refused — the `aoex` dispatcher (which hands ao.env's `AO_*` lines to every command), systemd's `EnvironmentFile` and a shell sourcing the file would each take it differently.
 

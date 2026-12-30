@@ -62,7 +62,10 @@ pub fn scan<'a>(ao_home: &Path, settings: impl IntoIterator<Item = &'a Setting>)
 /// dropped; all of them are dropped when the derived name is there. Written whole (tmp + rename),
 /// the file's mode kept.
 pub fn apply(file: &Path, renames: &[Rename]) -> Result<(), String> {
-    use std::os::unix::fs::PermissionsExt;
+    crate::doc::locked(file, || apply_locked(file, renames))
+}
+
+fn apply_locked(file: &Path, renames: &[Rename]) -> Result<(), String> {
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let present: std::collections::BTreeSet<&str> = text.lines().filter_map(line_name).collect();
     let mut last: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
@@ -86,11 +89,7 @@ pub fn apply(file: &Path, renames: &[Rename]) -> Result<(), String> {
     }
     let mut body = out.join("\n");
     body.push('\n');
-    let mode = std::fs::metadata(file).map(|m| m.permissions().mode()).unwrap_or(0o644);
-    let tmp = file.with_extension(format!("cfgs-envs.{}", std::process::id()));
-    std::fs::write(&tmp, body).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(mode)).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, file).map_err(|e| format!("{}: {e}", file.display()))
+    crate::doc::replace(file, body.as_bytes(), 0o644, false)
 }
 
 #[cfg(test)]

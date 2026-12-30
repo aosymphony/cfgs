@@ -1,5 +1,6 @@
 //! WHERE A VALUE LIVES — the stores' file forms, read and written whole
-//! (tmp + rename) so a reader never sees half a file.
+//! (tmp + rename) so a reader never sees half a file, changed under the
+//! file's lock (`doc.rs`).
 //!
 //! - user-prefs: `$AO_DATA/ao/guip-prefs/<user>.json`, one file per account
 //!   (0600, the directory 0700), shared by every family's GUI daemon;
@@ -13,12 +14,13 @@
 //!   audited — never as a file here;
 //! - ao-env / env-file: a `NAME=value` line of `$AO_HOME/config/ao.env` or
 //!   of the file the setting names (`config/wfen.env`): every other line
-//!   and every comment kept, the file 0644.
+//!   and every comment kept, a new file 0644, one that is there its own mode.
 
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
 use crate::catalogue::Setting;
+use crate::doc;
 
 // ── the per-account preferences ─────────────────────────────────────
 
@@ -54,32 +56,43 @@ pub fn load_prefs(ao_data: &Path, user: &str) -> Map<String, Value> {
         .unwrap_or_default()
 }
 
-/// Write one account's values: the directory 0700, the file 0600.
-pub fn save_prefs(ao_data: &Path, user: &str, prefs: &Map<String, Value>) -> Result<(), String> {
+/// The preferences' directory, 0700.
+fn make_prefs_dir(ao_data: &Path) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
-    let p = prefs_path(ao_data, user)?;
     let dir = prefs_dir(ao_data);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
-    let tmp = p.with_extension(format!("json.{}.tmp", std::process::id()));
-    let body = serde_json::to_vec_pretty(&Value::Object(prefs.clone())).map_err(|e| e.to_string())?;
-    std::fs::write(&tmp, body).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600)).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &p).map_err(|e| format!("{}: {e}", p.display()))
+    Ok(())
+}
+
+fn write_prefs(p: &Path, prefs: &Map<String, Value>) -> Result<(), String> {
+    doc::replace(p, &serde_json::to_vec_pretty(prefs).map_err(|e| e.to_string())?, 0o600, true)
+}
+
+/// Write one account's values whole: the directory 0700, the file 0600. (A
+/// change of one value is [`set_pref`]: it keeps what others changed.)
+pub fn save_prefs(ao_data: &Path, user: &str, prefs: &Map<String, Value>) -> Result<(), String> {
+    let p = prefs_path(ao_data, user)?;
+    make_prefs_dir(ao_data)?;
+    doc::locked(&p, || write_prefs(&p, prefs))
 }
 
 /// Set (Some) or reset (None) one user setting.
 pub fn set_pref(ao_data: &Path, user: &str, key: &str, value: Option<Value>) -> Result<(), String> {
-    let mut m = load_prefs(ao_data, user);
-    match value {
-        Some(v) => {
-            m.insert(key.to_string(), v);
+    let p = prefs_path(ao_data, user)?;
+    make_prefs_dir(ao_data)?;
+    doc::locked(&p, || {
+        let mut m = doc::object(&p)?.unwrap_or_default();
+        match value {
+            Some(v) => {
+                m.insert(key.to_string(), v);
+            }
+            None => {
+                m.remove(key);
+            }
         }
-        None => {
-            m.remove(key);
-        }
-    }
-    save_prefs(ao_data, user, &m)
+        write_prefs(&p, &m)
+    })
 }
 
 /// THE ACCOUNTS THAT KEEP VALUES OF THEIR OWN: the name of every
@@ -125,22 +138,19 @@ pub fn json_field(path: &Path, field: &str) -> Option<Value> {
 /// Write one field of a JSON object file (None removes it), keeping the
 /// others; `base` fills a missing file.
 pub fn set_json_field(path: &Path, field: &str, value: Option<Value>, base: Value) -> Result<Value, String> {
-    let mut v = std::fs::read(path).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).filter(|v| v.is_object()).unwrap_or(base);
-    match value {
-        Some(x) => v[field] = x,
-        None => {
-            if let Some(o) = v.as_object_mut() {
-                o.remove(field);
+    doc::locked(path, || {
+        let mut v = doc::object(path)?.map_or(base, Value::Object);
+        match value {
+            Some(x) => v[field] = x,
+            None => {
+                if let Some(o) = v.as_object_mut() {
+                    o.remove(field);
+                }
             }
         }
-    }
-    if let Some(d) = path.parent() {
-        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
-    }
-    let tmp = path.with_extension(format!("json.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, serde_json::to_vec_pretty(&v).map_err(|e| e.to_string())?).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(v)
+        doc::replace(path, &serde_json::to_vec_pretty(&v).map_err(|e| e.to_string())?, 0o644, false)?;
+        Ok(v)
+    })
 }
 
 /// The authorization policy file's mode (`on_auth_error = "…"`).
@@ -154,9 +164,6 @@ pub fn write_auth_mode(path: &Path, mode: &str) -> Result<(), String> {
     if !matches!(mode, "ignore" | "message" | "banner") {
         return Err("on_auth_error must be ignore|message|banner".into());
     }
-    if let Some(d) = path.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
     let body = format!(
         "# GENERATED by the guip daemon — the authorization policy.\n\
 # ignore  = a missing login does not stop the activity; it runs, and\n\
@@ -165,7 +172,7 @@ pub fn write_auth_mode(path: &Path, mode: &str) -> Result<(), String> {
 # banner  = enforced, and the refusal also shows in a banner\n\
 on_auth_error = \"{mode}\"\n"
     );
-    std::fs::write(path, body).map_err(|e| format!("write policy: {e}"))
+    doc::locked(path, || doc::replace(path, body.as_bytes(), 0o644, false)).map_err(|e| format!("write policy: {e}"))
 }
 
 // ── the installation's environment files ───────────────────────────
@@ -262,7 +269,8 @@ pub fn env_text(v: &Value) -> Result<String, String> {
 /// SET (Some) OR REMOVE (None) one variable of an environment file: the
 /// first active line of the name is replaced, any later ones removed (one
 /// value, no shadowed duplicates), a missing one appended; every other
-/// line and every comment kept. Written whole (tmp + rename), 0644. A
+/// line and every comment kept. Written whole (tmp + rename) under the file's
+/// lock; its mode kept, a new file 0644. A
 /// file that is not there is created for a set (its directory must be).
 pub fn set_env_value(path: &Path, name: &str, value: Option<&str>) -> Result<(), String> {
     set_env_value_as(path, name, &[], value)
@@ -272,50 +280,48 @@ pub fn set_env_value(path: &Path, name: &str, value: Option<&str>) -> Result<(),
 /// (`also`): the first active line of either is replaced by `name=value`,
 /// every other line of either removed.
 pub fn set_env_value_as(path: &Path, name: &str, also: &[&str], value: Option<&str>) -> Result<(), String> {
-    use std::os::unix::fs::PermissionsExt;
-    let text = match std::fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(format!("{}: {e}", path.display())),
-    };
-    let mut out: Vec<String> = Vec::new();
-    let mut done = false;
-    for l in text.lines() {
-        if line_name(l).is_some_and(|n| n == name || also.contains(&n)) {
-            if !done {
-                if let Some(v) = value {
-                    out.push(format!("{name}={v}"));
-                }
-                done = true;
-            }
-            continue;
-        }
-        out.push(l.to_string());
+    if value.is_none() && !path.exists() {
+        return Ok(());
     }
-    if !done {
-        match value {
-            Some(v) => out.push(format!("{name}={v}")),
-            None => return Ok(()),
-        }
-    }
-    let mut body = out.join("\n");
-    body.push('\n');
     let dir = path.parent().ok_or_else(|| format!("{}: no directory", path.display()))?;
     // A FAMILY'S OWN DIRECTORY UNDER config/ IS MADE when the installation
     // is there (2026-10-21: `<family>.runs.wl-launch` lives in
     // config/<family>/runs.env for every family, and most have no
     // directory of their own yet); a missing installation is still refused
     if !dir.is_dir() && dir.parent().is_some_and(|p| p.is_dir() && p.file_name().is_some_and(|n| n == "config")) {
-        std::fs::create_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     if !dir.is_dir() {
         return Err(format!("{}: no such directory — is the installation there?", dir.display()));
     }
-    let tmp = path.with_extension(format!("cfgs.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, body).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644)).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        format!("{}: {e}", path.display())
+    doc::locked(path, || {
+        let text = match std::fs::read_to_string(path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(format!("{}: {e}", path.display())),
+        };
+        let mut out: Vec<String> = Vec::new();
+        let mut done = false;
+        for l in text.lines() {
+            if line_name(l).is_some_and(|n| n == name || also.contains(&n)) {
+                if !done {
+                    if let Some(v) = value {
+                        out.push(format!("{name}={v}"));
+                    }
+                    done = true;
+                }
+                continue;
+            }
+            out.push(l.to_string());
+        }
+        if !done {
+            match value {
+                Some(v) => out.push(format!("{name}={v}")),
+                None => return Ok(()),
+            }
+        }
+        let mut body = out.join("\n");
+        body.push('\n');
+        doc::replace(path, body.as_bytes(), 0o644, false)
     })
 }

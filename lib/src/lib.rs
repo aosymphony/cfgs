@@ -45,6 +45,7 @@
 pub mod audit;
 pub mod catalogue;
 pub mod discover;
+mod doc;
 pub mod envlayers;
 pub mod envs;
 pub mod exchange;
