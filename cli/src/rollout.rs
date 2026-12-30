@@ -12,7 +12,6 @@
 //! Every write is `set key` / `reset key`'s (the permission, the audit,
 //! marked `via rollout <key>`).
 
-use std::process::Command;
 use std::time::Duration;
 
 use cfgs_lib::catalogue::records_store;
@@ -33,15 +32,17 @@ struct Verdict {
 
 /// THE GATE for one node: the command with `{node}` filled, run by the
 /// shell; its exit code and the end of what it said.
-fn gate(command: &str, node: &str) -> Verdict {
+fn gate(command: &str, node: &str, limit: Duration) -> Verdict {
+    use fndn_prim::call::{Call, Outcome};
     let line = command.replace("{node}", node);
-    match Command::new("sh").arg("-c").arg(&line).env("AO_ROLLOUT_NODE", node).output() {
-        Ok(o) => {
-            let text = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    match Call::program("sh").arg("-c").arg(&line).env("AO_ROLLOUT_NODE", node).as_caller().timeout(limit).run() {
+        Outcome::Exited(o) => {
+            let text = format!("{}{}", o.stdout_text(), o.stderr_text());
             let tail: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
-            Verdict { code: o.status.code().unwrap_or(-1), tail: tail[tail.len().saturating_sub(3)..].join(" | ") }
+            Verdict { code: o.code().unwrap_or(-1), tail: tail[tail.len().saturating_sub(3)..].join(" | ") }
         }
-        Err(e) => Verdict { code: -1, tail: format!("{line}: {e}") },
+        Outcome::TimedOut { after, .. } => Verdict { code: -1, tail: format!("{line}: no answer within {} s", after.as_secs()) },
+        Outcome::Absent(e) | Outcome::Failed(e) => Verdict { code: -1, tail: format!("{line}: {e}") },
     }
 }
 
@@ -54,6 +55,9 @@ fn gate_command(ctx: &Ctx, flag: Option<&str>) -> String {
         .filter(|v| !v.is_empty())
         .unwrap_or_else(|| DEFAULT_GATE.to_string())
 }
+
+/// The longest a gate may take: one that hangs is a gate that did not pass, and the rollout stops there.
+const GATE_LIMIT: Duration = Duration::from_secs(300);
 
 /// The value a node's override holds now (None: none).
 fn node_value(ctx: &Ctx, s: &cfgs_lib::Setting, key: &str, node: &str) -> Result<Option<Value>, String> {
@@ -102,7 +106,7 @@ pub(crate) fn rollout(ctx: &Ctx, key: &str, value: &str, nodes: &[String], bake_
             if bake_secs > 0 {
                 std::thread::sleep(Duration::from_secs(bake_secs));
             }
-            let v = gate(&command, n);
+            let v = gate(&command, n, GATE_LIMIT);
             let pass = v.code == 0 || (allow_warn && v.code == 1);
             println!("  gate on {n}: exit {} — {}", v.code, if pass { "passed" } else { "FAILED" });
             if pass {
@@ -127,4 +131,20 @@ pub(crate) fn rollout(ctx: &Ctx, key: &str, value: &str, nodes: &[String], bake_
         println!("rolled out: {key} = {} for the estate after {} node(s) passed the gate", shown(&typed), nodes.len());
         Ok(())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_gate_that_hangs_is_a_gate_that_did_not_pass() {
+        let start = std::time::Instant::now();
+        let v = gate("echo {node}; sleep 30", "n1", Duration::from_secs(1));
+        assert!(start.elapsed() < Duration::from_secs(20), "{:?}", start.elapsed());
+        assert_ne!(v.code, 0);
+        assert!(v.tail.contains("no answer within 1 s"), "{}", v.tail);
+        let v = gate("echo {node} $AO_ROLLOUT_NODE; exit 3", "n1", Duration::from_secs(20));
+        assert_eq!((v.code, v.tail.as_str()), (3, "n1 n1"));
+    }
 }
