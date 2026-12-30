@@ -16,13 +16,13 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | CLI scenarios | `specs/test/cli/scenarios.tab` | 10 cases in 10 scenario files |
 | CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 10 |
 | unit tests | `#[test]` in the crates' `src/` | 85 |
-| integration tests | `#[test]` in the crates' `tests/` | 22 |
+| integration tests | `#[test]` in the crates' `tests/` | 23 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex-cfgs` | 14 | 22 | 0 |
+| `aoex-cfgs` | 14 | 23 | 0 |
 | `cfgs-lib` | 71 | 0 | 0 |
 
 ## 2. The commands and their tests
@@ -40,6 +40,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `export keys` | unit | `cfgs-lib` `a_document_round_trips_and_a_foreign_one_is_refused` | test | a document round trips and a foreign one is refused |
 | `export keys` | integration | `aoex-cfgs` `export_and_import_carry_the_configuration_between_estates` | test | export and import carry the configuration between estates |
 | `export keys` | integration | `aoex-cfgs` `a_rollback_puts_back_a_version_of_the_audit` | test | a rollback puts back a version of the audit |
+| `export keys` | integration | `aoex-cfgs` `a_repeated_start_of_a_step_changes_nothing_again` | test | a repeated start of a step changes nothing again |
 | `force key` | cli | `export-import` | exit | export keys of a scratch estate into one file, import keys into a second estate (dry run, import, again nothing), a bad file refused whole. |
 | `force key` | cli | `force-clear` | asserted | force a global value over a family override, a set below it refused, --clear true lifts it, a group forced and cleared, a non-layered setting refused. |
 | `force key` | unit | `cfgs-lib` `a_whole_group_is_forced_and_reset` | test | a whole group is forced and reset |
@@ -65,7 +66,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `get key` | integration | `aoex-cfgs` `a_named_accounts_own_value_on_the_command_line` | test | a named accounts own value on the command line |
 | `get key` | integration | `aoex-cfgs` `a_named_account_that_does_not_exist_is_refused` | test | a named account that does not exist is refused |
 | `get key` | integration | `aoex-cfgs` `an_empty_catalogue_root_means_the_installed_catalogues` | test | an empty catalogue root means the installed catalogues |
-| `get key` | integration | 6 more in `aoex-cfgs` | test | |
+| `get key` | integration | 7 more in `aoex-cfgs` | test | |
 | `get policy` | — | — | — | excluded by the test plan |
 | `import keys` | cli | `export-import` | asserted | export keys of a scratch estate into one file, import keys into a second estate (dry run, import, again nothing), a bad file refused whole. |
 | `import keys` | unit | `aoex-cfgs` `import_keys_writes_what_export_keys_wrote_and_refuses_a_bad_file_whole` | test | import keys writes what export keys wrote and refuses a bad file whole |
@@ -144,7 +145,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `set key` | integration | `aoex-cfgs` `an_estate_with_accounts_asks_for_the_permission` | test | an estate with accounts asks for the permission |
 | `set key` | integration | `aoex-cfgs` `a_gui_daemon_switch_without_a_running_daemon_says_so` | test | a gui daemon switch without a running daemon says so |
 | `set key` | integration | `aoex-cfgs` `global_and_family_configuration_on_the_command_line` | test | global and family configuration on the command line |
-| `set key` | integration | 12 more in `aoex-cfgs` | test | |
+| `set key` | integration | 13 more in `aoex-cfgs` | test | |
 | `set policy` | — | — | — | excluded by the test plan |
 | `watch changes` | cli | `watch-changes` | asserted | watch changes woken by a set key of another command (never the value), --after answers at once, a timeout without a change exits 1. |
 | `watch changes` | unit | `aoex-cfgs` `watch_changes_wakes_on_the_next_change_and_times_out_without_one` | test | watch changes wakes on the next change and times out without one |
