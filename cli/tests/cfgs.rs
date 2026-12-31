@@ -133,7 +133,7 @@ fn help_names_every_setting_of_every_installed_family() {
         assert!(key.contains(part), "{part}: {key}");
     }
     // help reads, it never writes: nothing under AO_DATA
-    assert_eq!(std::fs::read_dir(&e.data).unwrap().count(), 0);
+    assert_eq!(written(&e.data), Vec::<std::path::PathBuf>::new());
 }
 
 #[test]
@@ -626,6 +626,23 @@ fn the_former_forms_run_with_a_warning_until_their_release() {
     assert!(o.status.success() && out(&o).contains("\"key\": \"demo.engine.account\""), "{}", err(&o));
 }
 
+/// Every file under `data` but the facts AO derives from its own cards
+/// (`cache/facts`, known by their first line): nobody's data, no change.
+fn written(data: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut left = vec![data.to_path_buf()];
+    let mut files = Vec::new();
+    while let Some(d) = left.pop() {
+        for p in std::fs::read_dir(d).unwrap().map(|x| x.unwrap().path()) {
+            if p.is_dir() {
+                left.push(p);
+            } else if !(p.starts_with(data.join("cache/facts")) && std::fs::read(&p).unwrap().starts_with(b"AO-FACTS-1\n")) {
+                files.push(p);
+            }
+        }
+    }
+    files
+}
+
 /// THE DRY RUN of set, reset and force: every check made, the change said,
 /// nothing written — no layer file, no env file line, no audit line.
 #[test]
@@ -645,7 +662,7 @@ fn a_dry_run_says_the_change_and_writes_nothing() {
     let o = e.cfgs(&["set", "key", "--key", "demo.engine.mode", "--value", "turbo", "--dry-run", "true"]);
     assert_eq!(o.status.code(), Some(1));
     // nothing written: no data, ao.env unchanged
-    assert_eq!(std::fs::read_dir(&e.data).unwrap().count(), 0);
+    assert_eq!(written(&e.data), Vec::<std::path::PathBuf>::new());
     assert_eq!(std::fs::read_to_string(e.home.join("config/ao.env")).unwrap(), "# the roots\nAO_HOME=/appl/ao\n");
     // a real value, then its dry reset: it stays
     ok(&["set", "key", "--key", "demo.storage.archiver", "--value", "tar"]);
