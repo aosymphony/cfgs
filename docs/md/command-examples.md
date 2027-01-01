@@ -5,7 +5,7 @@ title: CFGS — examples of every command
 
 # CFGS: examples of every command
 
-14 commands, 47 examples. Find the task in the list, copy the call, change the names.
+14 commands, 46 examples. Find the task in the list, copy the call, change the names.
 
 Names, paths and addresses are examples (`example.com`, `192.0.2.x`, `/srv/demo`). A secret is always a reference (`safe://…`, `file:…`, `env:…`), never a value.
 
@@ -305,14 +305,6 @@ Shows: `--dry-run true`. Result: What it would do; nothing is changed. Tested in
 ### cfgs export keys
 
 **Write the configuration as one YAML file**
-
-```sh
-aoex cfgs export keys
-```
-
-Checked against the command's parameters.
-
-**Only the keys of this family's catalogue**
 
 ```sh
 aoex cfgs export keys --catalogue-family rec

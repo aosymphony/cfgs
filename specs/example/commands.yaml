@@ -6,10 +6,6 @@ family: cfgs
 commands:
   export keys:
   - title: 'Write the configuration as one YAML file'
-    call: 'aoex cfgs export keys'
-    shows: 'the shortest call'
-    proof: parsed
-  - title: 'Only the keys of this family''s catalogue'
     call: 'aoex cfgs export keys --catalogue-family rec'
     shows: '`--catalogue-family`'
     result: 'The text `rec.rules.host.interval-secs`'
