@@ -51,12 +51,12 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `force key` | integration | `aoex-cfgs` `a_dry_run_says_the_change_and_writes_nothing` | test | a dry run says the change and writes nothing |
 | `force key` | integration | `aoex-cfgs` `a_family_has_its_own_value_of_an_environment_setting` | test | a family has its own value of an environment setting |
 | `force key` | integration | 2 more in `aoex-cfgs` | test | |
-| `get key` | cli | `estate-records` | asserted | a record key into the estate store's one source, a node's override, refusals, reset, dry run, the audit, the file without an estate store. ([example](command-examples.md#cfgs-get-key)) |
+| `get key` | cli | `estate-records` | asserted | a record key into the estate store's one source, a node's override, refusals, reset, dry run, the audit, the file without an estate store. |
 | `get key` | cli | `export-import` | asserted | export keys of a scratch estate into one file, import keys into a second estate (dry run, import, again nothing), a bad file refused whole. ([example](command-examples.md#cfgs-get-key)) |
 | `get key` | cli | `force-clear` | asserted | force a global value over a family override, a set below it refused, --clear true lifts it, a group forced and cleared, a non-layered setting refused. |
 | `get key` | cli | `help-list-get` | asserted | a scratch estate with one catalogue — help by group and by key, list with layers, get one value, an unknown key refused, nothing written. ([example](command-examples.md#cfgs-get-key)) |
 | `get key` | cli | `migrate-envs` | asserted | the former variables of renamed settings a node still holds — get reads one still read and refuses one whose release is over (naming the variable), the check fails, the dry run lists them and writes nothing, the migrati… |
-| `get key` | cli | `rollout-key` | asserted | rollout key node by node through a stand-in health gate — dry run, a failed gate rolled back, all nodes passed become the estate value, refusals. |
+| `get key` | cli | `rollout-key` | asserted | rollout key node by node through a stand-in health gate — dry run, a failed gate rolled back, all nodes passed become the estate value, refusals. ([example](command-examples.md#cfgs-get-key)) |
 | `get key` | cli | `set-reset` | asserted | an estate setting into its environment file and back, a wrong value refused, a layered setting globally and per family, reset to inherited |
 | `get key` | cli | `versions-rollback` | asserted | list versions numbers the audit, rollback change --to N (dry run, one key, all) puts back version N, a version past the audit and a broken chain refused. |
 | `get key` | unit | `aoex-cfgs` `set_writes_a_setting_where_it_lives_and_get_reads_it_back` | test | set writes a setting where it lives and get reads it back |
@@ -124,7 +124,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `rollback change` | cli | `versions-rollback` | asserted | list versions numbers the audit, rollback change --to N (dry run, one key, all) puts back version N, a version past the audit and a broken chain refused. ([example](command-examples.md#cfgs-rollback-change)) |
 | `rollback change` | unit | `aoex-cfgs` `list_versions_numbers_the_audit_and_rollback_change_puts_a_version_back` | test | list versions numbers the audit and rollback change puts a version back |
 | `rollback change` | integration | `aoex-cfgs` `a_rollback_puts_back_a_version_of_the_audit` | test | a rollback puts back a version of the audit |
-| `rollout key` | cli | `rollout-key` | asserted | rollout key node by node through a stand-in health gate — dry run, a failed gate rolled back, all nodes passed become the estate value, refusals. |
+| `rollout key` | cli | `rollout-key` | asserted | rollout key node by node through a stand-in health gate — dry run, a failed gate rolled back, all nodes passed become the estate value, refusals. ([example](command-examples.md#cfgs-rollout-key)) |
 | `rollout key` | unit | `aoex-cfgs` `rollout_key_goes_node_by_node_through_the_gate_and_backs_out_on_a_failure` | test | rollout key goes node by node through the gate and backs out on a failure |
 | `rollout key` | integration | `aoex-cfgs` `a_rollout_goes_node_by_node_and_rolls_back_on_a_failed_gate` | test | a rollout goes node by node and rolls back on a failed gate |
 | `rollout key` | failure | `aoex-cfgs` `rollout_key_goes_node_by_node_through_the_gate_and_backs_out_on_a_failure` | test | rollout key goes node by node through the gate and backs out on a failure |
