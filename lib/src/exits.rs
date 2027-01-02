@@ -141,6 +141,11 @@ pub struct Attachment {
     /// global only: no lower layer replaces it or switches it off
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub forced: bool,
+    /// THE ATTACHMENT'S OWN VETO: at a `before` point the family did not
+    /// declare a veto point, a non-zero exit of this attachment refuses the
+    /// call all the same (always four eyes: it can stop work)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub veto: bool,
     /// THE EXPERT OPTION: a shell or Python program instead of an activity
     /// (always four eyes; it runs only under the limits and in the sandbox)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -180,7 +185,7 @@ pub struct Attachment {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Script {
-    /// sh | python
+    /// sh | python | powershell
     pub lang: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
@@ -191,7 +196,7 @@ pub struct Script {
 }
 
 /// The languages of a script exit.
-pub const SCRIPT_LANGS: &[&str] = &["sh", "python"];
+pub const SCRIPT_LANGS: &[&str] = &["sh", "python", "powershell"];
 
 /// A SCRIPT EXIT'S CAPS (the defaults: 1 CPU, 256MiB, 32 tasks, 1MiB of
 /// output); `timeout` here is the attachment's `timeout` under its design name.
@@ -332,7 +337,7 @@ impl Attachment {
 
     /// Its second pair of eyes.
     pub fn approval(&self) -> Approval {
-        if self.off || (!self.four_eyes && self.script.is_none()) {
+        if self.off || (!self.four_eyes && !self.veto && self.script.is_none()) {
             return Approval::NotNeeded;
         }
         match (&self.approved_by, &self.approved_of) {
@@ -387,13 +392,16 @@ impl Attachment {
                 e.push(format!("attachment `{n}`: point `{}` is not <family>.<activity>.<moment>", self.point));
             }
         }
+        if self.veto && !self.off && !self.point.ends_with("before") {
+            e.push(format!("attachment `{n}`: veto is for a `before` point ({} is none): only what has not happened yet can be refused", self.point));
+        }
         let count = [self.run.is_some(), self.policy.is_some(), self.card.is_some(), self.script.is_some()].iter().filter(|x| **x).count();
         if count != 1 {
             e.push(format!("attachment `{n}`: exactly one of run, policy, card, script ({count} given)"));
         }
         if let Some(sc) = &self.script {
             if !SCRIPT_LANGS.contains(&sc.lang.as_str()) {
-                e.push(format!("attachment `{n}`: script.lang `{}` is sh | python", sc.lang));
+                e.push(format!("attachment `{n}`: script.lang `{}` is sh | python | powershell", sc.lang));
             }
             if sc.file.is_some() == sc.body.is_some() {
                 e.push(format!("attachment `{n}`: a script is `file` or an inline `body`, one of them"));
@@ -1035,6 +1043,47 @@ mod tests {
         let e = t.validate("prot").join(" | ");
         assert!(e.contains("at most 1h") && e.contains("retries is at most 5"), "{e}");
         assert_eq!((duration_secs("15m"), duration_secs("1h"), duration_secs("600"), duration_secs("x")), (Some(900), Some(3600), Some(600), None));
+    }
+
+    // tests: exits attach --veto
+    #[test]
+    fn an_attachment_s_own_veto_is_for_a_before_point_and_needs_a_second_account() {
+        let mut a = att("hold", "prot.backup.before", "aoex a b");
+        a.veto = true;
+        assert!(a.validate("prot").is_empty(), "{:?}", a.validate("prot"));
+        // written by hand without four_eyes: pending all the same, never in force
+        assert!(matches!(a.approval(), Approval::Pending(_)), "{:?}", a.approval());
+        a.approved_by = Some("bob".into());
+        a.approved_of = Some(a.fingerprint());
+        assert_eq!(a.approval(), Approval::Approved("bob".into()));
+        // the veto is part of what was approved: added afterwards, it is pending again
+        let mut plain = att("hold", "prot.backup.before", "aoex a b");
+        plain.approved_by = Some("bob".into());
+        plain.approved_of = Some(plain.fingerprint());
+        plain.veto = true;
+        assert_eq!(plain.approval(), Approval::Pending("changed since it was approved".into()));
+        // what has happened cannot be refused
+        for point in ["prot.backup.after", "prot.backup.failed"] {
+            let mut late = att("hold", point, "aoex a b");
+            late.veto = true;
+            let e = late.validate("prot").join(" | ");
+            assert!(e.contains("veto is for a `before` point"), "{point}: {e}");
+        }
+        // and a record without it reads and writes as before
+        let text = serde_yaml::to_string(&att("n", "prot.backup.before", "aoex a b")).unwrap();
+        assert!(!text.contains("veto"), "{text}");
+    }
+
+    // tests: exits attach --script-lang
+    #[test]
+    fn a_script_exit_is_shell_python_or_powershell() {
+        for (lang, ok) in [("sh", true), ("python", true), ("powershell", true), ("perl", false), ("PowerShell", false)] {
+            let mut a = att("s", "prot.backup.after", "aoex a b");
+            a.run = None;
+            a.script = Some(Script { lang: lang.into(), file: Some("x".into()), body: None, sha256: "ab".repeat(32) });
+            (a.four_eyes, a.maker, a.timeout) = (true, Some("ann".into()), Some("2m".into()));
+            assert_eq!(a.validate("prot").is_empty(), ok, "{lang}: {:?}", a.validate("prot"));
+        }
     }
 
     // tests: exits attach, exits test
